@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-13T15:51:30.726Z",
+  "generatedAt": "2026-11-24T00:06:08.394Z",
   "collections": [
     {
       "name": "users",
@@ -29,14 +29,19 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         }
       ],
       "indexes": [
@@ -84,17 +89,24 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         }
       ],
-      "indexes": ["CREATE INDEX idx_engenheiros_nome ON engenheiros (nome)"]
+      "indexes": [
+        "CREATE INDEX idx_engenheiros_nome ON engenheiros (nome)"
+      ]
     },
     {
       "name": "obras",
@@ -130,14 +142,24 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["Norte", "Sul", "Leste", "Oeste"]
+          "selectValues": [
+            "Norte",
+            "Sul",
+            "Leste",
+            "Oeste"
+          ]
         },
         {
           "name": "situacao",
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["Em andamento", "Paralisada", "Planejada", "Concluída"]
+          "selectValues": [
+            "Em andamento",
+            "Paralisada",
+            "Planejada",
+            "Concluída"
+          ]
         },
         {
           "name": "avanco",
@@ -194,14 +216,19 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         },
         {
           "name": "terceirizado",
@@ -278,14 +305,19 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate"]
+          "autodateTriggers": [
+            "onCreate"
+          ]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
+          "autodateTriggers": [
+            "onCreate",
+            "onUpdate"
+          ]
         }
       ],
       "indexes": [
