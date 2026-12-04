@@ -1,13 +1,28 @@
 import pb from '@/lib/pocketbase/client'
 import type { HistoricoAtribuicao } from '@/types'
 
-export async function listarHistoricoAtribuicoes(limite = 50): Promise<HistoricoAtribuicao[]> {
+export const HISTORICO_POR_PAGINA = 20
+
+export interface PaginaHistorico {
+  itens: HistoricoAtribuicao[]
+  pagina: number
+  totalPaginas: number
+}
+
+export async function listarHistoricoAtribuicoes(
+  pagina = 1,
+  porPagina = HISTORICO_POR_PAGINA,
+): Promise<PaginaHistorico> {
   try {
-    return await pb.collection('historico_atribuicoes').getFullList<HistoricoAtribuicao>({
-      sort: '-created',
-      batch: limite,
-    })
+    const resultado = await pb
+      .collection('historico_atribuicoes')
+      .getList<HistoricoAtribuicao>(pagina, porPagina, { sort: '-created' })
+    return {
+      itens: resultado.items,
+      pagina: resultado.page,
+      totalPaginas: resultado.totalPages,
+    }
   } catch {
-    return []
+    return { itens: [], pagina, totalPaginas: 0 }
   }
 }

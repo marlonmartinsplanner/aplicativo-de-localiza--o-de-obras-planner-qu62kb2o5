@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Navbar } from '@/components/Navbar'
 import { listarObras } from '@/services/obras'
 import { listarEngenheiros, criarEngenheiro, removerEngenheiro } from '@/services/engenheiros'
-import { listarHistoricoAtribuicoes } from '@/services/historico'
+import { listarHistoricoAtribuicoes, HISTORICO_POR_PAGINA } from '@/services/historico'
 import type { Obra, Engenheiro, HistoricoAtribuicao } from '@/types'
 import { REGIOES_CONFIG } from '@/types'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -37,6 +37,9 @@ export default function Engenheiros() {
   const [engenheiros, setEngenheiros] = useState<Engenheiro[]>([])
   const [obras, setObras] = useState<Obra[]>([])
   const [historico, setHistorico] = useState<HistoricoAtribuicao[]>([])
+  const [historicoPagina, setHistoricoPagina] = useState(1)
+  const [historicoTotalPaginas, setHistoricoTotalPaginas] = useState(0)
+  const [carregandoMaisHist, setCarregandoMaisHist] = useState(false)
   const [carregando, setCarregando] = useState(true)
 
   // Modais de Cadastro e Confirmação
@@ -53,14 +56,16 @@ export default function Engenheiros() {
   const carregarDados = async () => {
     try {
       setCarregando(true)
-      const [listaEng, listaObras, listaHist] = await Promise.all([
+      const [listaEng, listaObras, paginaHist] = await Promise.all([
         listarEngenheiros(),
         listarObras(),
-        listarHistoricoAtribuicoes(20),
+        listarHistoricoAtribuicoes(1, HISTORICO_POR_PAGINA),
       ])
       setEngenheiros(listaEng)
       setObras(listaObras)
-      setHistorico(listaHist)
+      setHistorico(paginaHist.itens)
+      setHistoricoPagina(paginaHist.pagina)
+      setHistoricoTotalPaginas(paginaHist.totalPaginas)
     } catch (e) {
       console.error('Erro ao carregar dados:', e)
     } finally {
@@ -71,6 +76,20 @@ export default function Engenheiros() {
   useEffect(() => {
     carregarDados()
   }, [])
+
+  // Acrescenta a próxima página do histórico ao final da lista existente
+  const carregarMaisHistorico = async () => {
+    const proxima = historicoPagina + 1
+    setCarregandoMaisHist(true)
+    try {
+      const paginaHist = await listarHistoricoAtribuicoes(proxima, HISTORICO_POR_PAGINA)
+      setHistorico((atual) => [...atual, ...paginaHist.itens])
+      setHistoricoPagina(paginaHist.pagina)
+      setHistoricoTotalPaginas(paginaHist.totalPaginas)
+    } finally {
+      setCarregandoMaisHist(false)
+    }
+  }
 
   // Cálculo de Carga de cada Engenheiro
   const painelCarga = useMemo(() => {
@@ -451,6 +470,20 @@ export default function Engenheiros() {
                 </p>
               )}
             </div>
+
+            {historicoPagina < historicoTotalPaginas && (
+              <div className="flex justify-center pt-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs"
+                  onClick={carregarMaisHistorico}
+                  disabled={carregandoMaisHist}
+                >
+                  {carregandoMaisHist ? 'Carregando...' : 'Carregar mais'}
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       </main>
