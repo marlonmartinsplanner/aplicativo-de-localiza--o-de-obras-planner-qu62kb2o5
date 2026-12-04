@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   Table,
   TableBody,
@@ -63,6 +64,7 @@ export default function Obras() {
   const [obras, setObras] = useState<Obra[]>([])
   const [engenheiros, setEngenheiros] = useState<Engenheiro[]>([])
   const [carregando, setCarregando] = useState(true)
+  const [erroCarregamento, setErroCarregamento] = useState(false)
 
   // Filtros
   const [busca, setBusca] = useState('')
@@ -84,11 +86,15 @@ export default function Obras() {
   const carregar = async () => {
     try {
       setCarregando(true)
+      setErroCarregamento(false)
       const [listaObras, listaEng] = await Promise.all([listarObras(), listarEngenheiros()])
       setObras(listaObras)
       setEngenheiros(listaEng)
     } catch (e) {
       console.error('Erro ao carregar obras:', e)
+      setObras([])
+      setEngenheiros([])
+      setErroCarregamento(true)
       toast({
         variant: 'destructive',
         title: 'Erro ao carregar',
@@ -273,6 +279,29 @@ export default function Obras() {
             Exibindo <strong>{obrasProcessadas.length}</strong> de {obras.length} obras
           </div>
         </div>
+
+        {/* Aviso de falha no carregamento */}
+        {erroCarregamento && (
+          <Alert variant="destructive" role="alert">
+            <AlertTitle>Não foi possível carregar as obras</AlertTitle>
+            <AlertDescription className="space-y-3">
+              <p>
+                Ocorreu uma falha ao buscar os dados do banco. A lista exibida pode estar incompleta
+                ou vazia.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={carregar}
+                disabled={carregando}
+                className="h-8 text-xs gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Tentar novamente
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
 
         {/* Tabela de Obras */}
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
@@ -562,7 +591,7 @@ export default function Obras() {
                   )
                 })}
 
-                {obrasProcessadas.length === 0 && (
+                {obrasProcessadas.length === 0 && !erroCarregamento && (
                   <TableRow>
                     <TableCell colSpan={9} className="text-center py-12 text-slate-500">
                       {obras.length === 0
