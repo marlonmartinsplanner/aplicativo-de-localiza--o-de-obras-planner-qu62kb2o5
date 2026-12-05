@@ -26,7 +26,7 @@ const SUB_ABAS = [
 
 type SubAba = (typeof SUB_ABAS)[number]['id']
 
-export function Terceirizados() {
+export default function Terceirizados() {
   const { toast } = useToast()
   const [subAba, setSubAba] = useState<SubAba>('empreiteiros')
   const [atualizarChave, setAtualizarChave] = useState(0)
@@ -64,7 +64,7 @@ export function Terceirizados() {
         {/* Painel de alertas sempre visível (módulo 2.8) */}
         <PainelAlertas chave={atualizarChave} />
 
-        {subAba === 'empreiteiros' && <AbaEmpreiteiros key={atualizarChave} aoMudar={aoMudar} />}
+        {subAba === 'empreiteiros' && <AbaEmpreiteiros key={atualizarChave} />}
         {subAba === 'catalogo' && <AbaCatalogo key={atualizarChave} />}
         {subAba === 'contratos' && <AbaContratos key={atualizarChave} />}
         {subAba === 'fvs' && <AbaFvs key={atualizarChave} />}

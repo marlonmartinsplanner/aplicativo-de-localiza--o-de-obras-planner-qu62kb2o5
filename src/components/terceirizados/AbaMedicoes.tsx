@@ -21,8 +21,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
+import { Badge } from '@/components/ui/badge'
 import {
-  Badge,
   BadgeStatus,
   Campo,
   TabelaResponsiva,
@@ -48,8 +48,7 @@ import type {
   Empreiteiro,
   DocumentoEmpreiteiro,
 } from '@/types/terceirizados'
-import { alertasDoPeriodo, statusEfetivo } from '@/utils/regrasTerceirizados'
-import { Alerta } from '@/components/terceirizados/uiComum'
+import { statusEfetivo } from '@/utils/regrasTerceirizados'
 import { baixarCSV, dataBR, hojeISO, moeda } from '@/utils/terceirizados'
 
 interface LinhaMed {
@@ -344,11 +343,6 @@ export function AbaMedicoes() {
     )
   }
 
-  const alertas = useMemo(
-    () => alertasDoPeriodo(medicoes, contratos, fvsLista, empMap, docsMap),
-    [medicoes, contratos, fvsLista, empMap, docsMap],
-  )
-
   const colunas: Coluna<MedicaoTerceirizados>[] = [
     {
       chave: 'numero',
@@ -394,15 +388,6 @@ export function AbaMedicoes() {
 
   return (
     <div className="space-y-4">
-      {alertas.length > 0 && (
-        <div className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3">
-          <p className="text-sm font-semibold text-amber-900">Alertas de inconsistência</p>
-          {alertas.map((a, i) => (
-            <Alerta key={i} texto={a} />
-          ))}
-        </div>
-      )}
-
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Input
           value={busca}

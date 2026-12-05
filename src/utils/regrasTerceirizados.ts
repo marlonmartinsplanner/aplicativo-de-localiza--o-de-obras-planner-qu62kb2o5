@@ -123,7 +123,7 @@ export function verificarBloqueiosMedicao(f: FiltroContrato): ResultadoBloqueio 
   for (const insp of f.fvsDoContrato) {
     // Reprovada não soma quantidade aprovada
     if (insp.resultado === 'Reprovada') continue
-    const sid = typeof insp.servico === 'string' ? insp.servico : insp.servico?.id
+    const sid = insp.servico
     aprovadoPorServico.set(sid, (aprovadoPorServico.get(sid) || 0) + (insp.qtd_aprovada || 0))
   }
 
@@ -135,7 +135,7 @@ export function verificarBloqueiosMedicao(f: FiltroContrato): ResultadoBloqueio 
     const nova = f.quantidadesNovas[item.id] || 0
     const totalApos = acumulado + nova
     const saldo = Math.max(0, contratado - acumulado - nova)
-    const sid = typeof item.servico === 'string' ? item.servico : item.servico?.id
+    const sid = item.servico
     const aprovadoFvs = aprovadoPorServico.get(sid || '') || 0
 
     if (totalApos > contratado + 1e-6) {
@@ -242,8 +242,8 @@ export function alertasDoSistema(dados: {
   const aprovadoPorContratoServico = new Map<string, number>()
   for (const insp of dados.fvs) {
     if (insp.resultado === 'Reprovada') continue
-    const cid = typeof insp.contrato === 'string' ? insp.contrato : insp.contrato?.id
-    const sid = typeof insp.servico === 'string' ? insp.servico : insp.servico?.id
+    const cid = insp.contrato
+    const sid = insp.servico
     aprovadoPorContratoServico.set(
       `${cid}|${sid}`,
       (aprovadoPorContratoServico.get(`${cid}|${sid}`) || 0) + (insp.qtd_aprovada || 0),

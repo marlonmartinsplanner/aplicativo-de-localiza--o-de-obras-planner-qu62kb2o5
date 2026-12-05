@@ -72,7 +72,7 @@ interface FormContrato {
   vigencia_inicio: string
   vigencia_fim: string
   objeto: string
-  forma_medicao: string
+  forma_medicao: Contrato['forma_medicao']
   retencao_tecnica: string
 }
 
@@ -482,7 +482,9 @@ export function AbaContratos() {
             <Campo label="Forma de medição">
               <Select
                 value={form.forma_medicao}
-                onValueChange={(v) => setForm((f) => ({ ...f, forma_medicao: v }))}
+                onValueChange={(v) =>
+                  setForm((f) => ({ ...f, forma_medicao: v as Contrato['forma_medicao'] }))
+                }
               >
                 <SelectTrigger className="bg-white">
                   <SelectValue />
