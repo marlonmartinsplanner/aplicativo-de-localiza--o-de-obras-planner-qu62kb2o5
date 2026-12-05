@@ -24,7 +24,9 @@ import { Lock, Mail, ArrowRight, ShieldCheck, HardHat, AlertCircle } from 'lucid
 import { isEmailCorporativo, MSG_EMAIL_CORPORATIVO } from '@/utils/auth'
 import { useToast } from '@/hooks/use-toast'
 import logoPlanner from '@/assets/construtora-planner-engenharia-60ea4.png'
-import bannerPlanner from '@/assets/fundodiagramadaplanner-a5e8e.png'
+// Nova arte institucional Planner: versão clara no painel lateral e versão escura atrás do formulário
+import arteClaraPlanner from '@/assets/imagemgerada1796348556913-d3dc6.png'
+import arteEscuraPlanner from '@/assets/fundodiagramadaplanner-7e103.png'
 
 export default function Login() {
   const { login, recuperarSenha, estaAutenticado, carregando } = useAuth()
@@ -129,12 +131,15 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-slate-950">
+    <div className="min-h-dvh flex flex-col md:flex-row bg-slate-950">
       {/* Painel lateral com o banner institucional (desktop) + faixa superior (mobile) */}
       <div className="relative md:w-[46%] lg:w-[48%] xl:w-[52%] shrink-0 md:min-h-screen overflow-hidden">
         <img
-          src={bannerPlanner}
-          alt="Canteiro de obras Planner Engenharia"
+          src={arteClaraPlanner}
+          alt="Canteiro de obras e blueprint da identidade Planner Engenharia"
+          width={1344}
+          height={768}
+          fetchPriority="high"
           className="absolute inset-0 w-full h-full object-cover object-center"
         />
         {/* Sobreposição azul/vermelha que mantém a identidade e a legibilidade */}
@@ -159,10 +164,21 @@ export default function Login() {
         </div>
       </div>
 
-      {/* Coluna do formulário */}
-      <div className="flex-1 flex flex-col items-center justify-center p-4 md:p-10 relative">
+      {/* Coluna do formulário — versão ESCURA da arte como fundo, com véu para legibilidade */}
+      <div className="flex-1 flex flex-col items-center justify-center p-4 md:p-10 relative overflow-hidden">
+        <img
+          src={arteEscuraPlanner}
+          alt=""
+          width={1775}
+          height={790}
+          decoding="async"
+          className="absolute inset-0 w-full h-full object-cover object-right"
+        />
+        {/* Véu escuro que garante o contraste do e-mail, da senha e do botão */}
+        <div className="absolute inset-0 bg-slate-950/75" />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-950/40 to-slate-950/90" />
         {/* Elementos visuais decorativos de engenharia */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b15_1px,transparent_1px),linear-gradient(to_bottom,#1e293b15_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff10_1px,transparent_1px),linear-gradient(to_bottom,#ffffff10_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
 
         <div className="w-full max-w-md z-10">
           {/* Logo acima do formulário em telas pequenas (no desktop ela já está no painel do banner) */}
