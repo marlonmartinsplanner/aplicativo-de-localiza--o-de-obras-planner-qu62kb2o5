@@ -8,6 +8,7 @@ import { REGIOES_CONFIG, SITUACOES_CONFIG } from '@/types'
 import { ModalEdicaoObra } from '@/components/ModalEdicaoObra'
 import { SEDE } from '@/utils/regioes'
 import { corAvanco } from '@/utils/corAvanco'
+import { corDoEngenheiro, COR_SEM_ENGENHEIRO, iniciaisDoEngenheiro } from '@/utils/corEngenheiro'
 
 // Marcador FIXO da Sede da Empresa — sempre visível, não clicável, não filtrável
 function htmlPinSede(): string {
@@ -197,7 +198,7 @@ export default function Mapa() {
           obras: [o],
           regioes: new Set([o.regiao]),
           temConflitoRegiao: false,
-          corPredominante: REGIOES_CONFIG[o.regiao]?.hex || '#2563eb',
+          corPredominante: corDoEngenheiro(o.engenheiro),
         })
       } else {
         const cl = mapaClusters.get(chave)!
@@ -334,8 +335,13 @@ export default function Mapa() {
     clusters.forEach((cl) => {
       const temConflito = cl.temConflitoRegiao
       const qtdObras = cl.obras.length
-      const regiao = cl.obras[0].regiao
-      const corBase = REGIOES_CONFIG[regiao]?.hex || '#2563eb'
+      // Cor pelo engenheiro atribuído: pontos com engenheiros diferentes ganham um anel dividido
+      const coresDoPonto = Array.from(new Set(cl.obras.map((o) => corDoEngenheiro(o.engenheiro))))
+      const corBase = coresDoPonto[0]
+      const fundoPonto =
+        coresDoPonto.length > 1 ? `conic-gradient(${coresDoPonto.join(', ')})` : corBase
+      const engPrimeiro = engenheiros.find((e) => e.id === cl.obras[0].engenheiro)
+      const iniciais = iniciaisDoEngenheiro(engPrimeiro?.nome)
 
       let htmlIcon = ''
 
@@ -378,7 +384,7 @@ export default function Mapa() {
             display: flex;
             align-items: center;
             justify-content: center;
-            background: ${corBase};
+            background: ${fundoPonto};
             border: 3px solid #ffffff;
             border-radius: 50%;
             box-shadow: 0 4px 10px rgba(0,0,0,0.4);
@@ -414,7 +420,7 @@ export default function Mapa() {
             cursor: pointer;
             transition: transform 0.2s;
           ">
-            <span style="color: white; font-size: 10px; font-weight: 700;">${regiao}</span>
+            <span style="color: white; font-size: 10px; font-weight: 700;">${iniciais}</span>
             <div style="
               position: absolute;
               bottom: -5px;
@@ -460,7 +466,7 @@ export default function Mapa() {
 
   useEffect(() => {
     renderizarMarcadores()
-  }, [clusters])
+  }, [clusters, engenheiros])
 
   const centralizarNoPonto = (lat: number, lon: number) => {
     if (leafletMapRef.current) {
@@ -668,23 +674,32 @@ export default function Mapa() {
           </div>
         </div>
 
-        {/* Legenda de Regiões */}
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-3 pt-2 text-[11px] text-slate-600 dark:text-slate-400">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">Regiões:</span>
-          {(['Norte', 'Sul', 'Leste', 'Oeste'] as Regiao[]).map((r) => {
-            const conf = REGIOES_CONFIG[r]
-            const qtd = obrasFiltradas.filter((o) => o.regiao === r).length
+        {/* Legenda de Engenheiros: a cor de cada pin segue o engenheiro atribuído */}
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 max-h-20 overflow-y-auto text-[11px] text-slate-600 dark:text-slate-400">
+          <span className="font-semibold text-slate-700 dark:text-slate-300">Engenheiros:</span>
+          {engenheiros.map((e) => {
+            const qtd = obrasFiltradas.filter((o) => o.engenheiro === e.id).length
             return (
-              <div key={r} className="flex items-center gap-1.5">
+              <div key={e.id} className="flex items-center gap-1.5">
                 <span
                   className="w-2.5 h-2.5 rounded-full inline-block shadow-xs"
-                  style={{ backgroundColor: conf.hex }}
+                  style={{ backgroundColor: corDoEngenheiro(e.id) }}
                 />
-                <span className="font-medium text-slate-800 dark:text-slate-200">{r}:</span>
+                <span className="font-medium text-slate-800 dark:text-slate-200">{e.nome}</span>
                 <span className="text-slate-500">({qtd})</span>
               </div>
             )
           })}
+          <div className="flex items-center gap-1.5">
+            <span
+              className="w-2.5 h-2.5 rounded-full inline-block shadow-xs"
+              style={{ backgroundColor: COR_SEM_ENGENHEIRO }}
+            />
+            <span className="font-medium text-slate-800 dark:text-slate-200">Sem engenheiro</span>
+            <span className="text-slate-500">
+              ({obrasFiltradas.filter((o) => !o.engenheiro).length})
+            </span>
+          </div>
 
           {/* A Sede é fixa e não faz parte dos filtros — só legenda (a origem dos quadrantes é o centro de Sete Lagoas/MG) */}
           <div className="flex items-center gap-1.5">
