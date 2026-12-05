@@ -8,6 +8,7 @@ import {
   X,
   ClipboardList,
   Ruler,
+  HardHat,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -39,6 +40,7 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
     { label: 'Engenheiros', path: '/engenheiros', icon: Users },
     { label: 'Medição', path: '/medicao', icon: Ruler },
     { label: 'Auditoria', path: '/auditoria', icon: ClipboardList },
+    { label: 'Terceirizados', path: '/terceirizados', icon: HardHat },
   ]
 
   const handleLogout = () => {
