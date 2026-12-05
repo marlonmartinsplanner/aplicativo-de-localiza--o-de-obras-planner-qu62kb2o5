@@ -104,14 +104,32 @@ export default function GestaoObra() {
         setOcorrencias(oc)
         setAcidentes(ac)
         setEpis(ep)
-        const frentesCfg = cfg?.frentes || []
-        const bloqueios = bloqueiosDeFrente(frentesCfg, ap, dd, alertasEpi(ep))
+        const frentesCfg = (cfg?.frentes || []).map((f) => ({
+          nome: f.nome,
+          atividade_critica: (f.atividade_critica || '') as AtividadeCritica | '',
+        }))
+        const alertas = alertasEpi(ep)
+        const bloqueios = bloqueiosDeFrente(frentesCfg, ap, dd, alertas)
         setFrentes(
-          frentesCfg.map((f, i) => ({
-            nome: f.nome,
-            atividade_critica: f.atividade_critica || '',
-            bloqueio: bloqueios[i] || null,
-          })),
+          frentesCfg.map((f, i) => {
+            const b = bloqueios[i]
+            return {
+              nome: f.nome,
+              atividade_critica: (f.atividade_critica || '') as AtividadeCritica | '',
+              bloqueio: b
+                ? {
+                    tipo: b.semApr
+                      ? ('sem_apr' as const)
+                      : b.semDds
+                        ? ('sem_dds' as const)
+                        : b.semEpiAdequado
+                          ? ('epi_inadequado' as const)
+                          : null,
+                    mensagem: b.motivo,
+                  }
+                : null,
+            }
+          }),
         )
       })
       .catch((e) => console.error('[GestaoObra] falha ao carregar obra', e))
@@ -225,7 +243,7 @@ export default function GestaoObra() {
               rncsAbertas={rncsAbertas}
               ocorrenciasAbertas={ocorrenciasAbertas}
               frentes={frentes}
-              ultimaVisita={ultimaVisita}
+              ultimaVisita={ultimaVisita[0] ?? null}
             />
           </TabsContent>
           <TabsContent value="rdo">

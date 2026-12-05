@@ -27,7 +27,7 @@ type Props = {
 }
 
 export default function AbaAcidentes({ obraId, acidentes, aoSalvar }: Props) {
-  const { user } = useAuth()
+  const { usuario } = useAuth()
   const { toast } = useToast()
   const [salvando, setSalvando] = useState(false)
   const [data, setData] = useState(hojeISO())
@@ -53,13 +53,13 @@ export default function AbaAcidentes({ obraId, acidentes, aoSalvar }: Props) {
         data,
         tipo,
         descricao: descricao.trim(),
-        rh_comunicado: rhComunicado,
+        comunicado_rh: rhComunicado,
       })
       await gravarLogAuditoria({
         modulo: 'Segurança/Acidentes',
         colecao: 'acidentes',
         acao: 'criar',
-        quem: user?.name || user?.email || '—',
+        quem: usuario?.name || usuario?.email || '—',
         o_que:
           tipo +
           ' registrado em ' +
@@ -89,8 +89,8 @@ export default function AbaAcidentes({ obraId, acidentes, aoSalvar }: Props) {
       <div className="grid gap-3 sm:grid-cols-3">
         <Kpi
           titulo="Dias sem acidente"
-          valor={String(dias.dias)}
-          destaque={dias.dias >= 30 ? 'emerald' : 'amber'}
+          valor={String(dias < 0 ? 0 : dias)}
+          destaque={dias < 0 || dias >= 30 ? 'emerald' : 'amber'}
         />
         <Kpi
           titulo="Acidentes"
@@ -195,7 +195,7 @@ export default function AbaAcidentes({ obraId, acidentes, aoSalvar }: Props) {
                 >
                   {a.tipo}
                 </Badge>
-                {a.rh_comunicado ? (
+                {a.comunicado_rh ? (
                   <Badge className="bg-emerald-900/50 text-emerald-200 border-emerald-700">
                     RH comunicado
                   </Badge>

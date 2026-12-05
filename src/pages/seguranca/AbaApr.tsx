@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,7 @@ type Props = {
 }
 
 export default function AbaApr({ obraId, aprs, aoSalvar }: Props) {
-  const { user } = useAuth()
+  const { usuario } = useAuth()
   const { toast } = useToast()
   const [atividade, setAtividade] = useState<AtividadeCritica | ''>('')
   const [etapas, setEtapas] = useState('')
@@ -60,15 +60,14 @@ export default function AbaApr({ obraId, aprs, aoSalvar }: Props) {
         medidas_controle: controles.trim(),
         epi_epc: epiEpc.trim(),
         responsaveis: responsaveis.trim(),
-        status: 'Pendente',
-        aprovada: false,
+        status: 'Em elaboração',
       })
       await gravarLogAuditoria({
         modulo: 'Segurança/APR',
         colecao: 'aprs',
         acao: 'criar',
-        quem: user?.name || user?.email || '—',
-        o_que: 'APR de ' + atividade + ' criada (status Pendente)',
+        quem: usuario?.name || usuario?.email || '—',
+        o_que: 'APR de ' + atividade + ' criada (status Em elaboração)',
       })
       toast({
         title: 'APR registrada',
@@ -91,16 +90,19 @@ export default function AbaApr({ obraId, aprs, aoSalvar }: Props) {
 
   async function aprovar(a: Apr) {
     try {
-      await aprovarApr(a.id, user?.name || user?.email || '—')
+      await aprovarApr(a.id, usuario?.name || usuario?.email || '—')
       await gravarLogAuditoria({
         modulo: 'Segurança/APR',
         colecao: 'aprs',
         registro_id: a.id,
         acao: 'aprovar',
-        quem: user?.name || user?.email || '—',
-        o_que: 'APR de ' + a.atividade + ' APROVADA — frente liberada para essa atividade',
+        quem: usuario?.name || usuario?.email || '—',
+        o_que: 'APR de ' + a.atividade_critica + ' APROVADA — frente liberada para essa atividade',
       })
-      toast({ title: 'APR aprovada', description: 'Frente liberada para ' + a.atividade + '.' })
+      toast({
+        title: 'APR aprovada',
+        description: 'Frente liberada para ' + a.atividade_critica + '.',
+      })
       aoSalvar()
     } catch (e) {
       console.error(e)
@@ -111,9 +113,9 @@ export default function AbaApr({ obraId, aprs, aoSalvar }: Props) {
   const porAtividade = useMemo(() => {
     const m = new Map<string, Apr[]>()
     for (const a of aprs) {
-      const l = m.get(a.atividade) || []
+      const l = m.get(a.atividade_critica) || []
       l.push(a)
-      m.set(a.atividade, l)
+      m.set(a.atividade_critica, l)
     }
     return m
   }, [aprs])
@@ -252,18 +254,20 @@ export default function AbaApr({ obraId, aprs, aoSalvar }: Props) {
           {aprs.map((a) => (
             <div key={a.id} className="rounded-md bg-slate-800/60 px-3 py-2 text-sm">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium text-white">{a.atividade}</span>
+                <span className="font-medium text-white">{a.atividade_critica}</span>
                 <Badge
-                  variant={a.aprovada ? 'default' : 'destructive'}
+                  variant={a.status === 'Aprovada' ? 'default' : 'destructive'}
                   className={
-                    a.aprovada ? 'bg-emerald-900/50 text-emerald-200 border-emerald-700' : ''
+                    a.status === 'Aprovada'
+                      ? 'bg-emerald-900/50 text-emerald-200 border-emerald-700'
+                      : ''
                   }
                 >
                   {a.status}
                 </Badge>
-                {a.aprovada_por && (
+                {a.status === 'Aprovada' && (
                   <span className="text-slate-400">
-                    aprovada por {a.aprovada_por} em {dataBR(a.aprovada_em)}
+                    aprovada — responsáveis: {a.responsaveis || '—'}
                   </span>
                 )}
               </div>
@@ -280,7 +284,7 @@ export default function AbaApr({ obraId, aprs, aoSalvar }: Props) {
                 <span className="text-slate-400">EPI/EPC:</span> {a.epi_epc}
               </p>
               {a.responsaveis && <p className="text-slate-400">Responsáveis: {a.responsaveis}</p>}
-              {!a.aprovada && (
+              {a.status !== 'Aprovada' && (
                 <Button size="sm" className="mt-2" onClick={() => aprovar(a)}>
                   Aprovar APR
                 </Button>

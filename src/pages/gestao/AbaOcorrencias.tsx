@@ -49,7 +49,7 @@ type Props = {
 }
 
 export default function AbaOcorrencias({ obraId, ocorrencias, aoSalvar }: Props) {
-  const { user } = useAuth()
+  const { usuario } = useAuth()
   const { toast } = useToast()
   const [mostrarForm, setMostrarForm] = useState(false)
   const [salvando, setSalvando] = useState(false)
@@ -116,8 +116,8 @@ export default function AbaOcorrencias({ obraId, ocorrencias, aoSalvar }: Props)
         modulo: 'Ocorrências',
         colecao: 'ocorrencias',
         acao: encaminhar ? 'encaminhar' : 'criar',
-        quem: user?.name || user?.email || '—',
-        quem_email: user?.email,
+        quem: usuario?.name || usuario?.email || '—',
+        quem_email: usuario?.email,
         o_que:
           'Ocorrência ' +
           proximoNumero +
@@ -165,7 +165,7 @@ export default function AbaOcorrencias({ obraId, ocorrencias, aoSalvar }: Props)
       colecao: 'ocorrencias',
       registro_id: o.id,
       acao: 'editar',
-      quem: user?.name || user?.email || '—',
+      quem: usuario?.name || usuario?.email || '—',
       o_que: 'Visto registrado na ocorrência ' + o.numero,
     })
     aoSalvar()
@@ -178,7 +178,7 @@ export default function AbaOcorrencias({ obraId, ocorrencias, aoSalvar }: Props)
       colecao: 'ocorrencias',
       registro_id: o.id,
       acao: 'editar',
-      quem: user?.name || user?.email || '—',
+      quem: usuario?.name || usuario?.email || '—',
       o_que: 'Ocorrência ' + o.numero + ' encerrada',
     })
     aoSalvar()

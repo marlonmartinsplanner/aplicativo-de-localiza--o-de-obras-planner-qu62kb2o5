@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   criarDds,
+  criarPresenca,
   gravarLogAuditoria,
   listarTemasDds,
   listarColaboradores,
@@ -34,7 +35,7 @@ type Props = {
 }
 
 export default function AbaDds({ obraId, dds, aoSalvar }: Props) {
-  const { user } = useAuth()
+  const { usuario } = useAuth()
   const { toast } = useToast()
   const [temas, setTemas] = useState<TemaDds[]>([])
   const [colaboradores, setColaboradores] = useState<ColaboradorComIntegracao[]>([])
@@ -43,7 +44,7 @@ export default function AbaDds({ obraId, dds, aoSalvar }: Props) {
   // form
   const [data, setData] = useState(hojeISO())
   const [temaId, setTemaId] = useState('')
-  const [condutor, setCondutor] = useState(user?.name || '')
+  const [condutor, setCondutor] = useState(usuario?.name || '')
   const [duracao, setDuracao] = useState('10')
   const [sugestoes, setSugestoes] = useState('')
   const [fotos, setFotos] = useState<FileList | null>(null)
@@ -92,37 +93,40 @@ export default function AbaDds({ obraId, dds, aoSalvar }: Props) {
     }
     setSalvando(true)
     try {
-      const presencas = Array.from(participantes).map((id) => {
+      // presenças vão para a coleção própria presencas_dds (nunca inline no dds)
+      const listaPresencas = Array.from(participantes).map((id) => {
         const c = colaboradores.find((x) => x.id === id)!
         return {
           nome: c.nome,
           empresa: c.empresa,
           assinatura: assinaturas[c.id] || c.nome,
-          integrado: !c.bloqueado,
         }
       })
-      await criarDds({
+      const ddsCriado = await criarDds({
         obra: obraId,
         data: data,
         tema: temaId,
-        condutor: condutor.trim() || user?.name || '—',
+        condutor: condutor.trim() || usuario?.name || '—',
         duracao_min: Number(duracao) || 10,
         sugestoes: sugestoes.trim(),
-        sugestoes_status: sugestoes.trim() ? 'a avaliar' : '',
-        presencas,
-        fotos,
+        sugestoes_avaliar: Boolean(sugestoes.trim()),
+        encaminhada_para: sugestoes.trim() ? 'Engenheiro responsável' : '',
+        foto: fotos ? Array.from(fotos) : undefined,
       })
+      for (const p of listaPresencas) {
+        await criarPresenca({ ...p, dds: ddsCriado.id })
+      }
       await gravarLogAuditoria({
         modulo: 'Segurança/DDS',
         colecao: 'dds',
         acao: 'criar',
-        quem: user?.name || user?.email || '—',
+        quem: usuario?.name || usuario?.email || '—',
         o_que:
-          'DDS registrado em ' + dataBR(data) + ' com ' + presencas.length + ' participante(s)',
+          'DDS registrado em ' + dataBR(data) + ' com ' + listaPresencas.length + ' participante(s)',
       })
       toast({
         title: 'DDS registrado',
-        description: presencas.length + ' participante(s) com assinatura.',
+        description: listaPresencas.length + ' participante(s) com assinatura.',
       })
       setFotos(null)
       setParticipantes(new Set())
@@ -340,16 +344,16 @@ export default function AbaDds({ obraId, dds, aoSalvar }: Props) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-white">{dataBR(d.data)}</span>
                 <Badge variant="outline" className="border-slate-600 text-slate-300">
-                  {d.expand?.tema?.tema || (typeof d.tema === 'string' ? d.tema : 'tema')}
+                  {d.tema_expanded?.tema || 'tema'}
                 </Badge>
                 <span className="text-slate-400">condutor: {d.condutor}</span>
                 <span className="text-slate-400">{d.duracao_min} min</span>
                 <span className="text-slate-400">{d.presencas?.length || 0} participante(s)</span>
-                {d.fotos?.length > 0 && <span className="text-slate-400">📷 {d.fotos.length}</span>}
+                {d.foto?.length > 0 && <span className="text-slate-400">📷 {d.foto.length}</span>}
               </div>
               {d.sugestoes && (
                 <p className="mt-1 text-amber-300/90">
-                  Sugestões ({d.sugestoes_status || 'a avaliar'}): {d.sugestoes}
+                  Sugestões ({d.sugestoes_avaliar ? 'a avaliar' : 'avaliadas'}): {d.sugestoes}
                 </p>
               )}
             </div>

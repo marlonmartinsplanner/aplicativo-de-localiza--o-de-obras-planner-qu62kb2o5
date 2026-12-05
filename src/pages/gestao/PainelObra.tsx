@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { moeda } from '../../utils/terceirizados'
-import type { AvaliacaoRotina } from '../../types/rotina'
+import type { AvaliacaoRotina } from '../../utils/regrasRotina'
 import type { Obra } from '../../types'
 import type { FrenteComBloqueio } from './painelObra'
 import type { Apr, Ocorrencia, Dds } from '../../types/rotina'
@@ -21,8 +21,7 @@ type Props = {
     data: string
     presentes: string
     orientacoes: string
-    prazos: string
-    encaminhada_diretoria?: boolean
+    prazo: string
   } | null
 }
 
@@ -257,10 +256,7 @@ export default function PainelObra({
             {ultimaVisita.orientacoes && (
               <p className="text-slate-400">Orientações: {ultimaVisita.orientacoes}</p>
             )}
-            {ultimaVisita.prazos && <p className="text-amber-300">Prazos: {ultimaVisita.prazos}</p>}
-            {ultimaVisita.encaminhada_diretoria && (
-              <p className="text-red-300">➜ Encaminhada à Diretoria</p>
-            )}
+            {ultimaVisita.prazo && <p className="text-amber-300">Prazos: {ultimaVisita.prazo}</p>}
           </CardContent>
         </Card>
       )}

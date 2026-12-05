@@ -27,7 +27,7 @@ import { mascaraCpfCnpj, cpfValido, cnpjValido, dataBR } from '../../utils/terce
 import type { Colaborador, Integracao } from '../../types/rotina'
 
 export default function AbaIntegracao() {
-  const { user } = useAuth()
+  const { usuario } = useAuth()
   const { toast } = useToast()
   const [colaboradores, setColaboradores] = useState<Colaborador[]>([])
   const [integracoes, setIntegracoes] = useState<Integracao[]>([])
@@ -109,7 +109,7 @@ export default function AbaIntegracao() {
         modulo: 'Integração',
         colecao: 'colaboradores',
         acao: 'criar',
-        quem: user?.name || user?.email || '—',
+        quem: usuario?.name || usuario?.email || '—',
         o_que: 'Colaborador ' + nome.trim() + ' cadastrado (' + empresa + ')',
       })
       toast({ title: 'Colaborador cadastrado' })
@@ -146,7 +146,7 @@ export default function AbaIntegracao() {
         modulo: 'Integração',
         colecao: 'integracoes',
         acao: 'criar',
-        quem: user?.name || user?.email || '—',
+        quem: usuario?.name || usuario?.email || '—',
         o_que:
           'Integração registrada para ' + (colab?.nome || colabId) + ' em ' + dataBR(dataIntegr),
       })
@@ -386,9 +386,9 @@ export default function AbaIntegracao() {
           )}
           {integracoes.map((i) => (
             <div key={i.id} className="rounded-md bg-slate-800/60 px-3 py-2 text-sm">
-              <span className="font-medium text-white">
-                {i.expand?.colaborador?.nome || 'Colaborador'}
-              </span>
+             <span className="font-medium text-white">
+               {i.colaborador_expanded?.nome || 'Colaborador'}
+             </span>
               <span className="text-slate-400">
                 {' '}
                 · {dataBR(i.data)} · instrutor: {i.instrutor}

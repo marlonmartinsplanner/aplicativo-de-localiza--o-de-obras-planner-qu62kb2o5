@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import Navbar from '@/components/Navbar'
-import ArteFundoPlanner from '@/components/ArteFundoPlanner'
+import { Navbar } from '@/components/Navbar'
+import { ArteFundoPlanner } from '../components/ArteFundoPlanner'
 import { useAuth } from '../contexts/AuthContext'
 import { listarObras } from '../services/obras'
 import { listarDds, listarAprs, listarEpis, listarAcidentes } from '../services/rotina'
@@ -34,10 +34,10 @@ export default function Seguranca() {
   const recarregar = useCallback(() => {
     if (!obraId) return
     Promise.all([
-      listarDds({ obra: obraId }),
-      listarAprs({ obra: obraId }),
-      listarEpis({ obra: obraId }),
-      listarAcidentes({ obra: obraId }),
+      listarDds(obraId),
+      listarAprs(obraId),
+      listarEpis(obraId),
+      listarAcidentes(obraId),
     ])
       .then(([d, a, e, ac]) => {
         setDds(d)
@@ -49,7 +49,7 @@ export default function Seguranca() {
   }, [obraId])
 
   useEffect(() => {
-    listarObras({ sort: 'codigo' })
+    listarObras()
       .then((os) => {
         setObras(os)
         setObraId((atual) => atual || (os[0]?.id ?? ''))

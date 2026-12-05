@@ -1,4 +1,4 @@
-import { pb } from './lib/pocketbase/client'
+import pb from '../lib/pocketbase/client'
 import type {
   Perfil,
   Colaborador,
@@ -116,6 +116,13 @@ export async function listarAprs(obraId?: string): Promise<Apr[]> {
   return pb.collection('aprs').getFullList<Apr>({
     filter: obraId ? `obra = "${obraId}"` : '',
     sort: '-data',
+  })
+}
+
+export async function aprovarApr(id: string, aprovadaPor: string): Promise<Apr> {
+  return pb.collection('aprs').update<Apr>(id, {
+    status: 'Aprovada',
+    responsaveis: aprovadaPor,
   })
 }
 

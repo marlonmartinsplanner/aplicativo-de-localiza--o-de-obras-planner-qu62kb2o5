@@ -97,6 +97,11 @@ export function hojeISO(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+/** Agora em ISO completo (yyyy-mm-dd hh:mm:ss.SSSZ) para campos autodate */
+export function agoraISO(): string {
+  return new Date().toISOString()
+}
+
 /** Baixa uma lista de objetos como CSV (separador ; e BOM para Excel pt-BR) */
 export function baixarCSV(nomeArquivo: string, linhas: Record<string, unknown>[]) {
   if (linhas.length === 0) return

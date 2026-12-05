@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { pb } from '../../lib/pocketbase/client'
+import pb from '../../lib/pocketbase/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -47,7 +47,7 @@ const CLIMAS: ClimaTurno[] = ['Sol', 'Nublado', 'Chuva', 'Chuva forte', 'Vento']
 const CONDICOES = ['Trabalhável', 'Parcialmente trabalhável', 'Impraticável'] as const
 
 export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) {
-  const { user } = useAuth()
+  const { usuario } = useAuth()
   const { toast } = useToast()
   const [data, setData] = useState(hojeISO())
   const [modoAdendo, setModoAdendo] = useState(false)
@@ -125,7 +125,7 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
           toast({ title: 'Descreva o adendo', variant: 'destructive' })
           return
         }
-        const autor = user?.name || user?.email || '—'
+        const autor = usuario?.name || usuario?.email || '—'
         await atualizarRdo(rdoBase.id, {
           adendo: textoAdendo.trim(),
           adendo_autor: autor,
@@ -204,13 +204,13 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
         dds_realizado: ddsRealizado ? data : '',
         visitas_fiscalizacao: visitas,
         fechado: false,
-        fotos,
+        fotos: fotos ? Array.from(fotos) : undefined,
       })
       await gravarLogAuditoria({
         modulo: 'RDO',
         colecao: 'rdos',
         acao: 'criar',
-        quem: user?.name || user?.email || '—',
+        quem: usuario?.name || usuario?.email || '—',
         o_que: 'RDO de ' + dataBR(data) + ' criado (condição: ' + condicaoDia + ')',
       })
       toast({
@@ -234,7 +234,7 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
         colecao: 'rdos',
         registro_id: r.id,
         acao: 'editar',
-        quem: user?.name || user?.email || '—',
+        quem: usuario?.name || usuario?.email || '—',
         o_que: 'RDO de ' + dataBR(r.data) + ' FECHADO — só aceita adendo',
       })
       toast({ title: 'Dia fechado', description: 'Agora só aceita adendo (regra-mestra).' })

@@ -13,7 +13,7 @@ export type EstadoRotina = {
 
 /** Perfis + papel do usuário logado (busca por e-mail). */
 export function usePerfis(): EstadoRotina {
-  const { user } = useAuth()
+  const { usuario } = useAuth()
   const [perfis, setPerfis] = useState<Perfil[]>([])
   const [carregando, setCarregando] = useState(true)
 
@@ -32,6 +32,6 @@ export function usePerfis(): EstadoRotina {
     }
   }, [])
 
-  const perfil = perfilDoUsuario(perfis, user?.email)
+  const perfil = perfilDoUsuario(perfis, usuario?.email)
   return { perfis, perfil, papel: papelDoPerfil(perfil), carregando }
 }
