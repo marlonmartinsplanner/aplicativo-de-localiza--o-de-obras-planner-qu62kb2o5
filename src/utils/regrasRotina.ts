@@ -9,6 +9,7 @@ import type {
   Ocorrencia,
   Rdo,
   RotinaPrazo,
+  TemaDds,
   AtividadeCritica,
 } from '../types/rotina'
 
@@ -74,7 +75,7 @@ export function alertasEpi(epis: Epi[], hoje = new Date()): AlertaEpi[] {
     if (!e.validade) {
       alertas.push({
         epiId: e.id,
-        colaborador: e.expand?.colaborador?.nome || '—',
+        colaborador: e.colaborador_expanded?.nome || '—',
         epi: e.epi,
         ca: e.ca,
         motivo: 'Sem validade informada',
@@ -85,7 +86,7 @@ export function alertasEpi(epis: Epi[], hoje = new Date()): AlertaEpi[] {
     if (fim < hoje) {
       alertas.push({
         epiId: e.id,
-        colaborador: e.expand?.colaborador?.nome || '—',
+        colaborador: e.colaborador_expanded?.nome || '—',
         epi: e.epi,
         ca: e.ca,
         motivo: 'EPI vencido',
@@ -110,6 +111,34 @@ export function temaJaAbordado(
   const limite = new Date(hoje)
   limite.setDate(limite.getDate() - diasRecentes)
   return ddsDaObra.some((d) => d.tema === temaId && new Date(d.data) >= limite)
+}
+
+/**
+ * Sugestão automática de temas para o DDS do dia:
+ * temas NÃO abordados recentemente nesta obra, priorizando os mais antigos.
+ */
+export function temasSugeridos(
+  temas: TemaDds[],
+  ddsDaObra: Dds[],
+  limite = 5,
+): { tema: TemaDds; ultimo?: Dds }[] {
+  const ultimoUso = new Map<string, Dds>()
+  for (const d of ddsDaObra) {
+    const id = typeof d.tema === 'string' ? d.tema : d.tema
+    if (!ultimoUso.has(id)) ultimoUso.set(id, d) // lista vem ordenada por -data
+  }
+  return temas
+    .filter((t) => !temaJaAbordado(ddsDaObra, t.id))
+    .sort((a, b) => {
+      const ua = ultimoUso.get(a.id)?.data
+      const ub = ultimoUso.get(b.id)?.data
+      if (ua && ub) return new Date(ua).getTime() - new Date(ub).getTime()
+      if (ua) return 1
+      if (ub) return -1
+      return a.tema.localeCompare(b.tema)
+    })
+    .slice(0, limite)
+    .map((tema) => ({ tema, ultimo: ultimoUso.get(tema.id) }))
 }
 
 /** DDS do dia para a obra (qualquer horário entre 00:00 e 23:59 de hoje). */
@@ -219,7 +248,7 @@ export function avaliarRotina(
       if (!contexto.rdoHoje) {
         return {
           ...SEM_DADOS(rotina, 'RDO de ontem pendente — prazo: até 10h de hoje.'),
-          emAtraso: new Date().getHours() >= (rotina.prazo_valor || 10),
+          emAtraso: hoje.getHours() >= (rotina.prazo_valor || 10),
         }
       }
       return SEM_DADOS(rotina, 'RDO do dia registrado.')
@@ -333,7 +362,7 @@ export function deveEncaminharDiretoria(
     'indenização',
     'indenizacao',
     'sanção',
-    'sanco',
+    'sancao',
     'embargo',
     'risco contratual',
   ]

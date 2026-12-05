@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { pb } from '../../lib/pocketbase/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,14 +18,14 @@ import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   criarRdo,
-  adendoAoRdo,
+  atualizarRdo,
   gravarLogAuditoria,
   listarColaboradores,
   listarIntegracoes,
 } from '../../services/rotina'
 import { marcarIntegracao } from '../../utils/regrasRotina'
 import { dataBR, hojeISO } from '../../utils/terceirizados'
-import type { Rdo, ClimaTurno, CondicaoDia, ItemEfetivo } from '../../types/rotina'
+import type { Rdo, ClimaTurno, LinhaEfetivo } from '../../types/rotina'
 import type { FrenteComBloqueio } from './painelObra'
 import { ddsDoDia } from '../../utils/regrasRotina'
 import type { Dds } from '../../types/rotina'
@@ -41,6 +42,10 @@ type Turno = 'manhã' | 'tarde' | 'noite'
 
 const TURNOS: Turno[] = ['manhã', 'tarde', 'noite']
 
+// nomes de campo = schema real da coleção rdos
+const CLIMAS: ClimaTurno[] = ['Sol', 'Nublado', 'Chuva', 'Chuva forte', 'Vento']
+const CONDICOES = ['Trabalhável', 'Parcialmente trabalhável', 'Impraticável'] as const
+
 export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) {
   const { user } = useAuth()
   const { toast } = useToast()
@@ -49,7 +54,7 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
   const [rdoBase, setRdoBase] = useState<Rdo | null>(null)
   const [salvando, setSalvando] = useState(false)
 
-  // clima por turno
+  // clima por turno (chuva_manha_mm / chuva_tarde_mm / chuva_noite_mm no schema)
   const [clima, setClima] = useState<Record<Turno, ClimaTurno>>({
     manhã: 'Nublado',
     tarde: 'Nublado',
@@ -58,7 +63,7 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
   const [chuvaManha, setChuvaManha] = useState('0')
   const [chuvaTarde, setChuvaTarde] = useState('0')
   const [chuvaNoite, setChuvaNoite] = useState('0')
-  const [condicao, setCondicao] = useState<CondicaoDia>('Trabalhável')
+  const [condicaoDia, setCondicaoDia] = useState<(typeof CONDICOES)[number]>('Trabalhável')
 
   // efetivo
   const [efetivoProprio, setEfetivoProprio] = useState('0')
@@ -67,7 +72,7 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
 
   // demais campos
   const [equipamentos, setEquipamentos] = useState('')
-  const [producao, setProducao] = useState('')
+  const [servicosProducao, setServicosProducao] = useState('')
   const [materiais, setMateriais] = useState('')
   const [concretagens, setConcretagens] = useState('')
   const [ocorrenciasTexto, setOcorrenciasTexto] = useState('')
@@ -79,7 +84,7 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
   const [visitaOrientacoes, setVisitaOrientacoes] = useState('')
   const [visitaPrazos, setVisitaPrazos] = useState('')
 
-  // adendo
+  // adendo (adendo / adendo_autor / adendo_em no schema)
   const [textoAdendo, setTextoAdendo] = useState('')
 
   // integração dos colaboradores
@@ -89,6 +94,7 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
     Promise.all([listarColaboradores(), listarIntegracoes()])
       .then(([cols, ints]) => {
         setColaboradores(marcarIntegracao(cols, new Set(ints.map((i) => i.colaborador))))
+        setIdsIntegrados(new Set(ints.map((i) => i.colaborador)))
       })
       .catch((e) => console.error('[AbaRdo] colaboradores', e))
   }, [])
@@ -98,22 +104,18 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
   useEffect(() => {
     if (rdoDoDia) {
       setRdoBase(rdoDoDia)
-      setModoAdendo(rdoDoDia.dia_fechado)
+      setModoAdendo(rdoDoDia.fechado)
     } else {
       setRdoBase(null)
       setModoAdendo(false)
     }
   }, [rdoDoDia])
 
-  const bloqueadoParaEdicao = Boolean(rdoDoDia?.dia_fechado)
+  const bloqueadoParaEdicao = Boolean(rdoDoDia?.fechado)
 
   async function salvar() {
     if (!obraId) {
       toast({ title: 'Selecione uma obra', variant: 'destructive' })
-      return
-    }
-    if (!condicao) {
-      toast({ title: 'Informe a condição do dia', variant: 'destructive' })
       return
     }
     setSalvando(true)
@@ -123,16 +125,18 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
           toast({ title: 'Descreva o adendo', variant: 'destructive' })
           return
         }
-        await adendoAoRdo(rdoBase.id, {
-          texto: textoAdendo.trim(),
-          autor: user?.name || user?.email || '—',
+        const autor = user?.name || user?.email || '—'
+        await atualizarRdo(rdoBase.id, {
+          adendo: textoAdendo.trim(),
+          adendo_autor: autor,
+          adendo_em: new Date().toISOString(),
         })
         await gravarLogAuditoria({
           modulo: 'RDO',
           colecao: 'rdos',
           registro_id: rdoBase.id,
           acao: 'adendo',
-          quem: user?.name || user?.email || '—',
+          quem: autor,
           o_que: 'Adendo ao RDO de ' + dataBR(rdoBase.data),
         })
         toast({ title: 'Adendo registrado — dia fechado não é editado (regra-mestra)' })
@@ -146,13 +150,26 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
         return
       }
 
-      const efetivoPorEmpreiteiro: ItemEfetivo[] = efetivoEmp
+      const efetivoEmpreiteiro: LinhaEfetivo[] = efetivoEmp
         .split('\n')
         .map((l) => l.trim())
         .filter(Boolean)
         .map((l) => {
           const [nome, qtd] = l.split(/[;:]/)
-          return { empreiteiro: (nome || '').trim(), efetivo: Number(qtd) || 0 }
+          const empresa = (nome || '').trim()
+          const quantidade = Number(qtd) || 0
+          const bloqueados = colaboradores.filter(
+            (c) => c.empresa === 'Empreiteiro' && c.empreiteiro === empresa && c.bloqueado,
+          )
+          return {
+            nome: empresa,
+            empresa,
+            quantidade,
+            bloqueado: bloqueados.length > 0,
+            motivo_bloqueio: bloqueados.length
+              ? bloqueados.length + ' colaborador(es) sem integração'
+              : undefined,
+          }
         })
 
       const visitas =
@@ -162,8 +179,7 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
                 data: data,
                 presentes: visitaPresentes.trim(),
                 orientacoes: visitaOrientacoes.trim(),
-                prazos: visitaPrazos.trim(),
-                encaminhada_diretoria: true,
+                prazo: visitaPrazos.trim(),
               },
             ]
           : []
@@ -172,22 +188,22 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
         obra: obraId,
         data: data,
         clima_manha: clima.manhã,
+        chuva_manha_mm: Number(chuvaManha) || 0,
         clima_tarde: clima.tarde,
+        chuva_tarde_mm: Number(chuvaTarde) || 0,
         clima_noite: clima.noite,
-        chuva_manha: Number(chuvaManha) || 0,
-        chuva_tarde: Number(chuvaTarde) || 0,
-        chuva_noite: Number(chuvaNoite) || 0,
-        condicao,
-        efetivo_proprio: Number(efetivoProprio) || 0,
-        efetivo_terceirizado: efetivoPorEmpreiteiro,
+        chuva_noite_mm: Number(chuvaNoite) || 0,
+        condicao_dia: condicaoDia,
+        efetivo_proprio: [],
+        efetivo_empreiteiro: efetivoEmpreiteiro,
         equipamentos: equipamentos.trim(),
-        producao_frentes: producao.trim(),
+        servicos_producao: servicosProducao.trim(),
         materiais_recebidos: materiais.trim(),
         concretagens: concretagens.trim(),
-        ocorrencias: ocorrenciasTexto.trim(),
-        dds_realizado: ddsRealizado,
+        ocorrencias_rdo: ocorrenciasTexto.trim(),
+        dds_realizado: ddsRealizado ? data : '',
         visitas_fiscalizacao: visitas,
-        dia_fechado: false,
+        fechado: false,
         fotos,
       })
       await gravarLogAuditoria({
@@ -195,7 +211,7 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
         colecao: 'rdos',
         acao: 'criar',
         quem: user?.name || user?.email || '—',
-        o_que: 'RDO de ' + dataBR(data) + ' criado (condição: ' + condicao + ')',
+        o_que: 'RDO de ' + dataBR(data) + ' criado (condição: ' + condicaoDia + ')',
       })
       toast({
         title: 'RDO registrado',
@@ -212,12 +228,12 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
 
   async function fecharDia(r: Rdo) {
     try {
-      await import('../../services/rotina').then((m) => m.fecharRdo(r.id))
+      await atualizarRdo(r.id, { fechado: true })
       await gravarLogAuditoria({
         modulo: 'RDO',
         colecao: 'rdos',
         registro_id: r.id,
-        acao: 'fechar',
+        acao: 'editar',
         quem: user?.name || user?.email || '—',
         o_que: 'RDO de ' + dataBR(r.data) + ' FECHADO — só aceita adendo',
       })
@@ -235,12 +251,13 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
       <Select
         value={clima[t]}
         onValueChange={(v) => setClima((c) => ({ ...c, [t]: v as ClimaTurno }))}
+        disabled={bloqueadoParaEdicao}
       >
         <SelectTrigger aria-label={'Clima — ' + t} className="bg-slate-900">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {['Céu claro', 'Nublado', 'Chuvoso', 'Temporal'].map((c) => (
+          {CLIMAS.map((c) => (
             <SelectItem key={c} value={c}>
               {c}
             </SelectItem>
@@ -265,6 +282,7 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
             else setChuvaNoite(v)
           }}
           className="bg-slate-900"
+          disabled={bloqueadoParaEdicao}
         />
       </div>
     </div>
@@ -304,15 +322,15 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
             <div>
               <Label htmlFor="rdo-condicao">Condição do dia</Label>
               <Select
-                value={condicao}
-                onValueChange={(v) => setCondicao(v as CondicaoDia)}
+                value={condicaoDia}
+                onValueChange={(v) => setCondicaoDia(v as (typeof CONDICOES)[number])}
                 disabled={bloqueadoParaEdicao}
               >
                 <SelectTrigger id="rdo-condicao" className="bg-slate-800">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {['Trabalhável', 'Parcialmente trabalhável', 'Impraticável'].map((c) => (
+                  {CONDICOES.map((c) => (
                     <SelectItem key={c} value={c}>
                       {c}
                     </SelectItem>
@@ -327,12 +345,10 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
           {/* Efetivo */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="rdo-proprio">Efetivo próprio</Label>
-              <Input
+              <Label htmlFor="rdo-proprio">Efetivo próprio (linhas "Nome: quantidade")</Label>
+              <Textarea
                 id="rdo-proprio"
-                type="number"
-                inputMode="numeric"
-                min="0"
+                rows={3}
                 value={efetivoProprio}
                 onChange={(e) => setEfetivoProprio(e.target.value)}
                 className="bg-slate-800"
@@ -345,12 +361,18 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
               </Label>
               <Textarea
                 id="rdo-emp"
-                rows={2}
+                rows={3}
                 value={efetivoEmp}
                 onChange={(e) => setEfetivoEmp(e.target.value)}
                 className="bg-slate-800"
                 disabled={bloqueadoParaEdicao}
               />
+              {colaboradores.some((c) => c.bloqueado) && (
+                <p className="mt-1 text-xs text-amber-300">
+                  Atenção: há colaborador(es) sem integração registrada — BLOQUEADOS no efetivo
+                  (regra-mestra).
+                </p>
+              )}
             </div>
           </div>
 
@@ -371,8 +393,8 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
               <Textarea
                 id="rdo-prod"
                 rows={2}
-                value={producao}
-                onChange={(e) => setProducao(e.target.value)}
+                value={servicosProducao}
+                onChange={(e) => setServicosProducao(e.target.value)}
                 className="bg-slate-800"
                 disabled={bloqueadoParaEdicao}
               />
@@ -498,7 +520,7 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
                 {salvando ? 'Salvando…' : rdoDoDia ? 'RDO já existe — use adendo' : 'Salvar RDO'}
               </Button>
             )}
-            {rdoDoDia && !rdoDoDia.dia_fechado && (
+            {rdoDoDia && !rdoDoDia.fechado && (
               <Button variant="secondary" onClick={() => fecharDia(rdoDoDia)}>
                 Fechar o dia
               </Button>
@@ -538,27 +560,35 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-white">{dataBR(r.data)}</span>
                 <Badge variant="outline" className="border-slate-600 text-slate-300">
-                  {r.condicao}
+                  {r.condicao_dia}
                 </Badge>
-                {r.dia_fechado && (
+                {r.fechado && (
                   <Badge className="bg-amber-900/50 text-amber-200 border-amber-700">Fechado</Badge>
                 )}
-                {r.adendos?.length > 0 && (
+                {r.adendo && (
                   <Badge variant="outline" className="border-slate-600 text-slate-300">
-                    {r.adendos.length} adendo(s)
+                    Adendo por {r.adendo_autor}
                   </Badge>
                 )}
               </div>
               <p className="mt-1 text-slate-300">
-                Manhã {r.clima_manha} ({r.chuva_manha}mm) · Tarde {r.clima_tarde} ({r.chuva_tarde}
-                mm) · Noite {r.clima_noite} ({r.chuva_noite}mm)
+                Manhã {r.clima_manha} ({r.chuva_manha_mm}mm) · Tarde {r.clima_tarde} (
+                {r.chuva_tarde_mm}mm) · Noite {r.clima_noite} ({r.chuva_noite_mm}mm)
               </p>
-              {r.producao_frentes && (
-                <p className="text-slate-400">Produção: {r.producao_frentes}</p>
+              {r.servicos_producao && (
+                <p className="text-slate-400">Produção: {r.servicos_producao}</p>
               )}
-              {r.visitas_fiscalizacao?.map((v, i) => (
+              {(r.efetivo_empreiteiro || []).length > 0 && (
+                <p className="text-slate-400">
+                  Efetivo empreiteiro:{' '}
+                  {(r.efetivo_empreiteiro || [])
+                    .map((l) => l.nome + ': ' + (l.quantidade ?? ''))
+                    .join(' · ')}
+                </p>
+              )}
+              {(r.visitas_fiscalizacao || []).map((v, i) => (
                 <p key={i} className="text-sky-300/90">
-                  Visita fiscalização: {v.presentes} {v.encaminhada_diretoria && '➜ Diretoria'}
+                  Visita fiscalização: {v.presentes}
                 </p>
               ))}
             </div>

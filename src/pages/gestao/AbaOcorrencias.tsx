@@ -49,6 +49,7 @@ type Props = {
 }
 
 export default function AbaOcorrencias({ obraId, ocorrencias, aoSalvar }: Props) {
+  const { user } = useAuth()
   const { toast } = useToast()
   const [mostrarForm, setMostrarForm] = useState(false)
   const [salvando, setSalvando] = useState(false)

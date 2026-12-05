@@ -1,17 +1,17 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { moeda } from '../../utils/terceirizados'
-import type { AvaliacaoRotina, AtividadeCritica } from '../../types/rotina'
-import type { Obra, Medicao } from '../../types'
+import type { AvaliacaoRotina } from '../../types/rotina'
+import type { Obra } from '../../types'
 import type { FrenteComBloqueio } from './painelObra'
-import type { Apr, Ocorrencia } from '../../types/rotina'
+import type { Apr, Ocorrencia, Dds } from '../../types/rotina'
 import { dataBR } from '../../utils/terceirizados'
 
 type Props = {
   obra?: Obra
   papel: string
   avaliacoes: AvaliacaoRotina[]
-  ddsHoje: boolean
+  ddsHoje: Dds | undefined
   aprs: Apr[]
   diasSemAcidente: number
   rncsAbertas: number
@@ -127,7 +127,7 @@ export default function PainelObra({
           {atrasadas.map((a, i) => (
             <div key={i} className="rounded-md bg-slate-900/70 px-3 py-2 text-sm">
               <span className="font-medium text-white">{a.nome}</span>
-              <span className="text-red-300"> · {a.descricaoAtraso}</span>
+              <span className="text-red-300"> · {a.detalhe}</span>
               <div className="mt-1 text-slate-300">
                 <span className="text-slate-400">Responsável:</span> {a.responsavel}
                 {' · '}
@@ -146,9 +146,15 @@ export default function PainelObra({
           </CardHeader>
           <CardContent className="text-sm">
             {ddsHoje ? (
-              <Badge className="bg-emerald-900/50 text-emerald-200 border-emerald-700">
-                DDS registrado hoje
-              </Badge>
+              <div className="space-y-1">
+                <Badge className="bg-emerald-900/50 text-emerald-200 border-emerald-700">
+                  DDS registrado hoje
+                </Badge>
+                <p className="text-slate-300">
+                  Tema: {ddsHoje.tema_expanded?.tema || ddsHoje.tema} · Conduzido por{' '}
+                  {ddsHoje.condutor}
+                </p>
+              </div>
             ) : (
               <div className="space-y-1">
                 <Badge className="bg-amber-900/50 text-amber-200 border-amber-700">
@@ -171,7 +177,7 @@ export default function PainelObra({
             {aprs.length === 0 && <p>Nenhuma APR registrada.</p>}
             {aprs.slice(0, 4).map((a) => (
               <p key={a.id}>
-                {a.atividade} —{' '}
+                {a.atividade_critica} —{' '}
                 <Badge
                   variant="outline"
                   className={
@@ -200,7 +206,7 @@ export default function PainelObra({
         <CardContent className="space-y-2">
           {frentes.length === 0 && (
             <p className="text-sm text-slate-400">
-              Nenhuma frente configurada para esta obra (config_obra).
+              Nenhuma frente configurada para esta obra (config_rdo).
             </p>
           )}
           {frentes.map((f, i) => (
