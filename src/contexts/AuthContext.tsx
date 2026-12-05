@@ -8,6 +8,7 @@ interface AuthContextType {
   token: string | null
   carregando: boolean
   login: (email: string, pass: string) => Promise<void>
+  criarConta: (email: string, nome: string, pass: string) => Promise<void>
   logout: () => void
   recuperarSenha: (email: string) => Promise<void>
   atualizarAvatar: (arquivo: File) => Promise<void>
@@ -69,6 +70,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(authData.token)
   }
 
+  // Criação de conta: o domínio corporativo é validado AQUI (antes do envio)
+  // e também no hook de servidor validaDominioUsuario.pb.js (rede de segurança).
+  const criarConta = async (email: string, nome: string, pass: string) => {
+    if (!isEmailCorporativo(email)) {
+      throw new Error(MSG_EMAIL_CORPORATIVO)
+    }
+    await pb
+      .collection('users')
+      .create({ email, name: nome, password: pass, passwordConfirm: pass })
+  }
+
   const logout = () => {
     pb.authStore.clear()
     setUsuario(null)
@@ -104,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         carregando,
         login,
+        criarConta,
         logout,
         recuperarSenha,
         atualizarAvatar,

@@ -386,9 +386,9 @@ export default function AbaIntegracao() {
           )}
           {integracoes.map((i) => (
             <div key={i.id} className="rounded-md bg-slate-800/60 px-3 py-2 text-sm">
-             <span className="font-medium text-white">
-               {i.colaborador_expanded?.nome || 'Colaborador'}
-             </span>
+              <span className="font-medium text-white">
+                {i.colaborador_expanded?.nome || 'Colaborador'}
+              </span>
               <span className="text-slate-400">
                 {' '}
                 · {dataBR(i.data)} · instrutor: {i.instrutor}

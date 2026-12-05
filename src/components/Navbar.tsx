@@ -39,8 +39,8 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
     { label: 'Obras', path: '/obras', icon: Building2 },
     { label: 'Engenheiros', path: '/engenheiros', icon: Users },
     { label: 'Medição', path: '/medicao', icon: Ruler },
-    { label: 'Auditoria', path: '/auditoria', icon: ClipboardList },
     { label: 'Terceirizados', path: '/terceirizados', icon: HardHat },
+    { label: 'Auditoria', path: '/auditoria', icon: ClipboardList },
   ]
 
   const handleLogout = () => {

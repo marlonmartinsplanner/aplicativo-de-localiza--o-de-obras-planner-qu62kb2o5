@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Lock, Mail, ArrowRight, ShieldCheck, HardHat, AlertCircle } from 'lucide-react'
-import { isEmailCorporativo, MSG_EMAIL_CORPORATIVO } from '@/utils/auth'
+import { isEmailCorporativo, MSG_EMAIL_CORPORATIVO, DOMINIO_CORPORATIVO } from '@/utils/auth'
 import { useToast } from '@/hooks/use-toast'
 import logoPlanner from '@/assets/construtora-planner-engenharia-60ea4.png'
 // Nova arte institucional Planner: versão clara no painel lateral e versão escura atrás do formulário
@@ -29,7 +29,7 @@ import arteClaraPlanner from '@/assets/imagemgerada1796348556913-d3dc6.png'
 import arteEscuraPlanner from '@/assets/fundodiagramadaplanner-7e103.png'
 
 export default function Login() {
-  const { login, recuperarSenha, estaAutenticado, carregando } = useAuth()
+  const { login, criarConta, recuperarSenha, estaAutenticado, carregando } = useAuth()
   const navigate = useNavigate()
   const { toast } = useToast()
 
@@ -37,6 +37,12 @@ export default function Login() {
   const [senha, setSenha] = useState('Skip@Pass')
   const [submetendo, setSubmetendo] = useState(false)
   const [erroLogin, setErroLogin] = useState<string | null>(null)
+
+  // Cadastro (primeiro acesso) — apenas e-mail do domínio corporativo
+  const [modoCadastro, setModoCadastro] = useState(false)
+  const [nomeCadastro, setNomeCadastro] = useState('')
+  const [confirmaSenha, setConfirmaSenha] = useState('')
+  const [erroCadastro, setErroCadastro] = useState<string | null>(null)
 
   // Modal de Recuperação de Senha
   const [modalRecuperarAberto, setModalRecuperarAberto] = useState(false)
@@ -82,6 +88,53 @@ export default function Login() {
         title: 'Falha no login',
         description: 'Não foi possível autenticar. Verifique o e-mail e a senha.',
       })
+    } finally {
+      setSubmetendo(false)
+    }
+  }
+
+  const handleCadastro = async (e: FormEvent) => {
+    e.preventDefault()
+    setErroCadastro(null)
+    const emailLimpo = email.trim()
+
+    // Validação de domínio: mensura e barra ANTES de enviar qualquer request.
+    if (!isEmailCorporativo(emailLimpo)) {
+      setErroCadastro(
+        `Cadastro permitido apenas com e-mail do domínio ${DOMINIO_CORPORATIVO} — use sua conta corporativa da Planner Engenharia.`,
+      )
+      return
+    }
+    if (!nomeCadastro.trim()) {
+      setErroCadastro('Informe o seu nome completo.')
+      return
+    }
+    if (senha.length < 8) {
+      setErroCadastro('A senha deve ter no mínimo 8 caracteres.')
+      return
+    }
+    if (senha !== confirmaSenha) {
+      setErroCadastro('As senhas não conferem.')
+      return
+    }
+
+    setSubmetendo(true)
+    try {
+      await criarConta(emailLimpo, nomeCadastro.trim(), senha)
+      toast({
+        title: 'Conta criada',
+        description: 'Cadastro realizado com sucesso. Faça login para continuar.',
+      })
+      // Volta para o login já com o e-mail preenchido
+      setModoCadastro(false)
+      setNomeCadastro('')
+      setConfirmaSenha('')
+      setSenha('')
+    } catch (err: unknown) {
+      console.error('Falha no cadastro:', err)
+      const msg =
+        err instanceof Error ? err.message : 'Não foi possível criar a conta. Tente novamente.'
+      setErroCadastro(msg)
     } finally {
       setSubmetendo(false)
     }
@@ -198,12 +251,33 @@ export default function Login() {
               </CardDescription>
             </CardHeader>
 
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={modoCadastro ? handleCadastro : handleSubmit}>
               <CardContent className="space-y-4">
-                {erroLogin && (
-                  <div className="p-3 text-xs bg-rose-500/15 border border-rose-500/30 text-rose-300 rounded-lg flex items-center gap-2">
+                {(modoCadastro ? erroCadastro : erroLogin) && (
+                  <div
+                    className="p-3 text-xs bg-rose-500/15 border border-rose-500/30 text-rose-300 rounded-lg flex items-center gap-2"
+                    role="alert"
+                  >
                     <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-                    <span>{erroLogin}</span>
+                    <span>{modoCadastro ? erroCadastro : erroLogin}</span>
+                  </div>
+                )}
+
+                {modoCadastro && (
+                  <div className="space-y-2">
+                    <Label htmlFor="nome" className="text-xs font-medium text-slate-300">
+                      Nome completo
+                    </Label>
+                    <Input
+                      id="nome"
+                      type="text"
+                      autoComplete="name"
+                      placeholder="Seu nome completo"
+                      value={nomeCadastro}
+                      onChange={(e) => setNomeCadastro(e.target.value)}
+                      required
+                      className="bg-slate-800/80 border-slate-700 text-white placeholder:text-slate-500 focus-visible:ring-planner-blue"
+                    />
                   </div>
                 )}
 

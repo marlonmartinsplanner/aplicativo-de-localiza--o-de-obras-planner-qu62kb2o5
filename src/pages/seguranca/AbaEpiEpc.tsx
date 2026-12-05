@@ -12,11 +12,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Checkbox } from '@/components/ui/checkbox'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   criarEpi,
+  criarInspecaoEpc,
   gravarLogAuditoria,
   listarColaboradores,
   listarIntegracoes,
@@ -33,7 +33,7 @@ type Props = {
 }
 
 export default function AbaEpiEpc({ obraId, epis, aoSalvar }: Props) {
-  const { user } = useAuth()
+  const { usuario } = useAuth()
   const { toast } = useToast()
   const [colaboradores, setColaboradores] = useState<ColaboradorComIntegracao[]>([])
   const [salvando, setSalvando] = useState(false)
@@ -41,6 +41,9 @@ export default function AbaEpiEpc({ obraId, epis, aoSalvar }: Props) {
   const [epiNome, setEpiNome] = useState('')
   const [ca, setCa] = useState('')
   const [validade, setValidade] = useState('')
+  const [quantidade, setQuantidade] = useState('1')
+  // Inspeção de EPC — coleção epis_inspecao (epi, local, data, inspetor, resultado, observacao)
+  const [inspecaoLocal, setInspecaoLocal] = useState('')
   const [inspecaoOk, setInspecaoOk] = useState(true)
   const [inspecaoObs, setInspecaoObs] = useState('')
 
@@ -53,7 +56,7 @@ export default function AbaEpiEpc({ obraId, epis, aoSalvar }: Props) {
   }, [])
 
   const alertas = useMemo(() => alertasEpi(epis), [epis])
-  const entreguesHoje = epis.filter((e) => e.data === hojeISO())
+  const entreguesHoje = epis.filter((e) => (e.data_entrega || '').slice(0, 10) === hojeISO())
 
   async function salvar() {
     if (!colaboradorId) {
@@ -64,24 +67,39 @@ export default function AbaEpiEpc({ obraId, epis, aoSalvar }: Props) {
       toast({ title: 'Preencha EPI, CA e validade', variant: 'destructive' })
       return
     }
+    if (!inspecaoOk && !inspecaoObs.trim()) {
+      toast({
+        title: 'Descreva a não conformidade da inspeção',
+        variant: 'destructive',
+      })
+      return
+    }
     setSalvando(true)
     try {
       const col = colaboradores.find((c) => c.id === colaboradorId)
-      await criarEpi({
+      const epiCriado = await criarEpi({
         obra: obraId || undefined,
         colaborador: colaboradorId,
-        colaborador_nome: col?.nome || '',
         epi: epiNome.trim(),
         ca: ca.trim(),
-        validade,
-        inspecao_ok: inspecaoOk,
-        inspecao_obs: inspecaoObs.trim(),
+        validade: `${validade} 00:00:00`,
+        quantidade: parseFloat(quantidade.replace(',', '.')) || 1,
+        data_entrega: `${hojeISO()} 00:00:00`,
+      })
+      // Inspeção de EPC é registrada na coleção epis_inspecao, vinculada ao EPI.
+      await criarInspecaoEpc({
+        epi: epiCriado.id,
+        local: inspecaoLocal.trim() || obraId || 'Obra',
+        data: `${hojeISO()} 00:00:00`,
+        inspetor: usuario?.name || usuario?.email || '—',
+        resultado: inspecaoOk ? 'Conforme' : 'Não conforme',
+        observacao: inspecaoObs.trim(),
       })
       await gravarLogAuditoria({
         modulo: 'Segurança/EPI',
         colecao: 'epis',
         acao: 'criar',
-        quem: user?.name || user?.email || '—',
+        quem: usuario?.name || usuario?.email || '—',
         o_que:
           'EPI entregue a ' +
           (col?.nome || 'colaborador') +
@@ -96,6 +114,8 @@ export default function AbaEpiEpc({ obraId, epis, aoSalvar }: Props) {
       setEpiNome('')
       setCa('')
       setValidade('')
+      setQuantidade('1')
+      setInspecaoLocal('')
       setInspecaoObs('')
       aoSalvar()
     } catch (e) {
@@ -115,8 +135,8 @@ export default function AbaEpiEpc({ obraId, epis, aoSalvar }: Props) {
             Regra-mestra: sem EPI adequado não há liberação de frente
           </CardTitle>
           <p className="text-sm text-amber-200/80">
-            Entrega registrada com CA e validade. EPI vencido ou CA vencido aparece como alerta
-            abaixo. Inspeção de EPC registrada na frente (obs. quando não conforme).
+            Entrega registrada com CA e validade. EPI vencido aparece como alerta abaixo. Inspeção
+            de EPC registrada junto da entrega (obs. obrigatória quando não conforme).
           </p>
         </CardHeader>
       </Card>
@@ -131,10 +151,9 @@ export default function AbaEpiEpc({ obraId, epis, aoSalvar }: Props) {
             <p className="text-slate-400">Nenhum alerta — EPIs dentro da validade.</p>
           )}
           {alertas.map((a, i) => (
-            <p key={i} className={a.tipo === 'vencido' ? 'text-red-300' : 'text-amber-300'}>
-              {a.tipo === 'vencido' ? '🚫' : '⚠️'} {a.colaborador_nome || '—'} — {a.epi} (CA {a.ca}){' '}
-              {a.tipo === 'vencido' ? 'VENCIDO em ' : 'vence em '}
-              {dataBR(a.validade)}
+            <p key={i} className={a.motivo === 'EPI vencido' ? 'text-red-300' : 'text-amber-300'}>
+              {a.motivo === 'EPI vencido' ? '🚫' : '⚠️'} {a.colaborador} — {a.epi} (CA {a.ca}){' '}
+              {a.motivo} {a.validade ? 'em ' + dataBR(a.validade) : ''}
             </p>
           ))}
         </CardContent>
@@ -194,11 +213,35 @@ export default function AbaEpiEpc({ obraId, epis, aoSalvar }: Props) {
               className="bg-slate-800"
             />
           </div>
+          <div>
+            <Label htmlFor="epi-quantidade">Quantidade</Label>
+            <Input
+              id="epi-quantidade"
+              value={quantidade}
+              onChange={(e) => setQuantidade(e.target.value)}
+              inputMode="numeric"
+              className="bg-slate-800"
+              autoComplete="off"
+            />
+          </div>
+          <div>
+            <Label htmlFor="epi-local">Local da inspeção de EPC</Label>
+            <Input
+              id="epi-local"
+              value={inspecaoLocal}
+              onChange={(e) => setInspecaoLocal(e.target.value)}
+              placeholder="Ex.: Frente 2 — Alvenaria"
+              className="bg-slate-800"
+              autoComplete="off"
+            />
+          </div>
           <div className="sm:col-span-2 flex items-center gap-2">
-            <Checkbox
+            <input
               id="epi-inspecao"
+              type="checkbox"
               checked={inspecaoOk}
-              onCheckedChange={(v) => setInspecaoOk(v === true)}
+              onChange={(e) => setInspecaoOk(e.target.checked)}
+              className="h-4 w-4 accent-planner-blue"
             />
             <Label htmlFor="epi-inspecao" className="font-normal">
               Inspeção de EPC conforme
@@ -235,13 +278,15 @@ export default function AbaEpiEpc({ obraId, epis, aoSalvar }: Props) {
             <p className="text-sm text-slate-400">Nenhuma entrega registrada.</p>
           )}
           {epis.map((e) => {
-            const vencido = e.validade < hojeISO()
+            const vencido = (e.validade || '').slice(0, 10) < hojeISO()
             return (
               <div
                 key={e.id}
                 className="flex flex-wrap items-center gap-2 rounded-md bg-slate-800/60 px-3 py-2 text-sm"
               >
-                <span className="font-medium text-white">{e.colaborador_nome || '—'}</span>
+                <span className="font-medium text-white">
+                  {e.colaborador_expanded?.nome || '—'}
+                </span>
                 <Badge variant="outline" className="border-slate-600 text-slate-300">
                   {e.epi}
                 </Badge>
@@ -249,16 +294,7 @@ export default function AbaEpiEpc({ obraId, epis, aoSalvar }: Props) {
                 <span className={vencido ? 'text-red-300' : 'text-slate-400'}>
                   validade {dataBR(e.validade)}
                 </span>
-                {e.inspecao_ok ? (
-                  <Badge className="bg-emerald-900/50 text-emerald-200 border-emerald-700">
-                    EPC ok
-                  </Badge>
-                ) : (
-                  <Badge className="bg-red-900/50 text-red-200 border-red-700">
-                    EPC não conforme
-                  </Badge>
-                )}
-                {e.inspecao_obs && <span className="text-slate-400">{e.inspecao_obs}</span>}
+                {e.quantidade > 0 && <span className="text-slate-400">qtd. {e.quantidade}</span>}
               </div>
             )
           })}

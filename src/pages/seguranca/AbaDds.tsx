@@ -122,7 +122,11 @@ export default function AbaDds({ obraId, dds, aoSalvar }: Props) {
         acao: 'criar',
         quem: usuario?.name || usuario?.email || '—',
         o_que:
-          'DDS registrado em ' + dataBR(data) + ' com ' + listaPresencas.length + ' participante(s)',
+          'DDS registrado em ' +
+          dataBR(data) +
+          ' com ' +
+          listaPresencas.length +
+          ' participante(s)',
       })
       toast({
         title: 'DDS registrado',

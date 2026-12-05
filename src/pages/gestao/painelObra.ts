@@ -12,9 +12,9 @@ export type FrenteComBloqueio = {
 export async function buscarConfigRdo(obraId: string) {
   try {
     const cfg = await buscarConfigRdoService(obraId)
-    return (
-      cfg ?? { frentes: [] as { nome: string; atividade_critica?: string }[] }
-    ) as unknown as { frentes: { nome: string; atividade_critica?: string }[] }
+    return (cfg ?? {
+      frentes: [] as { nome: string; atividade_critica?: string }[],
+    }) as unknown as { frentes: { nome: string; atividade_critica?: string }[] }
   } catch {
     return { frentes: [] as { nome: string; atividade_critica?: string }[] }
   }
