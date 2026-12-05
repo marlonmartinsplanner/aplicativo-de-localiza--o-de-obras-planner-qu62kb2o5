@@ -21,13 +21,23 @@ import { Slider } from '@/components/ui/slider'
 import type { Obra, Engenheiro, Regiao, SituacaoObra } from '@/types'
 import { REGIOES_CONFIG, SITUACOES_CONFIG } from '@/types'
 import { atualizarObra, atribuirEngenheiro, resolverCodigoObra } from '@/services/obras'
+import { totalMedidoDaObra } from '@/services/medicoes'
 import { MiniMapaLocalizacao } from '@/components/MiniMapaLocalizacao'
 import { CampoEndereco } from '@/components/CampoEndereco'
 import { regiaoPorQuadrante } from '@/utils/regioes'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 import { Switch } from '@/components/ui/switch'
-import { Building2, UserCheck, Calendar, DollarSign, Percent, MapPin, HardHat } from 'lucide-react'
+import {
+  Building2,
+  UserCheck,
+  Calendar,
+  DollarSign,
+  Percent,
+  MapPin,
+  HardHat,
+  Calculator,
+} from 'lucide-react'
 
 interface ModalEdicaoObraProps {
   obra: Obra | null
@@ -59,6 +69,51 @@ export function ModalEdicaoObra({
   const [terceirizado, setTerceirizado] = useState(false)
   const [engenheiroId, setEngenheiroId] = useState<string>('nenhum')
   const [salvando, setSalvando] = useState(false)
+  const [calculandoAvanco, setCalculandoAvanco] = useState(false)
+
+  // Preenche o avanço (%) com base na soma das medições registradas da obra:
+  // % = soma das medições / custo da obra, limitado a 100.
+  const calcularAvancoPelasMedicoes = async () => {
+    if (!obra) return
+    if (!custo || custo <= 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Custo não informado',
+        description: 'Informe o custo orçado da obra para calcular o avanço pelas medições.',
+      })
+      return
+    }
+
+    setCalculandoAvanco(true)
+    try {
+      const somaMedido = await totalMedidoDaObra(obra.id)
+      if (somaMedido <= 0) {
+        toast({
+          title: 'Nenhuma medição registrada',
+          description: 'Lance medições na aba Medição para atualizar o avanço automaticamente.',
+        })
+        return
+      }
+      const pct = Math.min(100, Math.round((somaMedido / custo) * 100))
+      setAvanco(pct)
+      toast({
+        title: 'Avanço atualizado',
+        description: `Medido: ${new Intl.NumberFormat('pt-BR', {
+          style: 'currency',
+          currency: 'BRL',
+        }).format(somaMedido)} — avanço sugerido: ${pct}%. Salve para confirmar.`,
+      })
+    } catch (e) {
+      console.error('Erro ao calcular avanço pelas medições:', e)
+      toast({
+        variant: 'destructive',
+        title: 'Erro no cálculo',
+        description: 'Não foi possível somar as medições da obra.',
+      })
+    } finally {
+      setCalculandoAvanco(false)
+    }
+  }
 
   useEffect(() => {
     if (obra) {
@@ -260,15 +315,24 @@ export function ModalEdicaoObra({
 
           {/* Slider de Avanço Físico */}
           <div className="p-3.5 rounded-lg border bg-slate-50 dark:bg-slate-900/50 space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <Label className="text-xs font-semibold flex items-center gap-1">
                 <Percent className="w-3.5 h-3.5 text-planner-blue" />
                 Avanço Físico:{' '}
                 <span className="font-bold text-planner-blue-dark text-sm">{avanco}%</span>
               </Label>
-              <span className="text-[11px] text-muted-foreground">
-                {avanco === 100 ? 'Obra Completa' : avanco > 0 ? 'Em execução' : 'Não iniciada'}
-              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-[11px] gap-1 border-planner-blue/40 text-planner-blue-dark hover:bg-planner-blue/10 dark:text-planner-blue-light"
+                onClick={calcularAvancoPelasMedicoes}
+                disabled={calculandoAvanco}
+                title="Preenche o avanço com base na soma das medições registradas"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                {calculandoAvanco ? 'Calculando...' : 'Atualizar pela medição'}
+              </Button>
             </div>
             <Slider
               value={[avanco]}
@@ -277,6 +341,10 @@ export function ModalEdicaoObra({
               step={1}
               onValueChange={(vals) => setAvanco(vals[0])}
             />
+            <p className="text-[11px] text-muted-foreground">
+              {avanco === 100 ? 'Obra Completa' : avanco > 0 ? 'Em execução' : 'Não iniciada'} — o
+              botão acima sugere o avanço igual ao valor medido ÷ custo orçado (máx. 100%).
+            </p>
           </div>
 
           {/* Obra Terceirizada */}

@@ -93,6 +93,7 @@ export default function Mapa() {
   const [filtroRegiao, setFiltroRegiao] = useState<string>('todas')
   const [filtroSituacao, setFiltroSituacao] = useState<string>('todas')
   const [filtroMunicipio, setFiltroMunicipio] = useState<string>('todos')
+  const [filtroEngenheiro, setFiltroEngenheiro] = useState<string>('todos')
 
   // Camada: ruas (OSM) ou satelite (Esri)
   const [camada, setCamada] = useState<'ruas' | 'satelite'>('satelite')
@@ -175,10 +176,14 @@ export default function Mapa() {
       const matchRegiao = filtroRegiao === 'todas' || o.regiao === filtroRegiao
       const matchSituacao = filtroSituacao === 'todas' || o.situacao === filtroSituacao
       const matchMunicipio = filtroMunicipio === 'todos' || o.municipio === filtroMunicipio
+      // Filtro por engenheiro responsável ("nenhum" = obras sem atribuição)
+      const matchEngenheiro =
+        filtroEngenheiro === 'todos' ||
+        (filtroEngenheiro === 'nenhum' ? !o.engenheiro : o.engenheiro === filtroEngenheiro)
 
-      return matchBusca && matchRegiao && matchSituacao && matchMunicipio
+      return matchBusca && matchRegiao && matchSituacao && matchMunicipio && matchEngenheiro
     })
-  }, [obras, busca, filtroRegiao, filtroSituacao, filtroMunicipio])
+  }, [obras, busca, filtroRegiao, filtroSituacao, filtroMunicipio, filtroEngenheiro])
 
   // Agrupamento por coordenadas para evitar sobreposição cega e detectar conflito de região
   const clusters = useMemo(() => {
@@ -198,7 +203,10 @@ export default function Mapa() {
           obras: [o],
           regioes: new Set([o.regiao]),
           temConflitoRegiao: false,
-          corPredominante: corDoEngenheiro(o.engenheiro),
+          corPredominante: corDoEngenheiro(
+            o.engenheiro,
+            engenheiros.find((e) => e.id === o.engenheiro)?.cor,
+          ),
         })
       } else {
         const cl = mapaClusters.get(chave)!
@@ -211,20 +219,22 @@ export default function Mapa() {
     })
 
     return Array.from(mapaClusters.values())
-  }, [obrasFiltradas])
+  }, [obrasFiltradas, engenheiros])
 
   const limparFiltros = () => {
     setBusca('')
     setFiltroRegiao('todas')
     setFiltroSituacao('todas')
     setFiltroMunicipio('todos')
+    setFiltroEngenheiro('todos')
   }
 
   const filtrosAtivos =
     busca !== '' ||
     filtroRegiao !== 'todas' ||
     filtroSituacao !== 'todas' ||
-    filtroMunicipio !== 'todos'
+    filtroMunicipio !== 'todos' ||
+    filtroEngenheiro !== 'todos'
 
   // Carregar Leaflet dinamicamente via CDN para evitar problemas de SSR / empacotamento
   useEffect(() => {
@@ -335,8 +345,15 @@ export default function Mapa() {
     clusters.forEach((cl) => {
       const temConflito = cl.temConflitoRegiao
       const qtdObras = cl.obras.length
-      // Cor pelo engenheiro atribuído: pontos com engenheiros diferentes ganham um anel dividido
-      const coresDoPonto = Array.from(new Set(cl.obras.map((o) => corDoEngenheiro(o.engenheiro))))
+      // Cor pelo engenheiro atribuído (prioriza a cor escolhida no cadastro): pontos com
+      // engenheiros diferentes ganham um anel dividido
+      const coresDoPonto = Array.from(
+        new Set(
+          cl.obras.map((o) =>
+            corDoEngenheiro(o.engenheiro, engenheiros.find((e) => e.id === o.engenheiro)?.cor),
+          ),
+        ),
+      )
       const corBase = coresDoPonto[0]
       const fundoPonto =
         coresDoPonto.length > 1 ? `conic-gradient(${coresDoPonto.join(', ')})` : corBase
@@ -618,6 +635,28 @@ export default function Mapa() {
               </SelectContent>
             </Select>
 
+            {/* Filtro por engenheiro responsável — combina com região/situação/município */}
+            <Select value={filtroEngenheiro} onValueChange={setFiltroEngenheiro}>
+              <SelectTrigger className="h-9 text-xs w-[170px]" aria-label="Filtrar por engenheiro">
+                <SelectValue placeholder="Engenheiro" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos Engenheiros</SelectItem>
+                <SelectItem value="nenhum">Sem engenheiro</SelectItem>
+                {engenheiros.map((e) => (
+                  <SelectItem key={e.id} value={e.id}>
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className="w-2 h-2 rounded-full inline-block shrink-0"
+                        style={{ backgroundColor: corDoEngenheiro(e.id, e.cor) }}
+                      />
+                      {e.nome}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
             {filtrosAtivos && (
               <Button
                 variant="ghost"
@@ -683,7 +722,7 @@ export default function Mapa() {
               <div key={e.id} className="flex items-center gap-1.5">
                 <span
                   className="w-2.5 h-2.5 rounded-full inline-block shadow-xs"
-                  style={{ backgroundColor: corDoEngenheiro(e.id) }}
+                  style={{ backgroundColor: corDoEngenheiro(e.id, e.cor) }}
                 />
                 <span className="font-medium text-slate-800 dark:text-slate-200">{e.nome}</span>
                 <span className="text-slate-500">({qtd})</span>

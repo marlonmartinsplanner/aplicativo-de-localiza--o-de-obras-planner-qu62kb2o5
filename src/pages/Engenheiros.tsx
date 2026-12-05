@@ -237,10 +237,10 @@ export default function Engenheiros() {
                   <div className="flex items-center gap-2.5">
                     <div
                       className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm text-white shrink-0"
-                      style={{ backgroundColor: corDoEngenheiro(eng) }}
+                      style={{ backgroundColor: corDoEngenheiro(eng.id, eng.cor) }}
                       aria-hidden="true"
                     >
-                      {iniciaisDoEngenheiro(eng)}
+                      {iniciaisDoEngenheiro(eng.nome)}
                     </div>
                     <div>
                       <CardTitle className="text-sm font-bold text-slate-900 dark:text-white">

@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { HardHat, UserX, Users, MapPin } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { corDoEngenheiro, iniciaisDoEngenheiro, COR_SEM_ENGENHEIRO } from '@/utils/corEngenheiro'
 
 interface Props {
   obras: Obra[]
@@ -13,6 +14,7 @@ interface Props {
 interface LinhaCarga {
   id: string
   nome: string
+  cor: string
   obras: Obra[]
   qtdObras: number
   valor: number
@@ -26,9 +28,8 @@ interface LinhaCarga {
 const saldoDasObras = (lista: Obra[]) =>
   lista.reduce((acc, o) => acc + (o.custo || 0) * ((100 - (o.avanco || 0)) / 100), 0)
 
-// Cores da marca Planner (azul/vermelho) — não reaproveita as cores das regiões
-const COR_ENGENHEIRO = '#2196d3' // planner-blue
-const COR_SEM_ENGENHEIRO = '#c8102e' // planner-red
+// Cor da linha "Sem engenheiro" (planner-red) — não usa a paleta de engenheiros
+const COR_SEM_ENGENHEIRO_LINHA = '#c8102e'
 
 export function PainelEngenheiros({ obras, engenheiros }: Props) {
   const totalObras = obras.length
@@ -43,6 +44,7 @@ export function PainelEngenheiros({ obras, engenheiros }: Props) {
         return {
           id: eng.id,
           nome: eng.nome,
+          cor: corDoEngenheiro(eng.id, eng.cor),
           obras: obrasEng,
           qtdObras: obrasEng.length,
           valor,
@@ -59,6 +61,7 @@ export function PainelEngenheiros({ obras, engenheiros }: Props) {
     const linhaSem: LinhaCarga = {
       id: 'sem-engenheiro',
       nome: 'Sem engenheiro',
+      cor: COR_SEM_ENGENHEIRO_LINHA,
       obras: semEng,
       qtdObras: semEng.length,
       valor: valorSem,
@@ -83,7 +86,7 @@ export function PainelEngenheiros({ obras, engenheiros }: Props) {
     `${pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
 
   return (
-    <Card className="border-slate-200 dark:border-slate-800">
+    <Card className="border-slate-200 dark:border-slate-800 overflow-hidden">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-semibold flex items-center justify-between">
           <span className="flex items-center gap-2">
@@ -123,7 +126,7 @@ export function PainelEngenheiros({ obras, engenheiros }: Props) {
         ) : (
           <div className="space-y-3">
             {/* Cabeçalho da tabela (desktop) */}
-            <div className="hidden md:grid grid-cols-[minmax(0,1.4fr)_80px_minmax(0,1.2fr)_minmax(0,1.2fr)_110px_110px] gap-3 px-3 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            <div className="hidden md:grid grid-cols-[minmax(0,1.4fr)_80px_minmax(0,1.2fr)_minmax(0,1.2fr)_110px_110px] gap-3 px-4 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
               <span>Engenheiro</span>
               <span className="text-center">Obras</span>
               <span>Valor das Obras</span>
@@ -135,22 +138,37 @@ export function PainelEngenheiros({ obras, engenheiros }: Props) {
             {linhas.map((l) => (
               <div
                 key={l.id}
-                className={`rounded-lg border p-3 transition-colors ${
+                className={`relative rounded-xl border p-3 pl-4 shadow-xs transition-colors ${
                   l.semEngenheiro
                     ? 'border-planner-red/30 dark:border-planner-red/40 bg-planner-red/5 dark:bg-planner-red/10'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:border-planner-blue/40 dark:hover:border-planner-blue/50'
+                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:shadow-md'
                 }`}
               >
+                {/* Faixa de identidade visual: a cor do engenheiro (escolhida no cadastro) */}
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-xl"
+                  style={{ backgroundColor: l.cor }}
+                />
+
                 <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_80px_minmax(0,1.2fr)_minmax(0,1.2fr)_110px_110px] gap-1.5 md:gap-3 items-center">
                   {/* Nome */}
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     {l.semEngenheiro ? (
-                      <span className="p-1.5 rounded-md bg-planner-red/10 text-planner-red shrink-0">
-                        <UserX className="w-3.5 h-3.5" />
+                      <span
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-white shrink-0"
+                        style={{ backgroundColor: COR_SEM_ENGENHEIRO_LINHA }}
+                        aria-hidden="true"
+                      >
+                        <UserX className="w-4 h-4" />
                       </span>
                     ) : (
-                      <span className="p-1.5 rounded-md bg-planner-blue/10 text-planner-blue shrink-0">
-                        <HardHat className="w-3.5 h-3.5" />
+                      <span
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0"
+                        style={{ backgroundColor: l.cor === COR_SEM_ENGENHEIRO ? l.cor : l.cor }}
+                        aria-hidden="true"
+                      >
+                        {iniciaisDoEngenheiro(l.nome)}
                       </span>
                     )}
                     <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
@@ -187,7 +205,10 @@ export function PainelEngenheiros({ obras, engenheiros }: Props) {
                     <span className="md:hidden text-[10px] font-medium text-slate-400 uppercase mr-1">
                       % Obras:
                     </span>
-                    <span className="text-planner-blue dark:text-planner-blue-light">
+                    <span
+                      className="font-bold"
+                      style={{ color: l.semEngenheiro ? COR_SEM_ENGENHEIRO_LINHA : l.cor }}
+                    >
                       {formatarPct(l.pctObras)}
                     </span>
                   </div>
@@ -208,7 +229,7 @@ export function PainelEngenheiros({ obras, engenheiros }: Props) {
                       className="h-full rounded-full transition-all"
                       style={{
                         width: `${Math.min(100, Math.max(l.pctObras, l.qtdObras > 0 ? 2 : 0))}%`,
-                        backgroundColor: l.semEngenheiro ? COR_SEM_ENGENHEIRO : COR_ENGENHEIRO,
+                        backgroundColor: l.cor,
                       }}
                     />
                   </div>

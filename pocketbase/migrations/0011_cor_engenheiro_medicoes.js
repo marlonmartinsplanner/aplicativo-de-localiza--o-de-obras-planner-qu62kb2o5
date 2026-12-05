@@ -1,26 +1,12 @@
 // Migração 0011 — 1) Campo "cor" na coleção `engenheiros` (cor escolhida no cadastro);
 //                  2) Nova coleção `medicoes` para a Medição de Obra em valor (R$).
 //
-// - "cor" é um select de uma posição com a paleta de pins já usada no mapa.
+// - "cor" é um campo de TEXTO (hex, ex. "#2196d3"), escolhido no cadastro via paleta.
 //   Vazio = sem cor definida → o app cai no comportamento antigo (hash do id / neutro).
 // - `medicoes` guarda: obra (relation), valor (number), data (date), registrado_por
 //   (relation→users), registrado_por_nome (text) e obs (text opcional).
 // Idempotente: se o campo/coleção já existir, nada é feito.
 // Nunca edita migrações anteriores.
-
-const PALETA_COR = [
-  '#e11d48', // rose-600
-  '#2563eb', // blue-600
-  '#16a34a', // green-600
-  '#ea580c', // orange-600
-  '#7c3aed', // violet-600
-  '#0891b2', // cyan-600
-  '#db2777', // pink-600
-  '#4f46e5', // indigo-600
-  '#4d7c0f', // lime-700
-  '#0d9488', // teal-600
-  '#b45309', // amber-700
-]
 
 migrate(
   (app) => {
@@ -28,12 +14,11 @@ migrate(
     const eng = app.findCollectionByNameOrId('engenheiros')
     if (!eng.fields.getByName('cor')) {
       eng.fields.add(
-        new Field({
+        new TextField({
           name: 'cor',
-          type: 'select',
           required: false,
-          maxSelect: 1,
-          values: PALETA_COR,
+          max: 20,
+          pattern: '^#[0-9a-fA-F]{3,8}$',
         }),
       )
       app.save(eng)
