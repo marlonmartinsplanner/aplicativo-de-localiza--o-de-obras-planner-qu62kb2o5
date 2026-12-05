@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T21:57:52.203Z",
+  "generatedAt": "2026-12-05T22:23:19.925Z",
   "collections": [
     {
       "name": "users",
@@ -1180,6 +1180,1265 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_itens_medterc ON itens_medicao_terc (medicao)"]
+    },
+    {
+      "name": "perfis",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "papel",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Diretoria",
+            "Coordenação",
+            "Engenheiro",
+            "Técnico",
+            "Mestre",
+            "Segurança",
+            "Compras",
+            "Financeiro",
+            "Jurídico",
+            "RH"
+          ]
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_perfis_email ON perfis (email)"]
+    },
+    {
+      "name": "colaboradores",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "cpf",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "empresa",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Própria", "Empreiteiro"]
+        },
+        {
+          "name": "empreiteiro",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "empreiteiros"
+        },
+        {
+          "name": "funcao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_colaboradores_cpf ON colaboradores (cpf)"]
+    },
+    {
+      "name": "integracoes",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "colaborador",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "colaboradores"
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "instrutor",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "conteudo",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_integracoes_colab ON integracoes (colaborador)"]
+    },
+    {
+      "name": "temas_dds",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "tema",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "categoria",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Geral", "Altura", "Elétrico", "Máquinas e ferramentas", "Saúde", "EPI"]
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_temas_dds_tema ON temas_dds (tema)"]
+    },
+    {
+      "name": "dds",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "tema",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "temas_dds"
+        },
+        {
+          "name": "condutor",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "duracao_min",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "foto",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sugestoes",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sugestoes_avaliar",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "encaminhada_para",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_dds_obra_data ON dds (obra, data)"]
+    },
+    {
+      "name": "presencas_dds",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "dds",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "dds"
+        },
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "empresa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_presencas_dds ON presencas_dds (dds)"]
+    },
+    {
+      "name": "aprs",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "atividade_critica",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Trabalho em altura",
+            "Escavação e valas",
+            "Içamento",
+            "Eletricidade",
+            "Espaço confinado",
+            "Demolição",
+            "Máquinas pesadas"
+          ]
+        },
+        {
+          "name": "etapas",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "riscos",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "medidas_controle",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "epi_epc",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsaveis",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinaturas",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Em elaboração", "Aprovada", "Reprovada"]
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_aprs_obra ON aprs (obra)"]
+    },
+    {
+      "name": "epis",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "colaborador",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "colaboradores"
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "epi",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "ca",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "validade",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quantidade",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_entrega",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_epis_colab ON epis (colaborador)"]
+    },
+    {
+      "name": "epis_inspecao",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "epi",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "epis"
+        },
+        {
+          "name": "local",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "inspetor",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "resultado",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Conforme", "Não conforme"]
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_epis_inspecao ON epis_inspecao (epi)"]
+    },
+    {
+      "name": "acidentes",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Acidente", "Incidente", "Quase acidente"]
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "editor",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "comunicado_rh",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "comunicado_rh_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notificada_diretoria",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notificada_sst",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "investigacao",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "plano_acao",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_acidentes_obra ON acidentes (obra)"]
+    },
+    {
+      "name": "ocorrencias",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "numero",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "solicitante",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "vinculo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Colaborador",
+            "Empreiteiro",
+            "Fiscalização",
+            "Morador",
+            "Concessionária",
+            "Outro"
+          ]
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Reclamação",
+            "Dano a terceiro",
+            "Interferência",
+            "Solicitação da fiscalização",
+            "Segurança",
+            "Ambiental",
+            "Outro"
+          ]
+        },
+        {
+          "name": "descricao",
+          "type": "editor",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "relato",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fotos",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "parecer_tecnico",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "providencias",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "prazo",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Aberta", "Em andamento", "Encerrada"]
+        },
+        {
+          "name": "visto_engenharia",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visto_diretoria",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vista_engenharia_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vista_diretoria_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "enviada_diretoria",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "motivo_encaminhamento",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_ocorrencias_numero ON ocorrencias (numero)"]
+    },
+    {
+      "name": "rdos",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "condicao_dia",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Trabalhável", "Parcialmente trabalhável", "Impraticável"]
+        },
+        {
+          "name": "clima_manha",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Sol", "Nublado", "Chuva", "Chuva forte", "Vento"]
+        },
+        {
+          "name": "chuva_manha_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "clima_tarde",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Sol", "Nublado", "Chuva", "Chuva forte", "Vento"]
+        },
+        {
+          "name": "chuva_tarde_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "clima_noite",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Sol", "Nublado", "Chuva", "Chuva forte", "Vento"]
+        },
+        {
+          "name": "chuva_noite_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "efetivo_proprio",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "efetivo_empreiteiro",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "equipamentos",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "servicos_producao",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "materiais_recebidos",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "concretagens",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visitas_fiscalizacao",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ocorrencias_rdo",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "dds_realizado",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "dds"
+        },
+        {
+          "name": "fotos",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_engenheiro",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "fechado",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "adendo",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "adendo_autor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "adendo_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_rdos_obra_data ON rdos (obra, data)"]
+    },
+    {
+      "name": "rotinas_prazo",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "codigo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "prazo_valor",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "prazo_unidade",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["horas", "horas_uteis", "dias", "turno", "dia_semana"]
+        },
+        {
+          "name": "escala_para",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "acao_atraso",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "validacao_pendente",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["nenhuma", "Contador", "Jurídico", "Engenheiro"]
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_rotinas_codigo ON rotinas_prazo (codigo)"]
+    },
+    {
+      "name": "config_rdo",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "frentes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_config_rdo_obra ON config_rdo (obra)"]
+    },
+    {
+      "name": "log_auditoria",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "modulo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "colecao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "registro_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "acao",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["criar", "editar", "excluir", "adendo", "aprovar", "encaminhar"]
+        },
+        {
+          "name": "quem",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "quem_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "o_que",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_anterior",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_novo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_log_modulo ON log_auditoria (modulo, created)"]
     }
   ]
 }
