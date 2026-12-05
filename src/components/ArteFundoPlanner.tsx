@@ -11,14 +11,14 @@ interface ArteFundoPlannerProps {
 /**
  * Fundo decorativo com a identidade Planner Engenharia.
  *
- * - `variante="escura"`: a arte ESCURA cobre a área inteira (background-attachment local
- *   não é usado — a imagem acompanha o scroll) sob um véu branco/slate de 85–90%,
- *   preservando a leitura de tabelas, cards e formulários.
- * - `variante="clara"`: a versão clara/delgada (quase branca) com véu leve — indicada
- *   para a área de conteúdo, onde os cartões são opacos por cima.
+ * - `variante="escura"`: a arte ESCURA cobre a área inteira sob um véu slate-950
+ *   bem opaco (>90%), que deixa a arte visível como textura e garante que o
+ *   conteúdo claro por cima (cartões, textos) tenha contraste forte.
+ * - `variante="clara"`: a versão clara/delgada também sob véu escuro — usada em
+ *   faixas finas e detalhes, nunca atrás de texto corrido.
  *
  * Padrão das telas internas (Painel, Obras, Engenheiros, Medição, Auditoria):
- * `variante="escura"` no topo da página, conteúdo sobre cartões opacos.
+ * `variante="escura"` cobrindo a página, conteúdo sobre cartões opacos slate-900.
  */
 export function ArteFundoPlanner({ variante = 'escura', className = '' }: ArteFundoPlannerProps) {
   const img =
@@ -52,14 +52,15 @@ export function ArteFundoPlanner({ variante = 'escura', className = '' }: ArteFu
       className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
     >
       {img}
-      {/* Véus que garantem contraste do conteúdo por cima (cartões são opacos) */}
+      {/* Véus que garantem contraste do conteúdo por cima (cartões são opacos).
+          Véu reforçado: tema sempre escuro, a arte entra como textura sutil. */}
       {variante === 'escura' ? (
         <>
-          <div className="absolute inset-0 bg-slate-950/85" />
-          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-slate-950/20 to-slate-950/0" />
+          <div className="absolute inset-0 bg-slate-950/92" />
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/70 via-slate-950/30 to-slate-950/10" />
         </>
       ) : (
-        <div className="absolute inset-0 bg-white/80" />
+        <div className="absolute inset-0 bg-slate-950/90" />
       )}
     </div>
   )

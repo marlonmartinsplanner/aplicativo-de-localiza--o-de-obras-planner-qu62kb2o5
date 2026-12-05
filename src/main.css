@@ -8,6 +8,16 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    /* 60% neutro dominante: azul-marinho profundo e estável (não muda com a arte) */
+    background-color: #0b1220;
+    color: #e2e8f0;
+  }
+
   :root {
     /* Change the colors to match the design system */
     --background: 0 0% 100%;
@@ -125,6 +135,18 @@
   --planner-red: #c8102e;
 }
 
+/*
+ * Paleta 60-30-10 das telas internas (sempre escuras — o app não tem tema claro):
+ *   60% neutro dominante: fundo #0b1220 (azul-marinho profundo) e cartões opacos slate-900
+ *   30% secundário: superfícies e bordas slate-800/slate-700, texto slate-300
+ *   10% acento: planner-blue (#2196d3) e planner-red (#c8102e), só em destaque
+ * O dark: NUNCA é removido — é o tema único das telas internas.
+ */
+.dark {
+  --background: 222 47% 8%;
+  --foreground: 210 40% 98%;
+}
+
 /* Anel pulsante do pin da obra em foco (navegação Tabela/Painel → Mapa) */
 @keyframes obra-foco-ping {
   0% {
@@ -144,7 +166,7 @@
 @layer utilities {
   /* KEEP ALL THE ANIMATIONS CLASSES THAT ARE USED BELOW */
   @keyframes accordion-down {
-    from {
+    >>>>>>>from {
       height: 0;
     }
     to {
