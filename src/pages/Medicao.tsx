@@ -20,6 +20,7 @@ import type { Obra } from '@/types'
 import { listarObras } from '@/services/obras'
 import { listarMedicoes, criarMedicao, type PaginaMedicoes } from '@/services/medicoes'
 import { Ruler, Plus, Percent } from 'lucide-react'
+import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
 
 const formatarMoeda = (val: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0)
@@ -196,216 +197,219 @@ export default function Medicao() {
   const temMais = medicoes.pagina < medicoes.totalPaginas
 
   return (
-    <div className="min-h-dvh bg-slate-50 dark:bg-slate-950">
-      <Navbar />
-      <main className="max-w-7xl mx-auto px-4 py-6 space-y-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Ruler className="w-5 h-5 text-planner-blue" />
-            Medição de Obra
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Registre o Valor Previsto e o Valor Realizado (R$) de cada obra — o histórico fica
-            guardado e serve de base para o avanço financeiro.
-          </p>
-        </div>
+    <div className="relative min-h-dvh bg-slate-50 dark:bg-slate-950">
+      <ArteFundoPlanner />
+      <div className="relative">
+        <Navbar />
+        <main className="max-w-7xl mx-auto px-4 py-6 space-y-4">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Ruler className="w-5 h-5 text-planner-blue" />
+              Medição de Obra
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Registre o Valor Previsto e o Valor Realizado (R$) de cada obra — o histórico fica
+              guardado e serve de base para o avanço financeiro.
+            </p>
+          </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] gap-4 items-start">
-          {/* Formulário de registro */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <Plus className="w-4 h-4 text-planner-blue" />
-                Nova medição
-              </CardTitle>
-              <CardDescription className="text-xs">
-                A medição é registrada com a data informada e o usuário logado como responsável.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4 pt-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="medicao-obra" className="text-xs font-semibold">
-                  Obra
-                </Label>
-                {carregandoObras ? (
-                  <Skeleton className="h-9 w-full" />
-                ) : (
-                  <Select value={obraId} onValueChange={setObraId}>
-                    <SelectTrigger id="medicao-obra">
-                      <SelectValue placeholder="Selecione a obra" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {obras.map((o) => (
-                        <SelectItem key={o.id} value={o.id}>
-                          {o.codigo ? `${o.codigo} — ` : ''}
-                          {o.nome}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] gap-4 items-start">
+            {/* Formulário de registro */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <Plus className="w-4 h-4 text-planner-blue" />
+                  Nova medição
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  A medição é registrada com a data informada e o usuário logado como responsável.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 pt-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="medicao-valor-previsto" className="text-xs font-semibold">
-                    Valor Previsto (R$)
+                  <Label htmlFor="medicao-obra" className="text-xs font-semibold">
+                    Obra
                   </Label>
-                  <Input
-                    id="medicao-valor-previsto"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    inputMode="decimal"
-                    value={valorPrevisto}
-                    onChange={(e) => setValorPrevisto(e.target.value)}
-                    placeholder="Ex: 200000"
-                  />
-                  {valorPrevisto !== '' && !Number.isNaN(Number(valorPrevisto)) && (
-                    <span className="text-[11px] text-muted-foreground">
-                      Formatado: {formatarMoeda(Number(valorPrevisto))}
-                    </span>
+                  {carregandoObras ? (
+                    <Skeleton className="h-9 w-full" />
+                  ) : (
+                    <Select value={obraId} onValueChange={setObraId}>
+                      <SelectTrigger id="medicao-obra">
+                        <SelectValue placeholder="Selecione a obra" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {obras.map((o) => (
+                          <SelectItem key={o.id} value={o.id}>
+                            {o.codigo ? `${o.codigo} — ` : ''}
+                            {o.nome}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   )}
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="medicao-data" className="text-xs font-semibold">
-                    Data da medição
-                  </Label>
-                  <Input
-                    id="medicao-data"
-                    type="date"
-                    value={dataMedicao}
-                    onChange={(e) => setDataMedicao(e.target.value)}
-                  />
-                </div>
-              </div>
 
-              {/* Alternador: Valor Realizado direto em reais ou calculado pelo percentual do custo */}
-              <div className="space-y-2">
-                <div
-                  role="group"
-                  aria-label="Modo de preenchimento do Valor Realizado"
-                  className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-0.5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setModo('reais')}
-                    aria-pressed={modo === 'reais'}
-                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-planner-blue ${
-                      modo === 'reais'
-                        ? 'bg-white dark:bg-slate-800 text-planner-blue-dark dark:text-planner-blue-light shadow-sm'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    Valor (R$)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModo('percentual')}
-                    aria-pressed={modo === 'percentual'}
-                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors inline-flex items-center gap-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-planner-blue ${
-                      modo === 'percentual'
-                        ? 'bg-white dark:bg-slate-800 text-planner-blue-dark dark:text-planner-blue-light shadow-sm'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <Percent className="w-3.5 h-3.5" />
-                    Percentual
-                  </button>
-                </div>
-
-                {modo === 'reais' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="medicao-valor" className="text-xs font-semibold">
-                      Valor Realizado (R$)
+                    <Label htmlFor="medicao-valor-previsto" className="text-xs font-semibold">
+                      Valor Previsto (R$)
                     </Label>
                     <Input
-                      id="medicao-valor"
+                      id="medicao-valor-previsto"
                       type="number"
                       min="0"
                       step="0.01"
                       inputMode="decimal"
-                      value={valor}
-                      onChange={(e) => setValor(e.target.value)}
-                      placeholder="Ex: 150000"
+                      value={valorPrevisto}
+                      onChange={(e) => setValorPrevisto(e.target.value)}
+                      placeholder="Ex: 200000"
                     />
-                    {valor !== '' && !Number.isNaN(Number(valor)) && (
+                    {valorPrevisto !== '' && !Number.isNaN(Number(valorPrevisto)) && (
                       <span className="text-[11px] text-muted-foreground">
-                        Formatado: {formatarMoeda(Number(valor))}
+                        Formatado: {formatarMoeda(Number(valorPrevisto))}
                       </span>
                     )}
                   </div>
-                ) : (
                   <div className="space-y-1.5">
-                    <Label htmlFor="medicao-percentual" className="text-xs font-semibold">
-                      Percentual realizado (% do custo da obra)
+                    <Label htmlFor="medicao-data" className="text-xs font-semibold">
+                      Data da medição
                     </Label>
                     <Input
-                      id="medicao-percentual"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      inputMode="decimal"
-                      value={percentual}
-                      onChange={(e) => setPercentual(e.target.value)}
-                      placeholder="Ex: 25"
+                      id="medicao-data"
+                      type="date"
+                      value={dataMedicao}
+                      onChange={(e) => setDataMedicao(e.target.value)}
                     />
-                    {valorCalculadoPercentual !== null ? (
-                      <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                        = {formatarMoeda(valorCalculadoPercentual)} ({percentual}% de{' '}
-                        {formatarMoeda(custoObra)})
-                      </span>
-                    ) : custoObra <= 0 ? (
-                      <span className="text-[11px] text-amber-700 dark:text-amber-400">
-                        Esta obra não tem custo cadastrado — informe o custo no cadastro da obra ou
-                        lance o valor direto em reais.
-                      </span>
-                    ) : null}
                   </div>
+                </div>
+
+                {/* Alternador: Valor Realizado direto em reais ou calculado pelo percentual do custo */}
+                <div className="space-y-2">
+                  <div
+                    role="group"
+                    aria-label="Modo de preenchimento do Valor Realizado"
+                    className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-0.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setModo('reais')}
+                      aria-pressed={modo === 'reais'}
+                      className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-planner-blue ${
+                        modo === 'reais'
+                          ? 'bg-white dark:bg-slate-800 text-planner-blue-dark dark:text-planner-blue-light shadow-sm'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      Valor (R$)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModo('percentual')}
+                      aria-pressed={modo === 'percentual'}
+                      className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors inline-flex items-center gap-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-planner-blue ${
+                        modo === 'percentual'
+                          ? 'bg-white dark:bg-slate-800 text-planner-blue-dark dark:text-planner-blue-light shadow-sm'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      <Percent className="w-3.5 h-3.5" />
+                      Percentual
+                    </button>
+                  </div>
+
+                  {modo === 'reais' ? (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="medicao-valor" className="text-xs font-semibold">
+                        Valor Realizado (R$)
+                      </Label>
+                      <Input
+                        id="medicao-valor"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputMode="decimal"
+                        value={valor}
+                        onChange={(e) => setValor(e.target.value)}
+                        placeholder="Ex: 150000"
+                      />
+                      {valor !== '' && !Number.isNaN(Number(valor)) && (
+                        <span className="text-[11px] text-muted-foreground">
+                          Formatado: {formatarMoeda(Number(valor))}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="medicao-percentual" className="text-xs font-semibold">
+                        Percentual realizado (% do custo da obra)
+                      </Label>
+                      <Input
+                        id="medicao-percentual"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputMode="decimal"
+                        value={percentual}
+                        onChange={(e) => setPercentual(e.target.value)}
+                        placeholder="Ex: 25"
+                      />
+                      {valorCalculadoPercentual !== null ? (
+                        <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                          = {formatarMoeda(valorCalculadoPercentual)} ({percentual}% de{' '}
+                          {formatarMoeda(custoObra)})
+                        </span>
+                      ) : custoObra <= 0 ? (
+                        <span className="text-[11px] text-amber-700 dark:text-amber-400">
+                          Esta obra não tem custo cadastrado — informe o custo no cadastro da obra
+                          ou lance o valor direto em reais.
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="medicao-obs" className="text-xs font-semibold">
+                    Observação (opcional)
+                  </Label>
+                  <Textarea
+                    id="medicao-obs"
+                    value={obs}
+                    onChange={(e) => setObs(e.target.value)}
+                    placeholder="Ex: medição parcial do bloco A"
+                    className="min-h-[64px]"
+                  />
+                </div>
+
+                <Button
+                  onClick={handleRegistrar}
+                  disabled={salvando || carregandoObras}
+                  className="w-full bg-planner-blue hover:bg-planner-blue-dark text-white"
+                >
+                  {salvando ? 'Registrando...' : 'Registrar medição'}
+                </Button>
+
+                {obraSelecionada && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Custo total do contrato de{' '}
+                    <strong>{obraSelecionada.codigo || obraSelecionada.nome}</strong>:{' '}
+                    {formatarMoeda(custoObra)} — use esse valor como referência do 100%.
+                  </p>
                 )}
-              </div>
+              </CardContent>
+            </Card>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="medicao-obs" className="text-xs font-semibold">
-                  Observação (opcional)
-                </Label>
-                <Textarea
-                  id="medicao-obs"
-                  value={obs}
-                  onChange={(e) => setObs(e.target.value)}
-                  placeholder="Ex: medição parcial do bloco A"
-                  className="min-h-[64px]"
-                />
-              </div>
-
-              <Button
-                onClick={handleRegistrar}
-                disabled={salvando || carregandoObras}
-                className="w-full bg-planner-blue hover:bg-planner-blue-dark text-white"
-              >
-                {salvando ? 'Registrando...' : 'Registrar medição'}
-              </Button>
-
-              {obraSelecionada && (
-                <p className="text-[11px] text-muted-foreground">
-                  Custo total do contrato de{' '}
-                  <strong>{obraSelecionada.codigo || obraSelecionada.nome}</strong>:{' '}
-                  {formatarMoeda(custoObra)} — use esse valor como referência do 100%.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          <HistoricoMedicoes
-            medicoes={medicoes}
-            obras={obras}
-            carregando={carregandoMedicoes}
-            carregandoMais={carregandoMais}
-            temMais={temMais}
-            onCarregarMais={carregarMais}
-          />
-        </div>
-      </main>
+            <HistoricoMedicoes
+              medicoes={medicoes}
+              obras={obras}
+              carregando={carregandoMedicoes}
+              carregandoMais={carregandoMais}
+              temMais={temMais}
+              onCarregarMais={carregarMais}
+            />
+          </div>
+        </main>
+      </div>
     </div>
   )
 }

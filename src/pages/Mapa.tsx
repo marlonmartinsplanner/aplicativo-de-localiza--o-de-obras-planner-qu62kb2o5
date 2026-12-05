@@ -68,6 +68,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
+import arteHorizontalPlanner from '@/assets/imagemgerada1796348556913-d3dc6.png'
 
 // Tipo para agrupar obras na mesma coordenada
 export interface ClusterPonto {
@@ -579,179 +580,198 @@ export default function Mapa() {
     <div className="flex flex-col h-screen overflow-hidden bg-slate-100 dark:bg-slate-950">
       <Navbar totalObras={obras.length} atribuidasCount={obrasComEngenheiro} />
 
-      {/* Barra de Filtros e Ferramentas */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-xs z-20">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          {/* Busca e Filtros */}
-          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
-            <div className="relative flex-1 min-w-[200px] max-w-xs">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder="Buscar obra, código ou cidade..."
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                className="pl-8 h-9 text-xs"
-              />
-            </div>
-
-            <Select value={filtroRegiao} onValueChange={setFiltroRegiao}>
-              <SelectTrigger className="h-9 text-xs w-[130px]">
-                <SelectValue placeholder="Região" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todas">Todas Regiões</SelectItem>
-                {(['Norte', 'Sul', 'Leste', 'Oeste'] as Regiao[]).map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {r} - {REGIOES_CONFIG[r].nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={filtroSituacao} onValueChange={setFiltroSituacao}>
-              <SelectTrigger className="h-9 text-xs w-[140px]">
-                <SelectValue placeholder="Situação" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todas">Todas Situações</SelectItem>
-                <SelectItem value="Em andamento">Em andamento</SelectItem>
-                <SelectItem value="Paralisada">Paralisada</SelectItem>
-                <SelectItem value="Planejada">Planejada</SelectItem>
-                <SelectItem value="Concluída">Concluída</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={filtroMunicipio} onValueChange={setFiltroMunicipio}>
-              <SelectTrigger className="h-9 text-xs w-[140px]">
-                <SelectValue placeholder="Município" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos Municípios</SelectItem>
-                {municipiosUnicos.map((m) => (
-                  <SelectItem key={m} value={m}>
-                    {m}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {/* Filtro por engenheiro responsável — combina com região/situação/município */}
-            <Select value={filtroEngenheiro} onValueChange={setFiltroEngenheiro}>
-              <SelectTrigger className="h-9 text-xs w-[170px]" aria-label="Filtrar por engenheiro">
-                <SelectValue placeholder="Engenheiro" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos Engenheiros</SelectItem>
-                <SelectItem value="nenhum">Sem engenheiro</SelectItem>
-                {engenheiros.map((e) => (
-                  <SelectItem key={e.id} value={e.id}>
-                    <span className="flex items-center gap-1.5">
-                      <span
-                        className="w-2 h-2 rounded-full inline-block shrink-0"
-                        style={{ backgroundColor: corDoEngenheiro(e.id, e.cor) }}
-                      />
-                      {e.nome}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {filtrosAtivos && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={limparFiltros}
-                className="h-9 text-xs text-planner-red hover:text-planner-red-dark hover:bg-planner-red/10 dark:hover:bg-planner-red/20 gap-1 px-2.5"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Limpar
-              </Button>
-            )}
-          </div>
-
-          {/* Alternador de Camada e Legenda */}
-          <div className="flex items-center gap-2">
-            <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 p-0.5 bg-slate-50 dark:bg-slate-800/80">
-              <button
-                type="button"
-                onClick={() => setCamada('satelite')}
-                className={`flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
-                  camada === 'satelite'
-                    ? 'bg-planner-blue text-white shadow-xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                Satélite Esri
-              </button>
-              <button
-                type="button"
-                onClick={() => setCamada('ruas')}
-                className={`flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
-                  camada === 'ruas'
-                    ? 'bg-planner-blue text-white shadow-xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                Ruas OSM
-              </button>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setMostrarListaLateral(!mostrarListaLateral)}
-              className="h-9 text-xs gap-1.5"
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>
-                {mostrarListaLateral ? 'Ocultar Obras' : `Ver Obras (${obrasFiltradas.length})`}
-              </span>
-            </Button>
-          </div>
+      {/* Barra de Filtros e Ferramentas — arte apenas aqui, o mapa em si permanece limpo */}
+      <div className="relative bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-xs z-20">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-1 overflow-hidden"
+        >
+          <img
+            src={arteHorizontalPlanner}
+            alt=""
+            width={1344}
+            height={768}
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-40"
+          />
         </div>
-
-        {/* Legenda de Engenheiros: a cor de cada pin segue o engenheiro atribuído */}
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 max-h-20 overflow-y-auto text-[11px] text-slate-600 dark:text-slate-400">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">Engenheiros:</span>
-          {engenheiros.map((e) => {
-            const qtd = obrasFiltradas.filter((o) => o.engenheiro === e.id).length
-            return (
-              <div key={e.id} className="flex items-center gap-1.5">
-                <span
-                  className="w-2.5 h-2.5 rounded-full inline-block shadow-xs"
-                  style={{ backgroundColor: corDoEngenheiro(e.id, e.cor) }}
+        <div className="relative">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            {/* Busca e Filtros */}
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
+              <div className="relative flex-1 min-w-[200px] max-w-xs">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                <Input
+                  placeholder="Buscar obra, código ou cidade..."
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                  className="pl-8 h-9 text-xs"
                 />
-                <span className="font-medium text-slate-800 dark:text-slate-200">{e.nome}</span>
-                <span className="text-slate-500">({qtd})</span>
               </div>
-            )
-          })}
-          <div className="flex items-center gap-1.5">
-            <span
-              className="w-2.5 h-2.5 rounded-full inline-block shadow-xs"
-              style={{ backgroundColor: COR_SEM_ENGENHEIRO }}
-            />
-            <span className="font-medium text-slate-800 dark:text-slate-200">Sem engenheiro</span>
-            <span className="text-slate-500">
-              ({obrasFiltradas.filter((o) => !o.engenheiro).length})
-            </span>
+
+              <Select value={filtroRegiao} onValueChange={setFiltroRegiao}>
+                <SelectTrigger className="h-9 text-xs w-[130px]">
+                  <SelectValue placeholder="Região" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todas Regiões</SelectItem>
+                  {(['Norte', 'Sul', 'Leste', 'Oeste'] as Regiao[]).map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {r} - {REGIOES_CONFIG[r].nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={filtroSituacao} onValueChange={setFiltroSituacao}>
+                <SelectTrigger className="h-9 text-xs w-[140px]">
+                  <SelectValue placeholder="Situação" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todas Situações</SelectItem>
+                  <SelectItem value="Em andamento">Em andamento</SelectItem>
+                  <SelectItem value="Paralisada">Paralisada</SelectItem>
+                  <SelectItem value="Planejada">Planejada</SelectItem>
+                  <SelectItem value="Concluída">Concluída</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={filtroMunicipio} onValueChange={setFiltroMunicipio}>
+                <SelectTrigger className="h-9 text-xs w-[140px]">
+                  <SelectValue placeholder="Município" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos Municípios</SelectItem>
+                  {municipiosUnicos.map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {m}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Filtro por engenheiro responsável — combina com região/situação/município */}
+              <Select value={filtroEngenheiro} onValueChange={setFiltroEngenheiro}>
+                <SelectTrigger
+                  className="h-9 text-xs w-[170px]"
+                  aria-label="Filtrar por engenheiro"
+                >
+                  <SelectValue placeholder="Engenheiro" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos Engenheiros</SelectItem>
+                  <SelectItem value="nenhum">Sem engenheiro</SelectItem>
+                  {engenheiros.map((e) => (
+                    <SelectItem key={e.id} value={e.id}>
+                      <span className="flex items-center gap-1.5">
+                        <span
+                          className="w-2 h-2 rounded-full inline-block shrink-0"
+                          style={{ backgroundColor: corDoEngenheiro(e.id, e.cor) }}
+                        />
+                        {e.nome}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {filtrosAtivos && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={limparFiltros}
+                  className="h-9 text-xs text-planner-red hover:text-planner-red-dark hover:bg-planner-red/10 dark:hover:bg-planner-red/20 gap-1 px-2.5"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Limpar
+                </Button>
+              )}
+            </div>
+
+            {/* Alternador de Camada e Legenda */}
+            <div className="flex items-center gap-2">
+              <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 p-0.5 bg-slate-50 dark:bg-slate-800/80">
+                <button
+                  type="button"
+                  onClick={() => setCamada('satelite')}
+                  className={`flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                    camada === 'satelite'
+                      ? 'bg-planner-blue text-white shadow-xs font-semibold'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  Satélite Esri
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCamada('ruas')}
+                  className={`flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                    camada === 'ruas'
+                      ? 'bg-planner-blue text-white shadow-xs font-semibold'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  Ruas OSM
+                </button>
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setMostrarListaLateral(!mostrarListaLateral)}
+                className="h-9 text-xs gap-1.5"
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                <span>
+                  {mostrarListaLateral ? 'Ocultar Obras' : `Ver Obras (${obrasFiltradas.length})`}
+                </span>
+              </Button>
+            </div>
           </div>
 
-          {/* A Sede é fixa e não faz parte dos filtros — só legenda (a origem dos quadrantes é o centro de Sete Lagoas/MG) */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-[13px] leading-none">★</span>
-            <span className="font-medium text-slate-800 dark:text-slate-200">Sede:</span>
-            <span className="text-slate-500">
-              marcador fixo (não filtrável) — quadrantes em relação ao centro de Sete Lagoas/MG
-            </span>
-          </div>
+          {/* Legenda de Engenheiros: a cor de cada pin segue o engenheiro atribuído */}
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 max-h-20 overflow-y-auto text-[11px] text-slate-600 dark:text-slate-400">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">Engenheiros:</span>
+            {engenheiros.map((e) => {
+              const qtd = obrasFiltradas.filter((o) => o.engenheiro === e.id).length
+              return (
+                <div key={e.id} className="flex items-center gap-1.5">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full inline-block shadow-xs"
+                    style={{ backgroundColor: corDoEngenheiro(e.id, e.cor) }}
+                  />
+                  <span className="font-medium text-slate-800 dark:text-slate-200">{e.nome}</span>
+                  <span className="text-slate-500">({qtd})</span>
+                </div>
+              )
+            })}
+            <div className="flex items-center gap-1.5">
+              <span
+                className="w-2.5 h-2.5 rounded-full inline-block shadow-xs"
+                style={{ backgroundColor: COR_SEM_ENGENHEIRO }}
+              />
+              <span className="font-medium text-slate-800 dark:text-slate-200">Sem engenheiro</span>
+              <span className="text-slate-500">
+                ({obrasFiltradas.filter((o) => !o.engenheiro).length})
+              </span>
+            </div>
 
-          <div className="flex items-center gap-1 ml-auto text-amber-600 dark:text-amber-400 font-medium">
-            <AlertTriangle className="w-3.5 h-3.5" />
-            <span>Pin com (!) indica ponto com obras de regiões distintas</span>
+            {/* A Sede é fixa e não faz parte dos filtros — só legenda (a origem dos quadrantes é o centro de Sete Lagoas/MG) */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[13px] leading-none">★</span>
+              <span className="font-medium text-slate-800 dark:text-slate-200">Sede:</span>
+              <span className="text-slate-500">
+                marcador fixo (não filtrável) — quadrantes em relação ao centro de Sete Lagoas/MG
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 ml-auto text-amber-600 dark:text-amber-400 font-medium">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>Pin com (!) indica ponto com obras de regiões distintas</span>
+            </div>
           </div>
         </div>
       </div>

@@ -15,6 +15,7 @@ import { useRef, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 import logoPlanner from '@/assets/construtora-planner-engenharia-60ea4.png'
+import arteHorizontalPlanner from '@/assets/imagemgerada1796348556913-d3dc6.png'
 
 interface NavbarProps {
   totalObras?: number
@@ -251,6 +252,22 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
           </Button>
         </nav>
       )}
+
+      {/* Faixa horizontal com a arte da Planner — acento discreto, sob o menu */}
+      <div
+        aria-hidden="true"
+        className="relative h-1.5 md:h-2 overflow-hidden bg-gradient-to-r from-planner-blue via-[#0b2a5b] to-planner-red"
+      >
+        <img
+          src={arteHorizontalPlanner}
+          alt=""
+          width={1344}
+          height={768}
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-45"
+        />
+      </div>
     </header>
   )
 }

@@ -12,6 +12,7 @@ import {
 } from '@/services/historico'
 import { ClipboardList, RefreshCw, History } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
 
 const formatarDataHora = (iso: string) => {
   if (!iso) return '—'
@@ -62,101 +63,105 @@ export default function Auditoria() {
   const temMais = dados.pagina < dados.totalPaginas
 
   return (
-    <div className="min-h-dvh bg-slate-50 dark:bg-slate-950">
-      <Navbar />
-      <main className="max-w-7xl mx-auto px-4 py-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <ClipboardList className="w-5 h-5 text-planner-blue" />
-              Auditoria
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Histórico de atribuições de engenheiros — registro completo, do mais recente ao mais
-              antigo.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={carregar}
-            disabled={carregando}
-            className="gap-1.5"
-          >
-            <RefreshCw className={cn('w-3.5 h-3.5', carregando && 'animate-spin')} />
-            Atualizar
-          </Button>
-        </div>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <History className="w-4 h-4 text-planner-blue" />
-              Auditoria e Histórico de Atribuições
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Exibidos {HISTORICO_POR_PAGINA} registros por vez, mais recente primeiro — clique em
-              "Carregar mais" para ver os anteriores.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-2">
-            {carregando ? (
-              <div className="space-y-2">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <Skeleton key={i} className="h-12 w-full" />
-                ))}
-              </div>
-            ) : dados.itens.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                Nenhum registro de atribuição ainda.
+    <div className="relative min-h-dvh bg-slate-50 dark:bg-slate-950">
+      {/* Fundo com a identidade Planner — o conteúdo segue sobre cartões opacos */}
+      <ArteFundoPlanner />
+      <div className="relative">
+        <Navbar />
+        <main className="max-w-7xl mx-auto px-4 py-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <ClipboardList className="w-5 h-5 text-planner-blue" />
+                Auditoria
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Histórico de atribuições de engenheiros — registro completo, do mais recente ao mais
+                antigo.
               </p>
-            ) : (
-              <div className="space-y-2">
-                {dados.itens.map((registro) => (
-                  <div
-                    key={registro.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2.5"
-                  >
-                    <Badge
-                      variant="outline"
-                      className={cn('text-[10px]', corDaAcao(registro.acao))}
-                    >
-                      {registro.acao}
-                    </Badge>
-                    <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
-                      {registro.obra_nome}
-                    </span>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      → {registro.engenheiro_nome || '—'}
-                    </span>
-                    <span className="ml-auto text-[11px] text-slate-400 shrink-0">
-                      {formatarDataHora(registro.created)}
-                      {registro.atribuido_por_nome ? ` · por ${registro.atribuido_por_nome}` : ''}
-                    </span>
-                  </div>
-                ))}
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={carregar}
+              disabled={carregando}
+              className="gap-1.5"
+            >
+              <RefreshCw className={cn('w-3.5 h-3.5', carregando && 'animate-spin')} />
+              Atualizar
+            </Button>
+          </div>
 
-                {temMais && (
-                  <div className="flex justify-center pt-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={carregarMais}
-                      disabled={carregandoMais}
-                    >
-                      {carregandoMais ? 'Carregando...' : 'Carregar mais'}
-                    </Button>
-                  </div>
-                )}
-                <p className="text-[10px] text-slate-400 pt-1">
-                  Página {dados.pagina} de {dados.totalPaginas} · {dados.itens.length} registros
-                  carregados
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <History className="w-4 h-4 text-planner-blue" />
+                Auditoria e Histórico de Atribuições
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Exibidos {HISTORICO_POR_PAGINA} registros por vez, mais recente primeiro — clique em
+                "Carregar mais" para ver os anteriores.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-2">
+              {carregando ? (
+                <div className="space-y-2">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <Skeleton key={i} className="h-12 w-full" />
+                  ))}
+                </div>
+              ) : dados.itens.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  Nenhum registro de atribuição ainda.
                 </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </main>
+              ) : (
+                <div className="space-y-2">
+                  {dados.itens.map((registro) => (
+                    <div
+                      key={registro.id}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2.5"
+                    >
+                      <Badge
+                        variant="outline"
+                        className={cn('text-[10px]', corDaAcao(registro.acao))}
+                      >
+                        {registro.acao}
+                      </Badge>
+                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
+                        {registro.obra_nome}
+                      </span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        → {registro.engenheiro_nome || '—'}
+                      </span>
+                      <span className="ml-auto text-[11px] text-slate-400 shrink-0">
+                        {formatarDataHora(registro.created)}
+                        {registro.atribuido_por_nome ? ` · por ${registro.atribuido_por_nome}` : ''}
+                      </span>
+                    </div>
+                  ))}
+
+                  {temMais && (
+                    <div className="flex justify-center pt-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={carregarMais}
+                        disabled={carregandoMais}
+                      >
+                        {carregandoMais ? 'Carregando...' : 'Carregar mais'}
+                      </Button>
+                    </div>
+                  )}
+                  <p className="text-[10px] text-slate-400 pt-1">
+                    Página {dados.pagina} de {dados.totalPaginas} · {dados.itens.length} registros
+                    carregados
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </main>
+      </div>
     </div>
   )
 }

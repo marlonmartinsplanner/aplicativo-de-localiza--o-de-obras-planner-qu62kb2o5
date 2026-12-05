@@ -37,6 +37,7 @@ import {
   PlusCircle,
 } from 'lucide-react'
 import { ModalNovaObra } from '@/components/ModalNovaObra'
+import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
 import { useToast } from '@/hooks/use-toast'
 import { useNavigate } from 'react-router-dom'
 import { corAvanco } from '@/utils/corAvanco'
@@ -176,460 +177,466 @@ export default function Obras() {
   const totalAtribuidas = obras.filter((o) => Boolean(o.engenheiro)).length
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
-      <Navbar totalObras={totalObras} atribuidasCount={totalAtribuidas} />
+    <div className="relative min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
+      <ArteFundoPlanner />
+      <div className="relative flex flex-col flex-1">
+        <Navbar totalObras={totalObras} atribuidasCount={totalAtribuidas} />
 
-      <main className="flex-1 max-w-7xl mx-auto w-full p-4 md:p-6 space-y-5">
-        {/* Cabeçalho */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-              <Building2 className="w-6 h-6 text-planner-blue" />
-              Tabela de Obras ({totalObras})
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Listagem cadastral completa com busca, ordenação de colunas e edição direta no banco
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={() => setModalNovaAberto(true)}
-              className="bg-planner-blue hover:bg-planner-blue-dark text-white gap-2 text-xs font-semibold shadow-xs"
-            >
-              <PlusCircle className="w-4 h-4" />
-              Adicionar Obra
-            </Button>
-          </div>
-        </div>
-
-        {/* Barra de Filtros e Busca */}
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
-            <div className="relative flex-1 min-w-[220px] max-w-sm">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder="Buscar por código, nome da obra ou cidade..."
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                className="pl-9 h-9 text-xs"
-              />
+        <main className="flex-1 max-w-7xl mx-auto w-full p-4 md:p-6 space-y-5">
+          {/* Cabeçalho */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
+                <Building2 className="w-6 h-6 text-planner-blue" />
+                Tabela de Obras ({totalObras})
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Listagem cadastral completa com busca, ordenação de colunas e edição direta no banco
+              </p>
             </div>
 
-            <Select value={filtroRegiao} onValueChange={setFiltroRegiao}>
-              <SelectTrigger className="h-9 text-xs w-[140px]">
-                <SelectValue placeholder="Região" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todas">Todas Regiões</SelectItem>
-                {(['Norte', 'Sul', 'Leste', 'Oeste'] as Regiao[]).map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {r} - {REGIOES_CONFIG[r].nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={filtroSituacao} onValueChange={setFiltroSituacao}>
-              <SelectTrigger className="h-9 text-xs w-[150px]">
-                <SelectValue placeholder="Situação" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todas">Todas Situações</SelectItem>
-                <SelectItem value="Em andamento">Em andamento</SelectItem>
-                <SelectItem value="Paralisada">Paralisada</SelectItem>
-                <SelectItem value="Planejada">Planejada</SelectItem>
-                <SelectItem value="Concluída">Concluída</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={filtroEngenheiro} onValueChange={setFiltroEngenheiro}>
-              <SelectTrigger className="h-9 text-xs w-[170px]">
-                <SelectValue placeholder="Engenheiro" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos Engenheiros</SelectItem>
-                <SelectItem value="com">Somente Atribuídas</SelectItem>
-                <SelectItem value="sem">Sem Engenheiro</SelectItem>
-                {engenheiros.map((eng) => (
-                  <SelectItem key={eng.id} value={eng.id}>
-                    {eng.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {(busca ||
-              filtroRegiao !== 'todas' ||
-              filtroSituacao !== 'todas' ||
-              filtroEngenheiro !== 'todos') && (
+            <div className="flex items-center gap-2">
               <Button
-                variant="ghost"
-                size="sm"
-                onClick={limparFiltros}
-                className="h-9 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1 px-2.5"
+                onClick={() => setModalNovaAberto(true)}
+                className="bg-planner-blue hover:bg-planner-blue-dark text-white gap-2 text-xs font-semibold shadow-xs"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Limpar
+                <PlusCircle className="w-4 h-4" />
+                Adicionar Obra
               </Button>
-            )}
+            </div>
           </div>
 
-          <div className="text-xs text-slate-500 font-medium">
-            Exibindo <strong>{obrasProcessadas.length}</strong> de {obras.length} obras
+          {/* Barra de Filtros e Busca */}
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
+              <div className="relative flex-1 min-w-[220px] max-w-sm">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Input
+                  placeholder="Buscar por código, nome da obra ou cidade..."
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                  className="pl-9 h-9 text-xs"
+                />
+              </div>
+
+              <Select value={filtroRegiao} onValueChange={setFiltroRegiao}>
+                <SelectTrigger className="h-9 text-xs w-[140px]">
+                  <SelectValue placeholder="Região" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todas Regiões</SelectItem>
+                  {(['Norte', 'Sul', 'Leste', 'Oeste'] as Regiao[]).map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {r} - {REGIOES_CONFIG[r].nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={filtroSituacao} onValueChange={setFiltroSituacao}>
+                <SelectTrigger className="h-9 text-xs w-[150px]">
+                  <SelectValue placeholder="Situação" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todas Situações</SelectItem>
+                  <SelectItem value="Em andamento">Em andamento</SelectItem>
+                  <SelectItem value="Paralisada">Paralisada</SelectItem>
+                  <SelectItem value="Planejada">Planejada</SelectItem>
+                  <SelectItem value="Concluída">Concluída</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={filtroEngenheiro} onValueChange={setFiltroEngenheiro}>
+                <SelectTrigger className="h-9 text-xs w-[170px]">
+                  <SelectValue placeholder="Engenheiro" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos Engenheiros</SelectItem>
+                  <SelectItem value="com">Somente Atribuídas</SelectItem>
+                  <SelectItem value="sem">Sem Engenheiro</SelectItem>
+                  {engenheiros.map((eng) => (
+                    <SelectItem key={eng.id} value={eng.id}>
+                      {eng.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {(busca ||
+                filtroRegiao !== 'todas' ||
+                filtroSituacao !== 'todas' ||
+                filtroEngenheiro !== 'todos') && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={limparFiltros}
+                  className="h-9 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1 px-2.5"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Limpar
+                </Button>
+              )}
+            </div>
+
+            <div className="text-xs text-slate-500 font-medium">
+              Exibindo <strong>{obrasProcessadas.length}</strong> de {obras.length} obras
+            </div>
           </div>
-        </div>
 
-        {/* Aviso de falha no carregamento */}
-        {erroCarregamento && (
-          <Alert variant="destructive" role="alert">
-            <AlertTitle>Não foi possível carregar as obras</AlertTitle>
-            <AlertDescription className="space-y-3">
-              <p>
-                Ocorreu uma falha ao buscar os dados do banco. A lista exibida pode estar incompleta
-                ou vazia.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={carregar}
-                disabled={carregando}
-                className="h-8 text-xs gap-1.5"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Tentar novamente
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
+          {/* Aviso de falha no carregamento */}
+          {erroCarregamento && (
+            <Alert variant="destructive" role="alert">
+              <AlertTitle>Não foi possível carregar as obras</AlertTitle>
+              <AlertDescription className="space-y-3">
+                <p>
+                  Ocorreu uma falha ao buscar os dados do banco. A lista exibida pode estar
+                  incompleta ou vazia.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={carregar}
+                  disabled={carregando}
+                  className="h-8 text-xs gap-1.5"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Tentar novamente
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
 
-        {/* Tabela de Obras */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader className="bg-slate-50 dark:bg-slate-800/60">
-                <TableRow>
-                  <TableHead
-                    className="w-[100px] cursor-pointer"
-                    onClick={() => alternarOrdenacao('codigo')}
-                  >
-                    <div className="flex items-center gap-1">
-                      Código
-                      {campoOrdenacao === 'codigo' ? (
-                        direcaoOrdenacao === 'asc' ? (
-                          <ArrowUp className="w-3 h-3 text-planner-blue" />
-                        ) : (
-                          <ArrowDown className="w-3 h-3 text-planner-blue" />
-                        )
-                      ) : (
-                        <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                      )}
-                    </div>
-                  </TableHead>
-
-                  <TableHead className="cursor-pointer" onClick={() => alternarOrdenacao('nome')}>
-                    <div className="flex items-center gap-1">
-                      Nome da Obra
-                      {campoOrdenacao === 'nome' ? (
-                        direcaoOrdenacao === 'asc' ? (
-                          <ArrowUp className="w-3 h-3 text-planner-blue" />
-                        ) : (
-                          <ArrowDown className="w-3 h-3 text-planner-blue" />
-                        )
-                      ) : (
-                        <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                      )}
-                    </div>
-                  </TableHead>
-
-                  <TableHead
-                    className="cursor-pointer"
-                    onClick={() => alternarOrdenacao('municipio')}
-                  >
-                    <div className="flex items-center gap-1">
-                      Município
-                      {campoOrdenacao === 'municipio' ? (
-                        direcaoOrdenacao === 'asc' ? (
-                          <ArrowUp className="w-3 h-3 text-planner-blue" />
-                        ) : (
-                          <ArrowDown className="w-3 h-3 text-planner-blue" />
-                        )
-                      ) : (
-                        <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                      )}
-                    </div>
-                  </TableHead>
-
-                  <TableHead
-                    className="w-[80px] cursor-pointer text-center"
-                    onClick={() => alternarOrdenacao('regiao')}
-                  >
-                    <div className="flex items-center justify-center gap-1">
-                      Região
-                      {campoOrdenacao === 'regiao' ? (
-                        direcaoOrdenacao === 'asc' ? (
-                          <ArrowUp className="w-3 h-3 text-planner-blue" />
-                        ) : (
-                          <ArrowDown className="w-3 h-3 text-planner-blue" />
-                        )
-                      ) : (
-                        <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                      )}
-                    </div>
-                  </TableHead>
-
-                  <TableHead
-                    className="cursor-pointer"
-                    onClick={() => alternarOrdenacao('situacao')}
-                  >
-                    <div className="flex items-center gap-1">
-                      Situação
-                      {campoOrdenacao === 'situacao' ? (
-                        direcaoOrdenacao === 'asc' ? (
-                          <ArrowUp className="w-3 h-3 text-planner-blue" />
-                        ) : (
-                          <ArrowDown className="w-3 h-3 text-planner-blue" />
-                        )
-                      ) : (
-                        <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                      )}
-                    </div>
-                  </TableHead>
-
-                  <TableHead className="cursor-pointer" onClick={() => alternarOrdenacao('avanco')}>
-                    <div className="flex items-center gap-1">
-                      Avanço
-                      {campoOrdenacao === 'avanco' ? (
-                        direcaoOrdenacao === 'asc' ? (
-                          <ArrowUp className="w-3 h-3 text-planner-blue" />
-                        ) : (
-                          <ArrowDown className="w-3 h-3 text-planner-blue" />
-                        )
-                      ) : (
-                        <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                      )}
-                    </div>
-                  </TableHead>
-
-                  <TableHead
-                    className="cursor-pointer text-right"
-                    onClick={() => alternarOrdenacao('custo')}
-                  >
-                    <div className="flex items-center justify-end gap-1">
-                      Custo Orçado
-                      {campoOrdenacao === 'custo' ? (
-                        direcaoOrdenacao === 'asc' ? (
-                          <ArrowUp className="w-3 h-3 text-planner-blue" />
-                        ) : (
-                          <ArrowDown className="w-3 h-3 text-planner-blue" />
-                        )
-                      ) : (
-                        <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                      )}
-                    </div>
-                  </TableHead>
-
-                  <TableHead
-                    className="cursor-pointer text-right"
-                    onClick={() => alternarOrdenacao('custo')}
-                  >
-                    {' '}
-                    <div className="flex items-center gap-1">
-                      Engenheiro Responsável
-                      {campoOrdenacao === 'engenheiro' ? (
-                        direcaoOrdenacao === 'asc' ? (
-                          <ArrowUp className="w-3 h-3 text-planner-blue" />
-                        ) : (
-                          <ArrowDown className="w-3 h-3 text-planner-blue" />
-                        )
-                      ) : (
-                        <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                      )}
-                    </div>
-                  </TableHead>
-
-                  <TableHead className="text-right w-[80px]">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-
-              <TableBody>
-                {obrasProcessadas.map((obra) => {
-                  const regConf = REGIOES_CONFIG[obra.regiao]
-                  const sitConf = SITUACOES_CONFIG[obra.situacao]
-                  const engResponsavel = engenheiros.find((e) => e.id === obra.engenheiro)
-
-                  return (
-                    <TableRow
-                      key={obra.id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 cursor-pointer"
-                      onClick={() => verObraNoMapa(obra.id)}
+          {/* Tabela de Obras */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader className="bg-slate-50 dark:bg-slate-800/60">
+                  <TableRow>
+                    <TableHead
+                      className="w-[100px] cursor-pointer"
+                      onClick={() => alternarOrdenacao('codigo')}
                     >
-                      <TableCell className="font-mono font-semibold text-xs text-slate-600 dark:text-slate-400">
-                        <div className="flex items-center gap-1.5">
-                          {obra.codigo}
-                          {obra.terceirizado && (
-                            <span
-                              className="inline-flex items-center gap-0.5 rounded px-1 py-px text-[9px] font-bold uppercase tracking-wide bg-planner-red/10 text-planner-red border border-planner-red/30"
-                              title="Obra terceirizada"
-                            >
-                              Terceirizado
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
+                      <div className="flex items-center gap-1">
+                        Código
+                        {campoOrdenacao === 'codigo' ? (
+                          direcaoOrdenacao === 'asc' ? (
+                            <ArrowUp className="w-3 h-3 text-planner-blue" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-planner-blue" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                        )}
+                      </div>
+                    </TableHead>
 
-                      <TableCell className="font-medium text-xs text-slate-900 dark:text-white max-w-[260px]">
-                        <div className="truncate font-semibold">{obra.nome}</div>
-                        <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
-                          <MapPin className="w-3 h-3" />
-                          Lat: {obra.latitude.toFixed(4)}, Lon: {obra.longitude.toFixed(4)}
-                        </div>
-                      </TableCell>
+                    <TableHead className="cursor-pointer" onClick={() => alternarOrdenacao('nome')}>
+                      <div className="flex items-center gap-1">
+                        Nome da Obra
+                        {campoOrdenacao === 'nome' ? (
+                          direcaoOrdenacao === 'asc' ? (
+                            <ArrowUp className="w-3 h-3 text-planner-blue" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-planner-blue" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                        )}
+                      </div>
+                    </TableHead>
 
-                      <TableCell className="text-xs text-slate-600 dark:text-slate-300">
-                        {obra.municipio}
-                      </TableCell>
+                    <TableHead
+                      className="cursor-pointer"
+                      onClick={() => alternarOrdenacao('municipio')}
+                    >
+                      <div className="flex items-center gap-1">
+                        Município
+                        {campoOrdenacao === 'municipio' ? (
+                          direcaoOrdenacao === 'asc' ? (
+                            <ArrowUp className="w-3 h-3 text-planner-blue" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-planner-blue" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                        )}
+                      </div>
+                    </TableHead>
 
-                      <TableCell className="text-center">
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] font-bold"
-                          style={{
-                            borderColor: regConf?.hex,
-                            color: regConf?.hex,
-                          }}
-                        >
-                          {obra.regiao}
-                        </Badge>
-                      </TableCell>
+                    <TableHead
+                      className="w-[80px] cursor-pointer text-center"
+                      onClick={() => alternarOrdenacao('regiao')}
+                    >
+                      <div className="flex items-center justify-center gap-1">
+                        Região
+                        {campoOrdenacao === 'regiao' ? (
+                          direcaoOrdenacao === 'asc' ? (
+                            <ArrowUp className="w-3 h-3 text-planner-blue" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-planner-blue" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                        )}
+                      </div>
+                    </TableHead>
 
-                      <TableCell>
-                        <Badge
-                          variant="secondary"
-                          className={`text-[10px] font-medium border ${sitConf?.bgBadge || ''}`}
-                        >
-                          {obra.situacao}
-                        </Badge>
-                      </TableCell>
+                    <TableHead
+                      className="cursor-pointer"
+                      onClick={() => alternarOrdenacao('situacao')}
+                    >
+                      <div className="flex items-center gap-1">
+                        Situação
+                        {campoOrdenacao === 'situacao' ? (
+                          direcaoOrdenacao === 'asc' ? (
+                            <ArrowUp className="w-3 h-3 text-planner-blue" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-planner-blue" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                        )}
+                      </div>
+                    </TableHead>
 
-                      <TableCell>
-                        <div className="w-24 space-y-1">
-                          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                            <span>{obra.avanco}%</span>
-                          </div>
-                          <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${obra.avanco}%`,
-                                backgroundColor: corAvanco(obra.avanco || 0),
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </TableCell>
+                    <TableHead
+                      className="cursor-pointer"
+                      onClick={() => alternarOrdenacao('avanco')}
+                    >
+                      <div className="flex items-center gap-1">
+                        Avanço
+                        {campoOrdenacao === 'avanco' ? (
+                          direcaoOrdenacao === 'asc' ? (
+                            <ArrowUp className="w-3 h-3 text-planner-blue" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-planner-blue" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                        )}
+                      </div>
+                    </TableHead>
 
-                      <TableCell className="text-right text-xs font-semibold text-slate-800 dark:text-slate-200">
-                        {new Intl.NumberFormat('pt-BR', {
-                          style: 'currency',
-                          currency: 'BRL',
-                          maximumFractionDigits: 0,
-                        }).format(obra.custo)}
-                      </TableCell>
+                    <TableHead
+                      className="cursor-pointer text-right"
+                      onClick={() => alternarOrdenacao('custo')}
+                    >
+                      <div className="flex items-center justify-end gap-1">
+                        Custo Orçado
+                        {campoOrdenacao === 'custo' ? (
+                          direcaoOrdenacao === 'asc' ? (
+                            <ArrowUp className="w-3 h-3 text-planner-blue" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-planner-blue" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                        )}
+                      </div>
+                    </TableHead>
 
-                      <TableCell className="text-xs">
-                        {engResponsavel ? (
-                          <div className="flex flex-col">
-                            <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                              <HardHat className="w-3.5 h-3.5 text-planner-blue shrink-0" />
-                              {engResponsavel.nome}
-                            </span>
-                            {obra.atribuido_em && (
-                              <span className="text-[10px] text-slate-400">
-                                {new Date(obra.atribuido_em).toLocaleDateString('pt-BR')} por{' '}
-                                {obra.atribuido_por_nome || 'Marlon'}
+                    <TableHead
+                      className="cursor-pointer text-right"
+                      onClick={() => alternarOrdenacao('custo')}
+                    >
+                      {' '}
+                      <div className="flex items-center gap-1">
+                        Engenheiro Responsável
+                        {campoOrdenacao === 'engenheiro' ? (
+                          direcaoOrdenacao === 'asc' ? (
+                            <ArrowUp className="w-3 h-3 text-planner-blue" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-planner-blue" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                        )}
+                      </div>
+                    </TableHead>
+
+                    <TableHead className="text-right w-[80px]">Ações</TableHead>
+                  </TableRow>
+                </TableHeader>
+
+                <TableBody>
+                  {obrasProcessadas.map((obra) => {
+                    const regConf = REGIOES_CONFIG[obra.regiao]
+                    const sitConf = SITUACOES_CONFIG[obra.situacao]
+                    const engResponsavel = engenheiros.find((e) => e.id === obra.engenheiro)
+
+                    return (
+                      <TableRow
+                        key={obra.id}
+                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 cursor-pointer"
+                        onClick={() => verObraNoMapa(obra.id)}
+                      >
+                        <TableCell className="font-mono font-semibold text-xs text-slate-600 dark:text-slate-400">
+                          <div className="flex items-center gap-1.5">
+                            {obra.codigo}
+                            {obra.terceirizado && (
+                              <span
+                                className="inline-flex items-center gap-0.5 rounded px-1 py-px text-[9px] font-bold uppercase tracking-wide bg-planner-red/10 text-planner-red border border-planner-red/30"
+                                title="Obra terceirizada"
+                              >
+                                Terceirizado
                               </span>
                             )}
                           </div>
-                        ) : (
-                          <span className="text-amber-600 dark:text-amber-400 text-xs italic">
-                            Não atribuído
-                          </span>
-                        )}
-                      </TableCell>
+                        </TableCell>
 
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-slate-500 hover:text-planner-blue hover:bg-planner-blue/10 dark:hover:bg-planner-blue/20"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              verObraNoMapa(obra.id)
+                        <TableCell className="font-medium text-xs text-slate-900 dark:text-white max-w-[260px]">
+                          <div className="truncate font-semibold">{obra.nome}</div>
+                          <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                            <MapPin className="w-3 h-3" />
+                            Lat: {obra.latitude.toFixed(4)}, Lon: {obra.longitude.toFixed(4)}
+                          </div>
+                        </TableCell>
+
+                        <TableCell className="text-xs text-slate-600 dark:text-slate-300">
+                          {obra.municipio}
+                        </TableCell>
+
+                        <TableCell className="text-center">
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-bold"
+                            style={{
+                              borderColor: regConf?.hex,
+                              color: regConf?.hex,
                             }}
-                            title="Ver obra no mapa"
                           >
-                            <MapPin className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-slate-500 hover:text-planner-blue hover:bg-planner-blue/10 dark:hover:bg-planner-blue/20"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setObraParaEditar(obra)
-                              setModalEdicaoAberto(true)
-                            }}
-                            title="Editar obra e atribuir engenheiro"
+                            {obra.regiao}
+                          </Badge>
+                        </TableCell>
+
+                        <TableCell>
+                          <Badge
+                            variant="secondary"
+                            className={`text-[10px] font-medium border ${sitConf?.bgBadge || ''}`}
                           >
-                            <Pencil className="w-4 h-4" />
-                          </Button>
-                        </div>
+                            {obra.situacao}
+                          </Badge>
+                        </TableCell>
+
+                        <TableCell>
+                          <div className="w-24 space-y-1">
+                            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                              <span>{obra.avanco}%</span>
+                            </div>
+                            <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                              <div
+                                className="h-full rounded-full"
+                                style={{
+                                  width: `${obra.avanco}%`,
+                                  backgroundColor: corAvanco(obra.avanco || 0),
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </TableCell>
+
+                        <TableCell className="text-right text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          {new Intl.NumberFormat('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                            maximumFractionDigits: 0,
+                          }).format(obra.custo)}
+                        </TableCell>
+
+                        <TableCell className="text-xs">
+                          {engResponsavel ? (
+                            <div className="flex flex-col">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                                <HardHat className="w-3.5 h-3.5 text-planner-blue shrink-0" />
+                                {engResponsavel.nome}
+                              </span>
+                              {obra.atribuido_em && (
+                                <span className="text-[10px] text-slate-400">
+                                  {new Date(obra.atribuido_em).toLocaleDateString('pt-BR')} por{' '}
+                                  {obra.atribuido_por_nome || 'Marlon'}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-amber-600 dark:text-amber-400 text-xs italic">
+                              Não atribuído
+                            </span>
+                          )}
+                        </TableCell>
+
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-slate-500 hover:text-planner-blue hover:bg-planner-blue/10 dark:hover:bg-planner-blue/20"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                verObraNoMapa(obra.id)
+                              }}
+                              title="Ver obra no mapa"
+                            >
+                              <MapPin className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-slate-500 hover:text-planner-blue hover:bg-planner-blue/10 dark:hover:bg-planner-blue/20"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setObraParaEditar(obra)
+                                setModalEdicaoAberto(true)
+                              }}
+                              title="Editar obra e atribuir engenheiro"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+
+                  {obrasProcessadas.length === 0 && !erroCarregamento && (
+                    <TableRow>
+                      <TableCell colSpan={9} className="text-center py-12 text-slate-500">
+                        {obras.length === 0
+                          ? 'Nenhuma obra cadastrada.'
+                          : 'Nenhuma obra corresponde aos filtros atuais.'}
                       </TableCell>
                     </TableRow>
-                  )
-                })}
-
-                {obrasProcessadas.length === 0 && !erroCarregamento && (
-                  <TableRow>
-                    <TableCell colSpan={9} className="text-center py-12 text-slate-500">
-                      {obras.length === 0
-                        ? 'Nenhuma obra cadastrada.'
-                        : 'Nenhuma obra corresponde aos filtros atuais.'}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
 
-      {/* Modal: Adicionar Obra */}
-      <ModalNovaObra
-        aberto={modalNovaAberto}
-        codigoSugerido={sugerirProximoCodigo(obras)}
-        codigosExistentes={obras.map((o) => o.codigo)}
-        aoFechar={() => setModalNovaAberto(false)}
-        aoSalvar={(novaObra) => {
-          setObras((prev) => [...prev, novaObra].sort((a, b) => a.codigo.localeCompare(b.codigo)))
-        }}
-      />
+        {/* Modal: Adicionar Obra */}
+        <ModalNovaObra
+          aberto={modalNovaAberto}
+          codigoSugerido={sugerirProximoCodigo(obras)}
+          codigosExistentes={obras.map((o) => o.codigo)}
+          aoFechar={() => setModalNovaAberto(false)}
+          aoSalvar={(novaObra) => {
+            setObras((prev) => [...prev, novaObra].sort((a, b) => a.codigo.localeCompare(b.codigo)))
+          }}
+        />
 
-      {/* Modal de Edição */}
-      <ModalEdicaoObra
-        obra={obraParaEditar}
-        aberto={modalEdicaoAberto}
-        engenheiros={engenheiros}
-        aoFechar={() => {
-          setModalEdicaoAberto(false)
-          setObraParaEditar(null)
-        }}
-        aoSalvar={(obraAtualizada) => {
-          setObras((prev) => prev.map((o) => (o.id === obraAtualizada.id ? obraAtualizada : o)))
-        }}
-      />
+        {/* Modal de Edição */}
+        <ModalEdicaoObra
+          obra={obraParaEditar}
+          aberto={modalEdicaoAberto}
+          engenheiros={engenheiros}
+          aoFechar={() => {
+            setModalEdicaoAberto(false)
+            setObraParaEditar(null)
+          }}
+          aoSalvar={(obraAtualizada) => {
+            setObras((prev) => prev.map((o) => (o.id === obraAtualizada.id ? obraAtualizada : o)))
+          }}
+        />
+      </div>
     </div>
   )
 }
