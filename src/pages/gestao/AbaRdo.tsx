@@ -184,28 +184,30 @@ export default function AbaRdo({ obraId, rdos, frentes, dds, aoSalvar }: Props) 
             ]
           : []
 
-      await criarRdo({
-        obra: obraId,
-        data: data,
-        clima_manha: clima.manhã,
-        chuva_manha_mm: Number(chuvaManha) || 0,
-        clima_tarde: clima.tarde,
-        chuva_tarde_mm: Number(chuvaTarde) || 0,
-        clima_noite: clima.noite,
-        chuva_noite_mm: Number(chuvaNoite) || 0,
-        condicao_dia: condicaoDia,
-        efetivo_proprio: [],
-        efetivo_empreiteiro: efetivoEmpreiteiro,
-        equipamentos: equipamentos.trim(),
-        servicos_producao: servicosProducao.trim(),
-        materiais_recebidos: materiais.trim(),
-        concretagens: concretagens.trim(),
-        ocorrencias_rdo: ocorrenciasTexto.trim(),
-        dds_realizado: ddsRealizado ? data : '',
-        visitas_fiscalizacao: visitas,
-        fechado: false,
-        fotos: fotos ? Array.from(fotos) : undefined,
-      })
+      await criarRdo(
+        {
+          obra: obraId,
+          data: data,
+          clima_manha: clima.manhã,
+          chuva_manha_mm: Number(chuvaManha) || 0,
+          clima_tarde: clima.tarde,
+          chuva_tarde_mm: Number(chuvaTarde) || 0,
+          clima_noite: clima.noite,
+          chuva_noite_mm: Number(chuvaNoite) || 0,
+          condicao_dia: condicaoDia,
+          efetivo_proprio: [],
+          efetivo_empreiteiro: efetivoEmpreiteiro,
+          equipamentos: equipamentos.trim(),
+          servicos_producao: servicosProducao.trim(),
+          materiais_recebidos: materiais.trim(),
+          concretagens: concretagens.trim(),
+          ocorrencias_rdo: ocorrenciasTexto.trim(),
+          dds_realizado: ddsRealizado ? data : '',
+          visitas_fiscalizacao: visitas,
+          fechado: false,
+        },
+        fotos ? Array.from(fotos) : undefined,
+      )
       await gravarLogAuditoria({
         modulo: 'RDO',
         colecao: 'rdos',

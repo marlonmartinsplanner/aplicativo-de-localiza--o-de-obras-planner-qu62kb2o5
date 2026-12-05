@@ -23,7 +23,7 @@ import {
   gravarLogAuditoria,
 } from '../../services/rotina'
 import { marcarIntegracao } from '../../utils/regrasRotina'
-import { mascaraCpfCnpj, cpfValido, cnpjValido, dataBR } from '../../utils/terceirizados'
+import { mascaraCpfCnpj, cpfValido, cnpjValido, dataBR, soDigitos } from '../../utils/terceirizados'
 import type { Colaborador, Integracao } from '../../types/rotina'
 
 export default function AbaIntegracao() {
@@ -252,7 +252,14 @@ export default function AbaIntegracao() {
               <Input
                 id="col-cpf"
                 value={cpf}
-                onChange={(e) => setCpf(mascaraCpfCnpj(e.target.value))}
+                onChange={(e) =>
+                  setCpf(
+                    mascaraCpfCnpj(
+                      e.target.value,
+                      soDigitos(e.target.value).length > 11 ? 'PJ' : 'PF',
+                    ),
+                  )
+                }
                 inputMode="numeric"
                 className="bg-slate-800"
                 autoComplete="off"

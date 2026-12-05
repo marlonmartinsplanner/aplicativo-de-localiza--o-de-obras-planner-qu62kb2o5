@@ -54,7 +54,7 @@ export default function AbaApr({ obraId, aprs, aoSalvar }: Props) {
     try {
       await criarApr({
         obra: obraId,
-        atividade,
+        atividade_critica: atividade,
         etapas: etapas.trim(),
         riscos: riscos.trim(),
         medidas_controle: controles.trim(),

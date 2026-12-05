@@ -95,7 +95,17 @@ export async function listarDds(obraId?: string): Promise<Dds[]> {
   })
 }
 
-export async function criarDds(dados: Partial<Dds>): Promise<Dds> {
+export async function criarDds(dados: Partial<Dds>, fotos?: File[]): Promise<Dds> {
+  if (fotos && fotos.length > 0) {
+    // PocketBase: campos file (dds.foto) exigem multipart/form-data com os arquivos
+    const fd = new FormData()
+    for (const [k, v] of Object.entries(dados)) {
+      if (v === undefined || v === null) continue
+      fd.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v))
+    }
+    for (const f of fotos) fd.append('foto', f, f.name)
+    return pb.collection('dds').create<Dds>(fd)
+  }
   return pb.collection('dds').create<Dds>(dados)
 }
 
@@ -221,7 +231,18 @@ export async function buscarRdo(obraId: string, dataISO: string): Promise<Rdo | 
   return lista.items[0]
 }
 
-export async function criarRdo(dados: Partial<Rdo>): Promise<Rdo> {
+export async function criarRdo(dados: Partial<Rdo>, fotos?: File[]): Promise<Rdo> {
+  // `fotos` é campo de arquivo no PocketBase — precisa ir como FormData, não no JSON.
+  if (fotos && fotos.length > 0) {
+    const form = new FormData()
+    for (const [chave, valor] of Object.entries(dados)) {
+      if (valor === undefined || valor === null) continue
+      if (typeof valor === 'object') form.append(chave, JSON.stringify(valor))
+      else form.append(chave, String(valor))
+    }
+    for (const f of fotos) form.append('fotos', f)
+    return pb.collection('rdos').create<Rdo>(form)
+  }
   return pb.collection('rdos').create<Rdo>(dados)
 }
 

@@ -102,17 +102,19 @@ export default function AbaDds({ obraId, dds, aoSalvar }: Props) {
           assinatura: assinaturas[c.id] || c.nome,
         }
       })
-      const ddsCriado = await criarDds({
-        obra: obraId,
-        data: data,
-        tema: temaId,
-        condutor: condutor.trim() || usuario?.name || '—',
-        duracao_min: Number(duracao) || 10,
-        sugestoes: sugestoes.trim(),
-        sugestoes_avaliar: Boolean(sugestoes.trim()),
-        encaminhada_para: sugestoes.trim() ? 'Engenheiro responsável' : '',
-        foto: fotos ? Array.from(fotos) : undefined,
-      })
+      const ddsCriado = await criarDds(
+        {
+          obra: obraId,
+          data: data,
+          tema: temaId,
+          condutor: condutor.trim() || usuario?.name || '—',
+          duracao_min: Number(duracao) || 10,
+          sugestoes: sugestoes.trim(),
+          sugestoes_avaliar: Boolean(sugestoes.trim()),
+          encaminhada_para: sugestoes.trim() ? 'Engenheiro responsável' : '',
+        },
+        fotos ? Array.from(fotos) : undefined,
+      )
       for (const p of listaPresencas) {
         await criarPresenca({ ...p, dds: ddsCriado.id })
       }

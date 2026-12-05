@@ -245,9 +245,13 @@ export default function Login() {
 
           <Card className="border-slate-700/60 bg-slate-900/80 backdrop-blur-md text-white shadow-2xl">
             <CardHeader className="space-y-1 pb-4">
-              <CardTitle className="text-lg text-white">Acessar Plataforma</CardTitle>
+              <CardTitle className="text-lg text-white">
+                {modoCadastro ? 'Criar conta' : 'Acessar Plataforma'}
+              </CardTitle>
               <CardDescription className="text-slate-400 text-xs">
-                Entre com seu e-mail corporativo e credenciais de acesso
+                {modoCadastro
+                  ? 'Primeiro acesso — use seu e-mail corporativo @construtoraplanner.com.br'
+                  : 'Entre com seu e-mail corporativo e credenciais de acesso'}
               </CardDescription>
             </CardHeader>
 
@@ -332,18 +336,36 @@ export default function Login() {
                 <div className="bg-slate-800/50 rounded-lg p-2.5 border border-slate-700/50 flex items-center gap-2 text-xs text-slate-400">
                   <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>
-                    Acesso oficial padrão: <strong>marlon_martins@construtoraplanner.com.br</strong>
+                    {modoCadastro ? (
+                      <>
+                        Cadastro restrito ao domínio <strong>@construtoraplanner.com.br</strong>
+                      </>
+                    ) : (
+                      <>
+                        Acesso oficial padrão:{' '}
+                        <strong>marlon_martins@construtoraplanner.com.br</strong>
+                      </>
+                    )}
                   </span>
                 </div>
               </CardContent>
 
-              <CardFooter className="pt-2">
+              <CardFooter className="flex-col gap-3 pt-2">
                 <Button
                   type="submit"
                   className="w-full bg-planner-blue hover:bg-planner-blue-dark text-white font-medium py-2 transition-all flex items-center justify-center gap-2 shadow-lg shadow-planner-blue/20"
                   disabled={submetendo}
                 >
-                  {submetendo ? (
+                  {modoCadastro ? (
+                    submetendo ? (
+                      <>Cadastrando...</>
+                    ) : (
+                      <>
+                        Criar conta
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )
+                  ) : submetendo ? (
                     <>Autenticando...</>
                   ) : (
                     <>
@@ -352,6 +374,17 @@ export default function Login() {
                     </>
                   )}
                 </Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModoCadastro((m) => !m)
+                    setErroCadastro(null)
+                    setErroLogin(null)
+                  }}
+                  className="text-xs text-slate-400 hover:text-white underline underline-offset-4 transition-colors"
+                >
+                  {modoCadastro ? 'Já tenho conta — voltar para o login' : 'Criar conta'}
+                </button>
               </CardFooter>
             </form>
           </Card>

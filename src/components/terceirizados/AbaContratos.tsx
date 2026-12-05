@@ -1,7 +1,7 @@
 // Aba Contratos — módulo 2.3 (Fase 1): contrato por obra + empreiteiro,
 // planilha de serviços do catálogo, retenção técnica, forma de medição.
 // Regras de bloqueio de empreiteiro aplicadas na criação.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -20,7 +20,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
-import { Campo, TabelaResponsiva, type Coluna } from '@/components/terceirizados/uiComum'
+import {
+  BadgeStatus,
+  Campo,
+  TabelaResponsiva,
+  type Coluna,
+} from '@/components/terceirizados/uiComum'
 import {
   listarContratos,
   criarContrato,
@@ -45,6 +50,12 @@ import type {
 import type { Obra } from '@/types'
 import { baixarCSV, dataBR, hojeISO, moeda } from '@/utils/terceirizados'
 import { podeContratar } from '@/utils/regrasTerceirizados'
+import {
+  baixarModeloContratos,
+  importarContratosXLSX,
+  relatorioEmTexto,
+  type ResultadoImportacao,
+} from '@/components/terceirizados/importacaoContratos'
 
 interface LinhaItem {
   servicoId: string
@@ -98,6 +109,13 @@ export function AbaContratos() {
   const [servicos, setServicos] = useState<ServicoCatalogo[]>([])
   const [docsEmp, setDocsEmp] = useState<Record<string, DocumentoEmpreiteiro[]>>({})
   const [busca, setBusca] = useState('')
+
+  // importação XLSX
+  const [importAberto, setImportAberto] = useState(false)
+  const [importando, setImportando] = useState(false)
+  const [resultado, setResultado] = useState<ResultadoImportacao | null>(null)
+  const [copiado, setCopiado] = useState(false)
+  const inputArquivoRef = useRef<HTMLInputElement>(null)
 
   const [formAberto, setFormAberto] = useState(false)
   const [editando, setEditando] = useState<Contrato | null>(null)
@@ -385,7 +403,26 @@ export function AbaContratos() {
           className="max-w-md bg-white"
           aria-label="Buscar contratos"
         />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() => baixarModeloContratos(obras, empreiteiros)}
+            className="bg-white"
+            disabled={obras.length === 0 && empreiteiros.length === 0}
+          >
+            Baixar modelo
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setResultado(null)
+              setCopiado(false)
+              setImportAberto(true)
+            }}
+            className="bg-white"
+          >
+            Importar planilha
+          </Button>
           <Button variant="outline" onClick={exportarCSV} className="bg-white">
             Exportar CSV
           </Button>
@@ -418,6 +455,141 @@ export function AbaContratos() {
           </div>
         )}
       />
+
+      {/* Importação XLSX */}
+      <Dialog open={importAberto} onOpenChange={setImportAberto}>
+        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Importar contratos de planilha</DialogTitle>
+            <DialogDescription>
+              Baixe o modelo, preencha e importe. O empreiteiro e a obra devem já estar cadastrados
+              (vínculo pelo nome). Cada linha vira um contrato novo; números já existentes são
+              pulados.
+            </DialogDescription>
+          </DialogHeader>
+
+          {!resultado && (
+            <div className="space-y-3">
+              <input
+                ref={inputArquivoRef}
+                type="file"
+                accept=".xlsx,.xls"
+                className="hidden"
+                aria-label="Selecionar planilha de contratos"
+                onChange={async (ev) => {
+                  const f = ev.target.files?.[0]
+                  if (!f) return
+                  setImportando(true)
+                  try {
+                    setResultado(await importarContratosXLSX(f, obras, empreiteiros))
+                    await carregar()
+                  } catch (e) {
+                    console.error(e)
+                    toast({
+                      title: 'Erro ao ler a planilha.',
+                      description: 'Verifique se o arquivo é um XLSX válido.',
+                      variant: 'destructive',
+                    })
+                  } finally {
+                    setImportando(false)
+                    if (inputArquivoRef.current) inputArquivoRef.current.value = ''
+                  }
+                }}
+              />
+              <Button
+                onClick={() => inputArquivoRef.current?.click()}
+                disabled={importando}
+                className="bg-[#2196d3] hover:bg-[#1b7fb4] text-white"
+              >
+                {importando ? 'Importando…' : 'Selecionar arquivo XLSX…'}
+              </Button>
+              <p className="text-xs text-slate-500">
+                Colunas esperadas: Empreiteiro, Obra, Número, Objeto, Tipo, Valor, Retenção %,
+                Início, Fim, Status. Datas dd/mm/aaaa; valores aceitam vírgula decimal.
+              </p>
+            </div>
+          )}
+
+          {resultado && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                <BadgeStatus
+                  status={`${resultado.ok} criado(s)`}
+                  className="bg-emerald-100 text-emerald-800 border-emerald-300"
+                />
+                <BadgeStatus
+                  status={`${resultado.erro} erro(s)`}
+                  className="bg-red-100 text-red-800 border-red-300"
+                />
+                <BadgeStatus
+                  status={`${resultado.puladas} pulada(s)`}
+                  className="bg-slate-100 text-slate-700 border-slate-300"
+                />
+              </div>
+              <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600">
+                      <th className="px-3 py-2 font-semibold">Linha</th>
+                      <th className="px-3 py-2 font-semibold">Status</th>
+                      <th className="px-3 py-2 font-semibold">Motivo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {resultado.linhas.map((l) => (
+                      <tr key={l.linha} className="border-b border-slate-100 last:border-0">
+                        <td className="px-3 py-2 font-mono text-xs text-slate-700">{l.linha}</td>
+                        <td className="px-3 py-2">
+                          {l.status === 'ok' ? (
+                            <span className="font-medium text-emerald-700">OK</span>
+                          ) : l.status === 'erro' ? (
+                            <span className="font-medium text-red-700">ERRO</span>
+                          ) : (
+                            <span className="font-medium text-slate-500">PULADA</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-slate-800">{l.motivo}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  className="bg-white"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(relatorioEmTexto(resultado))
+                      setCopiado(true)
+                    } catch {
+                      setCopiado(false)
+                    }
+                  }}
+                >
+                  {copiado ? 'Copiado!' : 'Copiar relatório'}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="bg-white"
+                  onClick={() => {
+                    setResultado(null)
+                    setCopiado(false)
+                  }}
+                >
+                  Importar outra planilha
+                </Button>
+                <Button
+                  onClick={() => setImportAberto(false)}
+                  className="ml-auto bg-[#2196d3] hover:bg-[#1b7fb4] text-white"
+                >
+                  Concluir
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Formulário de contrato */}
       <Dialog open={formAberto} onOpenChange={setFormAberto}>
