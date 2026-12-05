@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T13:03:54.428Z",
+  "generatedAt": "2026-12-05T14:29:05.384Z",
   "collections": [
     {
       "name": "users",
@@ -361,6 +361,18 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "valor_previsto",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "percentual",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

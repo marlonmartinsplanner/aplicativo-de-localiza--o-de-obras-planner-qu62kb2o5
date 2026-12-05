@@ -31,6 +31,8 @@ export async function listarMedicoes(pagina = 1, obraId?: string): Promise<Pagin
 export async function criarMedicao(dados: {
   obra: string
   valor: number
+  valor_previsto?: number
+  percentual?: number
   data?: string
   obs?: string
   registrado_por?: string

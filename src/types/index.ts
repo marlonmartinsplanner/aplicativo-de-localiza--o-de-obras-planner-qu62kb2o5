@@ -41,6 +41,8 @@ export interface Medicao {
   id: string
   obra: string
   valor: number
+  valor_previsto?: number
+  percentual?: number
   data?: string
   obs?: string
   registrado_por?: string

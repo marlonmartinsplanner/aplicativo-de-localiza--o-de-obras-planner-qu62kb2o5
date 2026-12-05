@@ -86,22 +86,22 @@ export function ModalEdicaoObra({
 
     setCalculandoAvanco(true)
     try {
-      const somaMedido = await totalMedidoDaObra(obra.id)
-      if (somaMedido <= 0) {
+      const somaRealizado = await totalMedidoDaObra(obra.id)
+      if (somaRealizado <= 0) {
         toast({
           title: 'Nenhuma medição registrada',
           description: 'Lance medições na aba Medição para atualizar o avanço automaticamente.',
         })
         return
       }
-      const pct = Math.min(100, Math.round((somaMedido / custo) * 100))
+      const pct = Math.min(100, Math.round((somaRealizado / custo) * 100))
       setAvanco(pct)
       toast({
         title: 'Avanço atualizado',
-        description: `Medido: ${new Intl.NumberFormat('pt-BR', {
+        description: `Valor Realizado: ${new Intl.NumberFormat('pt-BR', {
           style: 'currency',
           currency: 'BRL',
-        }).format(somaMedido)} — avanço sugerido: ${pct}%. Salve para confirmar.`,
+        }).format(somaRealizado)} — avanço sugerido: ${pct}%. Salve para confirmar.`,
       })
     } catch (e) {
       console.error('Erro ao calcular avanço pelas medições:', e)
@@ -343,7 +343,7 @@ export function ModalEdicaoObra({
             />
             <p className="text-[11px] text-muted-foreground">
               {avanco === 100 ? 'Obra Completa' : avanco > 0 ? 'Em execução' : 'Não iniciada'} — o
-              botão acima sugere o avanço igual ao valor medido ÷ custo orçado (máx. 100%).
+              botão acima sugere o avanço igual ao Valor Realizado ÷ custo orçado (máx. 100%).
             </p>
           </div>
 
