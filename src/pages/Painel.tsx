@@ -465,11 +465,8 @@ export default function Painel() {
             </Card>
           </div>
 
-          {/* Painel de Engenheiros e Carga de Trabalho + Terceirizados, lado a lado em telas largas */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-            <PainelEngenheiros obras={obras} engenheiros={engenheiros} />
-            <PainelTerceirizados obras={obras} />
-          </div>
+          {/* Painel de Engenheiros e Carga de Trabalho — faixa horizontal, largura total da página */}
+          <PainelEngenheiros obras={obras} engenheiros={engenheiros} />
 
           {/* Resumo Rápido para a Diretoria / Reunião */}
           <Card className="border-planner-blue/30 dark:border-planner-blue/40 bg-planner-blue/5 dark:bg-planner-blue/10">
@@ -500,6 +497,9 @@ export default function Painel() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Terceirizados no FINAL da página, abaixo da seção de engenheiros */}
+          <PainelTerceirizados obras={obras} />
         </main>
       </div>
     </div>

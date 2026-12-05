@@ -31,10 +31,148 @@ const saldoDasObras = (lista: Obra[]) =>
 // Cor da linha "Sem engenheiro" (planner-red) — não usa a paleta de engenheiros
 const COR_SEM_ENGENHEIRO_LINHA = '#c8102e'
 
+// Cartão horizontal de um engenheiro — lado a lado na faixa, quebrando para
+// nova linha quando não couber (flex-wrap). Texto escuro sobre cartão opaco.
+function CartaoEngenheiro({ linha, totalObras }: { linha: LinhaCarga; totalObras: number }) {
+  const navigate = useNavigate()
+
+  const formatarMoeda = (val: number) =>
+    new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      maximumFractionDigits: 0,
+    }).format(val)
+
+  const formatarPct = (pct: number) =>
+    `${pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+
+  return (
+    <article
+      className={`print:break-inside-avoid relative flex flex-col gap-2.5 flex-1 basis-full sm:basis-[calc(50%-0.75rem)] 2xl:basis-[calc(33.333%-1rem)] min-w-[280px] max-w-full rounded-xl border p-3 pl-4 shadow-sm bg-white ${
+        linha.semEngenheiro
+          ? 'border-planner-red/40 bg-planner-red/5'
+          : 'border-slate-200 bg-slate-50'
+      }`}
+    >
+      {/* Faixa de identidade visual: a cor do engenheiro (escolhida no cadastro) */}
+      <span
+        aria-hidden="true"
+        className="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-xl"
+        style={{ backgroundColor: linha.cor }}
+      />
+
+      {/* Identificação */}
+      <div className="flex items-start gap-2.5 min-w-0">
+        {linha.semEngenheiro ? (
+          <span
+            className="w-8 h-8 rounded-full flex items-center justify-center text-white shrink-0"
+            style={{ backgroundColor: COR_SEM_ENGENHEIRO_LINHA }}
+            aria-hidden="true"
+          >
+            <UserX className="w-4 h-4" />
+          </span>
+        ) : (
+          <span
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0"
+            style={{ backgroundColor: linha.cor }}
+            aria-hidden="true"
+          >
+            {iniciaisDoEngenheiro(linha.nome)}
+          </span>
+        )}
+        <div className="min-w-0">
+          <h3
+            className={`text-sm font-bold leading-snug break-words ${
+              linha.semEngenheiro ? 'text-planner-red' : 'text-slate-900'
+            }`}
+          >
+            {linha.nome}
+          </h3>
+          <p className="text-[11px] text-slate-500">
+            {formatarPct(linha.pctObras)} das obras · {formatarPct(linha.pctValor)} do valor
+          </p>
+        </div>
+      </div>
+
+      {/* Métricas — R$ por extenso, sem truncar */}
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-slate-900">
+        <div className="min-w-0">
+          <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-500">Obras</dt>
+          <dd className="text-sm font-bold">{linha.qtdObras}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+            % Valor
+          </dt>
+          <dd className="text-sm font-bold" style={{ color: linha.cor }}>
+            {formatarPct(linha.pctValor)}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+            Valor das Obras
+          </dt>
+          <dd className="text-sm font-semibold whitespace-nowrap">{formatarMoeda(linha.valor)}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
+            Saldo a Executar
+          </dt>
+          <dd className="text-sm font-semibold text-planner-blue-dark whitespace-nowrap">
+            {formatarMoeda(linha.saldo)}
+          </dd>
+        </div>
+      </dl>
+
+      {/* Barra de progresso do percentual de obras */}
+      <div className="flex items-center gap-2">
+        <div className="h-1.5 flex-1 rounded-full bg-slate-200 overflow-hidden">
+          <div
+            className="h-full rounded-full transition-all"
+            style={{
+              width: `${Math.min(100, Math.max(linha.pctObras, linha.qtdObras > 0 ? 2 : 0))}%`,
+              backgroundColor: linha.cor,
+            }}
+          />
+        </div>
+        <span className="text-[11px] text-slate-500 shrink-0">
+          {linha.qtdObras} de {totalObras}
+        </span>
+      </div>
+
+      {/* Obras sob gestão — clicar leva ao Mapa na localização da obra */}
+      {linha.obras.length > 0 && (
+        <div className="pt-2 border-t border-slate-200">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+            Obras sob gestão ({linha.obras.length})
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {linha.obras.map((obra) => (
+              <button
+                key={obra.id}
+                type="button"
+                title={`Ver "${obra.nome}" no mapa`}
+                onClick={() => navigate(`/mapa?obra=${obra.id}`)}
+                className="inline-flex items-center gap-1 max-w-full rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-700 hover:border-planner-blue hover:text-planner-blue-dark hover:bg-planner-blue/10 transition-colors cursor-pointer"
+              >
+                <MapPin className="w-3 h-3 shrink-0 text-planner-blue" />
+                <span className="font-mono font-bold">{obra.codigo}</span>
+                <span className="truncate max-w-[140px]">{obra.nome}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </article>
+  )
+}
+
+// Faixa horizontal de engenheiros: ocupa toda a largura da página, com os
+// cartões distribuídos da esquerda para a direita e quebra de linha/página
+// quando não couberem.
 export function PainelEngenheiros({ obras, engenheiros }: Props) {
   const totalObras = obras.length
   const custoTotal = obras.reduce((acc, o) => acc + (o.custo || 0), 0)
-  const navigate = useNavigate()
 
   const linhas = useMemo<LinhaCarga[]>(() => {
     const porEng = engenheiros
@@ -83,16 +221,13 @@ export function PainelEngenheiros({ obras, engenheiros }: Props) {
       maximumFractionDigits: 0,
     }).format(val)
 
-  const formatarPct = (pct: number) =>
-    `${pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
-
   return (
-    <Card className="border-slate-200 bg-white text-slate-900 overflow-hidden shadow-sm">
+    <Card className="border-slate-200 bg-white text-slate-900 overflow-hidden shadow-sm print:break-inside-avoid">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base font-semibold flex items-center justify-between gap-2 text-slate-900">
+        <CardTitle className="text-base font-semibold flex flex-wrap items-center justify-between gap-2 text-slate-900">
           <span className="flex items-center gap-2 min-w-0">
             <HardHat className="w-5 h-5 text-planner-blue shrink-0" />
-            <span className="truncate">Painel de Engenheiros e Carga de Trabalho</span>
+            Painel de Engenheiros e Carga de Trabalho
           </span>
           <span className="text-xs font-normal text-slate-500 flex items-center gap-1.5 shrink-0">
             <Users className="w-3.5 h-3.5" />
@@ -122,140 +257,12 @@ export function PainelEngenheiros({ obras, engenheiros }: Props) {
           </div>
         ) : (
           <div className="space-y-3">
-            {/* Cabeçalho da tabela (desktop) */}
-            <div className="hidden md:grid grid-cols-[minmax(0,1.4fr)_80px_minmax(0,1.2fr)_minmax(0,1.2fr)_110px_110px] gap-3 px-4 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              <span>Engenheiro</span>
-              <span className="text-center">Obras</span>
-              <span>Valor das Obras</span>
-              <span>Saldo a Executar</span>
-              <span className="text-right">% Obras</span>
-              <span className="text-right">% Valor</span>
+            {/* Faixa horizontal: cartões lado a lado, quebrando para nova linha quando não couberem */}
+            <div className="flex flex-wrap gap-3">
+              {linhas.map((l) => (
+                <CartaoEngenheiro key={l.id} linha={l} totalObras={totalObras} />
+              ))}
             </div>
-
-            {linhas.map((l) => (
-              <div
-                key={l.id}
-                className={`relative rounded-xl border p-3 pl-4 shadow-sm transition-colors ${
-                  l.semEngenheiro
-                    ? 'border-planner-red/40 bg-planner-red/5 hover:shadow-md'
-                    : 'border-slate-200 bg-slate-50 hover:shadow-md'
-                }`}
-              >
-                {/* Faixa de identidade visual: a cor do engenheiro (escolhida no cadastro) */}
-                <span
-                  aria-hidden="true"
-                  className="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-xl"
-                  style={{ backgroundColor: l.cor }}
-                />
-
-                <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_80px_minmax(0,1.2fr)_minmax(0,1.2fr)_110px_110px] gap-1.5 md:gap-3 items-center">
-                  {/* Nome */}
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {l.semEngenheiro ? (
-                      <span
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-white shrink-0"
-                        style={{ backgroundColor: COR_SEM_ENGENHEIRO_LINHA }}
-                        aria-hidden="true"
-                      >
-                        <UserX className="w-4 h-4" />
-                      </span>
-                    ) : (
-                      <span
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0"
-                        style={{ backgroundColor: l.cor }}
-                        aria-hidden="true"
-                      >
-                        {iniciaisDoEngenheiro(l.nome)}
-                      </span>
-                    )}
-                    <span className="text-sm font-semibold text-slate-900 truncate">{l.nome}</span>
-                  </div>
-
-                  {/* Quantidade de obras */}
-                  <div className="text-sm font-bold text-slate-900 md:text-center">
-                    <span className="md:hidden text-[10px] font-medium text-slate-500 uppercase mr-1">
-                      Obras:
-                    </span>
-                    {l.qtdObras}
-                  </div>
-
-                  {/* Valor somado — por extenso, sem truncar */}
-                  <div className="text-sm font-semibold text-slate-800 whitespace-nowrap">
-                    <span className="md:hidden text-[10px] font-medium text-slate-500 uppercase mr-1">
-                      Valor:
-                    </span>
-                    {formatarMoeda(l.valor)}
-                  </div>
-
-                  {/* Saldo a executar dos contratos — por extenso, sem truncar */}
-                  <div className="text-sm font-semibold text-planner-blue-dark whitespace-nowrap">
-                    <span className="md:hidden text-[10px] font-medium text-slate-500 uppercase mr-1">
-                      Saldo:
-                    </span>
-                    {formatarMoeda(l.saldo)}
-                  </div>
-
-                  {/* % obras e % valor */}
-                  <div className="text-sm font-bold md:text-right whitespace-nowrap">
-                    <span className="md:hidden text-[10px] font-medium text-slate-500 uppercase mr-1">
-                      % Obras:
-                    </span>
-                    <span
-                      className="font-bold"
-                      style={{ color: l.semEngenheiro ? COR_SEM_ENGENHEIRO_LINHA : l.cor }}
-                    >
-                      {formatarPct(l.pctObras)}
-                    </span>
-                  </div>
-                  <div className="text-sm font-bold text-slate-700 md:text-right whitespace-nowrap">
-                    <span className="md:hidden text-[10px] font-medium text-slate-500 uppercase mr-1">
-                      % Valor:
-                    </span>
-                    <span className="text-slate-500">{formatarPct(l.pctValor)}</span>
-                  </div>
-                </div>
-
-                {/* Barra de progresso do percentual de obras */}
-                <div className="mt-2.5 flex items-center gap-2">
-                  <div className="h-1.5 flex-1 rounded-full bg-slate-200 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{
-                        width: `${Math.min(100, Math.max(l.pctObras, l.qtdObras > 0 ? 2 : 0))}%`,
-                        backgroundColor: l.cor,
-                      }}
-                    />
-                  </div>
-                  <span className="text-[11px] text-slate-500 shrink-0">
-                    {l.qtdObras} de {totalObras}
-                  </span>
-                </div>
-
-                {/* Obras sob gestão — clicar leva ao Mapa na localização da obra */}
-                {l.obras.length > 0 && (
-                  <div className="mt-2 pt-2 border-t border-slate-200">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
-                      Obras sob gestão ({l.obras.length})
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {l.obras.map((obra) => (
-                        <button
-                          key={obra.id}
-                          type="button"
-                          title={`Ver "${obra.nome}" no mapa`}
-                          onClick={() => navigate(`/mapa?obra=${obra.id}`)}
-                          className="inline-flex items-center gap-1 max-w-full rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-700 hover:border-planner-blue hover:text-planner-blue-dark hover:bg-planner-blue/10 transition-colors cursor-pointer"
-                        >
-                          <MapPin className="w-3 h-3 shrink-0 text-planner-blue" />
-                          <span className="font-mono font-bold">{obra.codigo}</span>
-                          <span className="truncate max-w-[140px]">{obra.nome}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
 
             {/* Rodapé de conferência */}
             <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-200">
