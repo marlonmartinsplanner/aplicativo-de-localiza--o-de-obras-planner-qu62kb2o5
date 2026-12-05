@@ -383,6 +383,63 @@ export function ModalEdicaoObra({
                 if (sugerida) setRegiao(sugerida)
               }}
             />
+            {/* Coordenadas digitáveis: Latitude e Longitude diretas */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="latitude-obra"
+                  className="text-xs font-semibold flex items-center gap-1"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-planner-blue" />
+                  Latitude
+                </Label>
+                <Input
+                  id="latitude-obra"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="-90"
+                  max="90"
+                  value={latitude ?? ''}
+                  placeholder="Ex: -19.4658"
+                  onChange={(e) => {
+                    const v = e.target.value === '' ? null : Number(e.target.value)
+                    setLatitude(v)
+                    if (v !== null && longitude !== null) {
+                      const sugerida = regiaoPorQuadrante(v, longitude)
+                      if (sugerida) setRegiao(sugerida)
+                    }
+                  }}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="longitude-obra"
+                  className="text-xs font-semibold flex items-center gap-1"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-planner-blue" />
+                  Longitude
+                </Label>
+                <Input
+                  id="longitude-obra"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="-180"
+                  max="180"
+                  value={longitude ?? ''}
+                  placeholder="Ex: -44.2467"
+                  onChange={(e) => {
+                    const v = e.target.value === '' ? null : Number(e.target.value)
+                    setLongitude(v)
+                    if (v !== null && latitude !== null) {
+                      const sugerida = regiaoPorQuadrante(latitude, v)
+                      if (sugerida) setRegiao(sugerida)
+                    }
+                  }}
+                />
+              </div>
+            </div>
             <MiniMapaLocalizacao
               latitude={latitude}
               longitude={longitude}

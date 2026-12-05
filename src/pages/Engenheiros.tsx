@@ -298,7 +298,7 @@ export default function Engenheiros() {
                       </span>
                       <p className="text-xl font-bold text-planner-blue-dark dark:text-planner-blue-light mt-0.5">
                         {eng.qtdObras}{' '}
-                        <span className="text-xs font-normal text-slate-400">obras</span>
+                        <span className="text-xs font-normal text-slate-500">obras</span>
                       </p>
                     </div>
 
@@ -376,11 +376,11 @@ export default function Engenheiros() {
                             </span>
                             <span className="text-slate-800 dark:text-slate-200">{o.nome}</span>
                           </div>
-                          <span className="text-slate-400 shrink-0 font-medium">{o.regiao}</span>
+                          <span className="text-slate-500 shrink-0 font-medium">{o.regiao}</span>
                         </div>
                       ))}
                       {eng.obras.length === 0 && (
-                        <p className="text-[11px] text-slate-400 italic py-1 text-center">
+                        <p className="text-[11px] text-slate-500 italic py-1 text-center">
                           Nenhuma obra atribuída a este engenheiro.
                         </p>
                       )}
@@ -529,7 +529,7 @@ export default function Engenheiros() {
                 <Trash2 className="w-5 h-5" />
                 Remover {engParaRemover?.nome}?
               </AlertDialogTitle>
-              <AlertDialogDescription className="text-xs text-slate-600 dark:text-slate-400">
+              <AlertDialogDescription className="text-xs text-slate-600">
                 O engenheiro será excluído do cadastro e todas as obras atualmente sob sua
                 responsabilidade ficarão sem engenheiro atribuído.
               </AlertDialogDescription>

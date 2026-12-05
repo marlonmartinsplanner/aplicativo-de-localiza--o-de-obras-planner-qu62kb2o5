@@ -9,13 +9,13 @@
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
-    /* 60% neutro dominante: azul-marinho profundo e estável (não muda com a arte) */
-    background-color: #0b1220;
-    color: #e2e8f0;
+    /* 60% neutro dominante em tema claro: base clara estável (não muda com a arte) */
+    background-color: #f1f5f9;
+    color: #0f172a;
   }
 
   :root {
@@ -136,16 +136,12 @@
 }
 
 /*
- * Paleta 60-30-10 das telas internas (sempre escuras — o app não tem tema claro):
- *   60% neutro dominante: fundo #0b1220 (azul-marinho profundo) e cartões opacos slate-900
- *   30% secundário: superfícies e bordas slate-800/slate-700, texto slate-300
+ * Paleta 60-30-10 das telas internas (tema CLARO — o app não tem tema escuro):
+ *   60% neutro dominante: arte clara sob véu branco / fundo #f1f5f9
+ *   30% secundário: cartões e superfícies brancos, bordas slate-200, texto slate-700/900
  *   10% acento: planner-blue (#2196d3) e planner-red (#c8102e), só em destaque
- * O dark: NUNCA é removido — é o tema único das telas internas.
+ * O html NÃO tem class="dark": todos os dark: ficam inertes e os fallbacks claros valem.
  */
-.dark {
-  --background: 222 47% 8%;
-  --foreground: 210 40% 98%;
-}
 
 /* Anel pulsante do pin da obra em foco (navegação Tabela/Painel → Mapa) */
 @keyframes obra-foco-ping {

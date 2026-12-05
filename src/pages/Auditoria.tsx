@@ -133,7 +133,7 @@ export default function Auditoria() {
                       <span className="text-xs text-slate-500 dark:text-slate-400">
                         → {registro.engenheiro_nome || '—'}
                       </span>
-                      <span className="ml-auto text-[11px] text-slate-400 shrink-0">
+                      <span className="ml-auto text-[11px] text-slate-500 shrink-0">
                         {formatarDataHora(registro.created)}
                         {registro.atribuido_por_nome ? ` · por ${registro.atribuido_por_nome}` : ''}
                       </span>

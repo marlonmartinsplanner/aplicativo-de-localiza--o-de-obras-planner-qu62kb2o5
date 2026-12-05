@@ -454,7 +454,7 @@ export default function Painel() {
                       </div>
                       <span className="font-bold text-slate-900 dark:text-white">
                         {s.quantidade}{' '}
-                        <span className="text-slate-400 text-[10px] font-normal">
+                        <span className="text-slate-500 text-[10px] font-normal">
                           ({Math.round((s.quantidade / (metricas.total || 1)) * 100)}%)
                         </span>
                       </span>

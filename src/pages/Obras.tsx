@@ -486,7 +486,7 @@ export default function Obras() {
 
                         <TableCell className="font-medium text-xs text-slate-900 dark:text-white max-w-[260px]">
                           <div className="truncate font-semibold">{obra.nome}</div>
-                          <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                          <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                             <MapPin className="w-3 h-3" />
                             Lat: {obra.latitude.toFixed(4)}, Lon: {obra.longitude.toFixed(4)}
                           </div>
