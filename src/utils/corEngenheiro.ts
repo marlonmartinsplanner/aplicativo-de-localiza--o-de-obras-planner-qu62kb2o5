@@ -3,7 +3,8 @@ export const COR_SEM_ENGENHEIRO = '#1f2937'
 
 // Paleta de cores distintas (tons 600–700 do Tailwind) para os pins por engenheiro.
 // Evita o cinza escuro de "sem engenheiro" e tons muito claros (contraste com o texto branco do pin).
-const PALETA_ENGENHEIROS = [
+// A MESMA paleta é oferecida no cadastro do engenheiro (campo "cor" — migração 0011).
+export const PALETA_ENGENHEIROS = [
   '#e11d48', // rose-600
   '#2563eb', // blue-600
   '#16a34a', // green-600
@@ -26,8 +27,15 @@ function hashTexto(texto: string): number {
   return hash
 }
 
-/** Cor estável do engenheiro, derivada do id; sem engenheiro → cor neutra */
-export function corDoEngenheiro(engenheiroId?: string | null): string {
+/**
+ * Cor do engenheiro. Prioridade: cor escolhida no cadastro (campo "cor");
+ * sem cor definida → hash do id (comportamento antigo); sem engenheiro → neutra.
+ */
+export function corDoEngenheiro(
+  engenheiroId?: string | null,
+  corEscolhida?: string | null,
+): string {
+  if (corEscolhida && PALETA_ENGENHEIROS.includes(corEscolhida)) return corEscolhida
   if (!engenheiroId) return COR_SEM_ENGENHEIRO
   return PALETA_ENGENHEIROS[hashTexto(engenheiroId) % PALETA_ENGENHEIROS.length]
 }

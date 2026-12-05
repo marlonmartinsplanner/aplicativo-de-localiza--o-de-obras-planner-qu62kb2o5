@@ -11,11 +11,26 @@ export async function criarEngenheiro(dados: {
   nome: string
   email?: string
   telefone?: string
+  cor?: string
 }): Promise<Engenheiro> {
   return await pb.collection('engenheiros').create<Engenheiro>({
     ...dados,
+    cor: dados.cor || '',
     ativo: true,
   })
+}
+
+export async function atualizarEngenheiro(
+  id: string,
+  dados: {
+    nome?: string
+    email?: string
+    telefone?: string
+    ativo?: boolean
+    cor?: string
+  },
+): Promise<Engenheiro> {
+  return await pb.collection('engenheiros').update<Engenheiro>(id, dados)
 }
 
 export async function removerEngenheiro(id: string): Promise<boolean> {

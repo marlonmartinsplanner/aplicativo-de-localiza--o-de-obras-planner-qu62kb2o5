@@ -8,6 +8,7 @@ export interface Engenheiro {
   email?: string
   telefone?: string
   ativo?: boolean
+  cor?: string
   created: string
   updated: string
 }
@@ -33,6 +34,21 @@ export interface Obra {
   // Dados expandidos via SDK
   expand?: {
     engenheiro?: Engenheiro
+  }
+}
+
+export interface Medicao {
+  id: string
+  obra: string
+  valor: number
+  data?: string
+  obs?: string
+  registrado_por?: string
+  registrado_por_nome?: string
+  created: string
+  updated: string
+  expand?: {
+    obra?: Obra
   }
 }
 

@@ -2,9 +2,12 @@ import { useState, useEffect, useMemo } from 'react'
 import { Navbar } from '@/components/Navbar'
 import { listarObras } from '@/services/obras'
 import { listarEngenheiros, criarEngenheiro, removerEngenheiro } from '@/services/engenheiros'
-import { listarHistoricoAtribuicoes, HISTORICO_POR_PAGINA } from '@/services/historico'
-import type { Obra, Engenheiro, HistoricoAtribuicao } from '@/types'
+import type { Obra, Engenheiro } from '@/types'
 import { REGIOES_CONFIG } from '@/types'
+import { ModalEditarEngenheiro } from '@/components/ModalEditarEngenheiro'
+import { SeletorCorEngenheiro } from '@/components/SeletorCorEngenheiro'
+import { corDoEngenheiro, iniciaisDoEngenheiro } from '@/utils/corEngenheiro'
+import { Pencil } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -27,7 +30,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Users, HardHat, UserPlus, Trash2, History, AlertTriangle, Briefcase } from 'lucide-react'
+import { Users, UserPlus, Trash2, AlertTriangle, Briefcase } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { corAvanco } from '@/utils/corAvanco'
 
@@ -36,10 +39,6 @@ export default function Engenheiros() {
 
   const [engenheiros, setEngenheiros] = useState<Engenheiro[]>([])
   const [obras, setObras] = useState<Obra[]>([])
-  const [historico, setHistorico] = useState<HistoricoAtribuicao[]>([])
-  const [historicoPagina, setHistoricoPagina] = useState(1)
-  const [historicoTotalPaginas, setHistoricoTotalPaginas] = useState(0)
-  const [carregandoMaisHist, setCarregandoMaisHist] = useState(false)
   const [carregando, setCarregando] = useState(true)
 
   // Modais de Cadastro e Confirmação
@@ -47,25 +46,21 @@ export default function Engenheiros() {
   const [nomeNovoEng, setNomeNovoEng] = useState('')
   const [emailNovoEng, setEmailNovoEng] = useState('')
   const [telNovoEng, setTelNovoEng] = useState('')
+  const [corNovoEng, setCorNovoEng] = useState('')
   const [salvandoEng, setSalvandoEng] = useState(false)
+  const [modalEdicaoAberto, setModalEdicaoAberto] = useState(false)
 
   // Confirmações
   const [engParaRemover, setEngParaRemover] = useState<Engenheiro | null>(null)
   const [processandoAcao, setProcessandoAcao] = useState(false)
+  const [engEditando, setEngEditando] = useState<Engenheiro | null>(null)
 
   const carregarDados = async () => {
     try {
       setCarregando(true)
-      const [listaEng, listaObras, paginaHist] = await Promise.all([
-        listarEngenheiros(),
-        listarObras(),
-        listarHistoricoAtribuicoes(1, HISTORICO_POR_PAGINA),
-      ])
+      const [listaEng, listaObras] = await Promise.all([listarEngenheiros(), listarObras()])
       setEngenheiros(listaEng)
       setObras(listaObras)
-      setHistorico(paginaHist.itens)
-      setHistoricoPagina(paginaHist.pagina)
-      setHistoricoTotalPaginas(paginaHist.totalPaginas)
     } catch (e) {
       console.error('Erro ao carregar dados:', e)
     } finally {
@@ -76,20 +71,6 @@ export default function Engenheiros() {
   useEffect(() => {
     carregarDados()
   }, [])
-
-  // Acrescenta a próxima página do histórico ao final da lista existente
-  const carregarMaisHistorico = async () => {
-    const proxima = historicoPagina + 1
-    setCarregandoMaisHist(true)
-    try {
-      const paginaHist = await listarHistoricoAtribuicoes(proxima, HISTORICO_POR_PAGINA)
-      setHistorico((atual) => [...atual, ...paginaHist.itens])
-      setHistoricoPagina(paginaHist.pagina)
-      setHistoricoTotalPaginas(paginaHist.totalPaginas)
-    } finally {
-      setCarregandoMaisHist(false)
-    }
-  }
 
   // Cálculo de Carga de cada Engenheiro
   const painelCarga = useMemo(() => {
@@ -144,17 +125,21 @@ export default function Engenheiros() {
         nome: nomeNovoEng.trim(),
         email: emailNovoEng.trim() || undefined,
         telefone: telNovoEng.trim() || undefined,
+        cor: corNovoEng || undefined,
       })
 
       setEngenheiros((prev) => [...prev, novo])
       setNomeNovoEng('')
       setEmailNovoEng('')
       setTelNovoEng('')
+      setCorNovoEng('')
       setModalNovoEngAberto(false)
 
       toast({
         title: 'Engenheiro Cadastrado',
-        description: `${novo.nome} foi adicionado com sucesso.`,
+        description:
+          `${novo.nome} foi adicionado com sucesso.` +
+          (novo.cor ? ' Cor personalizada aplicada no mapa.' : ''),
       })
     } catch (e) {
       console.error(e)
@@ -250,12 +235,12 @@ export default function Engenheiros() {
               <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-full bg-planner-blue/10 dark:bg-planner-blue/20 flex items-center justify-center text-planner-blue-dark dark:text-planner-blue-light font-bold text-sm">
-                      {eng.nome
-                        .replace('Eng. ', '')
-                        .replace('Engª. ', '')
-                        .substring(0, 2)
-                        .toUpperCase()}
+                    <div
+                      className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm text-white shrink-0"
+                      style={{ backgroundColor: corDoEngenheiro(eng) }}
+                      aria-hidden="true"
+                    >
+                      {iniciaisDoEngenheiro(eng)}
                     </div>
                     <div>
                       <CardTitle className="text-sm font-bold text-slate-900 dark:text-white">
@@ -268,15 +253,31 @@ export default function Engenheiros() {
                     </div>
                   </div>
 
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setEngParaRemover(eng)}
-                    className="h-8 w-8 text-slate-400 hover:text-planner-red print:hidden"
-                    title="Remover engenheiro"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
+                  <div className="flex items-center gap-0.5 print:hidden">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        setEngEditando(eng)
+                        setModalEdicaoAberto(true)
+                      }}
+                      className="h-8 w-8 text-slate-400 hover:text-planner-blue print:hidden"
+                      title="Editar engenheiro"
+                      aria-label={`Editar ${eng.nome}`}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setEngParaRemover(eng)}
+                      className="h-8 w-8 text-slate-400 hover:text-planner-red print:hidden"
+                      title="Remover engenheiro"
+                      aria-label={`Remover ${eng.nome}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
 
@@ -422,70 +423,7 @@ export default function Engenheiros() {
           </Card>
         )}
 
-        {/* Histórico Recente de Atribuições */}
-        <Card className="border-slate-200 dark:border-slate-800 print:hidden">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <History className="w-4 h-4 text-planner-blue" />
-              Auditoria e Histórico de Atribuições
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Registro cronológico de quem atribuiu cada engenheiro e quando a alteração foi
-              efetuada
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2 max-h-48 overflow-y-auto">
-              {historico.map((h) => (
-                <div
-                  key={h.id}
-                  className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-planner-blue" />
-                    <div>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">
-                        {h.obra_nome || 'Obra'}
-                      </span>
-                      <span className="text-slate-400 mx-1.5">&bull;</span>
-                      <span className="text-planner-blue-dark dark:text-planner-blue-light font-medium">
-                        {h.acao}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-[11px] text-slate-400 shrink-0">
-                    Por <strong>{h.atribuido_por_nome || 'Marlon'}</strong> em{' '}
-                    {new Date(h.created).toLocaleDateString('pt-BR')} às{' '}
-                    {new Date(h.created).toLocaleTimeString('pt-BR', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </div>
-                </div>
-              ))}
-
-              {historico.length === 0 && (
-                <p className="text-xs text-slate-400 text-center py-4 italic">
-                  Nenhuma atribuição registrada no histórico ainda.
-                </p>
-              )}
-            </div>
-
-            {historicoPagina < historicoTotalPaginas && (
-              <div className="flex justify-center pt-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-xs"
-                  onClick={carregarMaisHistorico}
-                  disabled={carregandoMaisHist}
-                >
-                  {carregandoMaisHist ? 'Carregando...' : 'Carregar mais'}
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        {/* O histórico de atribuições foi movido para a aba Auditoria */}
       </main>
 
       {/* Modal: Novo Engenheiro */}
@@ -533,11 +471,14 @@ export default function Engenheiros() {
               </Label>
               <Input
                 id="tel-eng"
+                type="tel"
                 placeholder="(11) 98765-4321"
                 value={telNovoEng}
                 onChange={(e) => setTelNovoEng(e.target.value)}
               />
             </div>
+
+            <SeletorCorEngenheiro valor={corNovoEng} aoMudar={setCorNovoEng} />
           </div>
 
           <DialogFooter className="gap-2 sm:justify-end">
@@ -558,6 +499,16 @@ export default function Engenheiros() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal: Editar Engenheiro (inclui escolha de cor) */}
+      <ModalEditarEngenheiro
+        engenheiro={engEditando}
+        aberto={modalEdicaoAberto}
+        aoFechar={() => setModalEdicaoAberto(false)}
+        aoSalvar={(atualizado) =>
+          setEngenheiros((prev) => prev.map((e) => (e.id === atualizado.id ? atualizado : e)))
+        }
+      />
 
       {/* Alerta de Confirmação: Remover Engenheiro */}
       <AlertDialog

@@ -1,4 +1,14 @@
-import { MapPin, LayoutDashboard, Users, LogOut, Building2, Menu, X } from 'lucide-react'
+import {
+  MapPin,
+  LayoutDashboard,
+  Users,
+  LogOut,
+  Building2,
+  Menu,
+  X,
+  ClipboardList,
+  Ruler,
+} from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useRef, useState } from 'react'
@@ -26,6 +36,8 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
     { label: 'Painel', path: '/painel', icon: LayoutDashboard },
     { label: 'Obras', path: '/obras', icon: Building2 },
     { label: 'Engenheiros', path: '/engenheiros', icon: Users },
+    { label: 'Auditoria', path: '/auditoria', icon: ClipboardList },
+    { label: 'Medição', path: '/medicao', icon: Ruler },
   ]
 
   const handleLogout = () => {

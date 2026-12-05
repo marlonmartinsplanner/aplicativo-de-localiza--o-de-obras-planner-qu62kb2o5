@@ -11,6 +11,8 @@ import Mapa from '@/pages/Mapa'
 import Painel from '@/pages/Painel'
 import Obras from '@/pages/Obras'
 import Engenheiros from '@/pages/Engenheiros'
+import Auditoria from '@/pages/Auditoria'
+import Medicao from '@/pages/Medicao'
 import NotFound from '@/pages/NotFound'
 
 const App = () => (
@@ -63,6 +65,22 @@ const App = () => (
             element={
               <RotaProtegida>
                 <Engenheiros />
+              </RotaProtegida>
+            }
+          />
+          <Route
+            path="/auditoria"
+            element={
+              <RotaProtegida>
+                <Auditoria />
+              </RotaProtegida>
+            }
+          />
+          <Route
+            path="/medicao"
+            element={
+              <RotaProtegida>
+                <Medicao />
               </RotaProtegida>
             }
           />
