@@ -166,7 +166,7 @@
 @layer utilities {
   /* KEEP ALL THE ANIMATIONS CLASSES THAT ARE USED BELOW */
   @keyframes accordion-down {
-    >>>>>>>from {
+    from {
       height: 0;
     }
     to {
