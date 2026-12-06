@@ -6,46 +6,52 @@
 // serviço, contratos de locação, regras de parada, partes diárias,
 // abastecimentos, boletins de medição e configuração do módulo.
 // Todas com acesso a usuários logados (@request.auth.id != '').
-
-const AUTH = "@request.auth.id != ''"
-
-function criarColecao(app, def) {
-  try {
-    return app.findCollectionByNameOrId(def.name)
-  } catch (_) {
-    const col = new Collection(def)
-    app.save(col)
-    console.log('[0015] coleção ' + def.name + ' criada.')
-    return col
-  }
-}
-
-const AUTODATE = [
-  { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
-  { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
-]
-
-const FOTOS = {
-  type: 'file',
-  maxSelect: 5,
-  maxSize: 8388608,
-  mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
-}
-
-const STATUS_ATIVO = [
-  'Disponível',
-  'Reservado',
-  'Em uso',
-  'Em trânsito',
-  'Em manutenção',
-  'Bloqueado',
-  'Extraviado',
-  'Baixado',
-  'Devolvido ao locador',
-]
+//
+// NOTA: todo o corpo fica DENTRO do migrate — o runtime goja não aceita
+// declarações fora dele (nem funções auxiliares, nem const de módulo).
 
 migrate(
   (app) => {
+    const AUTH = "@request.auth.id != ''"
+
+    const AUTODATE = [
+      { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+      { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
+    ]
+
+    const FOTOS = function (nome) {
+      return {
+        name: nome,
+        type: 'file',
+        maxSelect: 5,
+        maxSize: 8388608,
+        mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+      }
+    }
+
+    const STATUS_ATIVO = [
+      'Disponível',
+      'Reservado',
+      'Em uso',
+      'Em trânsito',
+      'Em manutenção',
+      'Bloqueado',
+      'Extraviado',
+      'Baixado',
+      'Devolvido ao locador',
+    ]
+
+    function criarColecao(app, def) {
+      try {
+        return app.findCollectionByNameOrId(def.name)
+      } catch (_) {
+        const col = new Collection(def)
+        app.save(col)
+        console.log('[0015] coleção ' + def.name + ' criada.')
+        return col
+      }
+    }
+
     const idObras = app.findCollectionByNameOrId('obras').id
 
     const colCategorias = criarColecao(app, {
@@ -64,13 +70,6 @@ migrate(
           values: ['A', 'B', 'C', 'D'],
           required: true,
           maxSelect: 1,
-        },
-        {
-          name: 'modelo_checklist',
-          type: 'relation',
-          collectionId: '',
-          maxSelect: 1,
-          cascadeDelete: false,
         },
         ...AUTODATE,
       ],
@@ -123,7 +122,7 @@ migrate(
         { name: 'rotacao', type: 'text', max: 60 },
         { name: 'cilindrada', type: 'text', max: 60 },
         { name: 'dispositivos_seguranca', type: 'text', max: 600 },
-        { name: 'fotos', FOTOS },
+        FOTOS('fotos'),
         { name: 'valor_aquisicao', type: 'number' },
         { name: 'data_aquisicao', type: 'date' },
         { name: 'nota_fiscal', type: 'text', max: 60 },
@@ -160,7 +159,6 @@ migrate(
       ],
     })
 
-    // rel circular: categoria → modelo_checklist (criado depois)
     const colModelos = criarColecao(app, {
       name: 'equip_modelos_checklist',
       type: 'base',
@@ -178,7 +176,12 @@ migrate(
           required: true,
           maxSelect: 1,
         },
-        { name: 'aplicavel_classe', type: 'select', values: ['A', 'B', 'C', 'D'], maxSelect: 1 },
+        {
+          name: 'aplicavel_classe',
+          type: 'select',
+          values: ['A', 'B', 'C', 'D'],
+          maxSelect: 1,
+        },
         // Itens: JSON [{ordem, texto, grupo, critico}]
         { name: 'itens', type: 'json', maxSize: 400000 },
         { name: 'ativo', type: 'bool', required: false },
@@ -187,9 +190,19 @@ migrate(
       indexes: ['CREATE UNIQUE INDEX idx_equip_modelo_nome ON equip_modelos_checklist (nome)'],
     })
 
-    // completa a relação circular categoria → modelo
-    colCategorias.fields.getByName('modelo_checklist').collectionId = colModelos.id
-    app.save(colCategorias)
+    // relação circular categoria → modelo_checklist: adiciona agora que os
+    // modelos existem (removida na descida junto com a própria coleção)
+    if (!colCategorias.fields.getByName('modelo_checklist')) {
+      colCategorias.fields.add(
+        new RelationField({
+          name: 'modelo_checklist',
+          collectionId: colModelos.id,
+          maxSelect: 1,
+          cascadeDelete: false,
+        }),
+      )
+      app.save(colCategorias)
+    }
 
     const colLotes = criarColecao(app, {
       name: 'equip_ativos_lote',
@@ -237,7 +250,7 @@ migrate(
         { name: 'tipo', type: 'text', required: true, max: 80 },
         { name: 'numero', type: 'text', max: 80 },
         { name: 'validade', type: 'date' },
-        { name: 'arquivo', FOTOS },
+        FOTOS('arquivo'),
         { name: 'observacao', type: 'text', max: 400 },
         ...AUTODATE,
       ],
@@ -293,7 +306,7 @@ migrate(
         { name: 'detalhe', type: 'text', max: 1000 },
         { name: 'data', type: 'date', required: true },
         { name: 'usuario', type: 'text', required: true, max: 200 },
-        { name: 'foto', FOTOS },
+        FOTOS('foto'),
         ...AUTODATE,
       ],
       indexes: ['CREATE INDEX idx_equip_evento_ativo ON equip_eventos (ativo, data)'],
@@ -385,7 +398,7 @@ migrate(
         },
         { name: 'tipo', type: 'text', required: true, max: 60 },
         { name: 'data', type: 'date', required: true },
-        // Respostas: JSON [{ordem, texto, grupo, critico, resposta, observacao, data_reparo}]
+        // Respostas: JSON [{ordem, texto, grupo, critico, resposta, observacao, data_reparo, foto}]
         { name: 'respostas', type: 'json', maxSize: 1000000 },
         {
           name: 'resultado',

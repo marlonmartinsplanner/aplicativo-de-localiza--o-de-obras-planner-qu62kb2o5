@@ -7,71 +7,70 @@
 // freios, direção, cinto, alarme de ré, extintor, proteções de partes móveis,
 // botoeira de emergência, aterramento, travas e pinos, vazamentos relevantes,
 // trincas no chassi, cabo/plugue danificado em ferramenta elétrica.
-
-function it(l) {
-  // l: [texto, critico]
-  return { texto: l[0], critico: !!l[1] }
-}
-
-function upsertModelo(app, nome, tipo, classe, itens, grupos) {
-  let col
-  try {
-    col = app.findCollectionByNameOrId('equip_modelos_checklist')
-  } catch (_) {
-    throw new Error('coleção equip_modelos_checklist não encontrada — aplique 0015 antes')
-  }
-  let rec
-  try {
-    rec = app.findFirstRecordByFilter(col, "nome = '" + nome.replace(/'/g, "\\'") + "'")
-  } catch (_) {
-    rec = null
-  }
-  if (!rec) {
-    rec = new Record(col)
-    rec.set('nome', nome)
-  }
-  rec.set('tipo', tipo)
-  rec.set('aplicavel_classe', classe)
-  rec.set('ativo', true)
-  if (grupos)
-    rec.set(
-      'itens',
-      itens.map((i, ix) => ({ ordem: ix + 1, grupo: grupos[ix] || '', ...i })),
-    )
-  else
-    rec.set(
-      'itens',
-      itens.map((i, ix) => ({ ordem: ix + 1, grupo: '', ...i })),
-    )
-  app.save(rec)
-  console.log('[0016] modelo de checklist: ' + nome + ' (' + itens.length + ' itens)')
-}
-
-function upsertParam(app, parametro, valor, descricao) {
-  let col
-  try {
-    col = app.findCollectionByNameOrId('equip_config')
-  } catch (_) {
-    throw new Error('coleção equip_config não encontrada — aplique 0015 antes')
-  }
-  let rec
-  try {
-    rec = app.findFirstRecordByFilter(col, "parametro = '" + parametro + "'")
-  } catch (_) {
-    rec = null
-  }
-  if (!rec) {
-    rec = new Record(col)
-    rec.set('parametro', parametro)
-    rec.set('valor', valor)
-    rec.set('descricao', descricao)
-    app.save(rec)
-    console.log('[0016] parâmetro: ' + parametro)
-  }
-}
+//
+// NOTA: todo o corpo fica DENTRO do migrate — o runtime goja não aceita
+// declarações fora dele (nem funções auxiliares, nem const de módulo).
+// Os helpers recebem o NOME da coleção (string), nunca o objeto Collection.
 
 migrate(
   (app) => {
+    function it(l) {
+      // l: [texto, critico]
+      return { texto: l[0], critico: !!l[1] }
+    }
+
+    function upsertModelo(app, nome, tipo, classe, itens, grupos) {
+      let rec
+      try {
+        rec = app.findFirstRecordByFilter(
+          'equip_modelos_checklist',
+          "nome = '" + nome.replace(/'/g, "\\'") + "'",
+        )
+      } catch (_) {
+        rec = null
+      }
+      if (!rec) {
+        rec = new Record(app.findCollectionByNameOrId('equip_modelos_checklist'))
+        rec.set('nome', nome)
+      }
+      rec.set('tipo', tipo)
+      rec.set('aplicavel_classe', classe)
+      rec.set('ativo', true)
+      if (grupos)
+        rec.set(
+          'itens',
+          itens.map(function (i, ix) {
+            return { ordem: ix + 1, grupo: grupos[ix] || '', texto: i.texto, critico: i.critico }
+          }),
+        )
+      else
+        rec.set(
+          'itens',
+          itens.map(function (i, ix) {
+            return { ordem: ix + 1, grupo: '', texto: i.texto, critico: i.critico }
+          }),
+        )
+      app.save(rec)
+      console.log('[0016] modelo de checklist: ' + nome + ' (' + itens.length + ' itens)')
+    }
+
+    function upsertParam(app, parametro, valor, descricao) {
+      let rec
+      try {
+        rec = app.findFirstRecordByFilter('equip_config', "parametro = '" + parametro + "'")
+      } catch (_) {
+        rec = null
+      }
+      if (!rec) {
+        rec = new Record(app.findCollectionByNameOrId('equip_config'))
+        rec.set('parametro', parametro)
+        rec.set('valor', valor)
+        rec.set('descricao', descricao)
+        app.save(rec)
+        console.log('[0016] parâmetro: ' + parametro)
+      }
+    }
+
     // ---------- Furadeira (7 itens) ----------
     upsertModelo(app, 'Furadeira — pré-uso', 'Pré-uso', 'B', [
       it(['Corpo da máquina (trincas/quebras)', false]),
@@ -171,8 +170,16 @@ migrate(
       it(['Outros', false]),
     ]
     const estGrupos = []
-      .concat(estMecanica.map(() => 'Mecânica/geral'))
-      .concat(estEletrica.map(() => 'Elétrica'))
+      .concat(
+        estMecanica.map(function () {
+          return 'Mecânica/geral'
+        }),
+      )
+      .concat(
+        estEletrica.map(function () {
+          return 'Elétrica'
+        }),
+      )
     upsertModelo(
       app,
       'Equipamento estacionário — NR-12',
@@ -272,9 +279,21 @@ migrate(
       it(['Relés e fusíveis adequados', false]),
     ]
     const maqGrupos = []
-      .concat(maqMecanica.map(() => 'Mecânica/geral'))
-      .concat(maqEspecificos.map(() => 'Específicos de equipamento'))
-      .concat(maqEletrico.map(() => 'Elétrico'))
+      .concat(
+        maqMecanica.map(function () {
+          return 'Mecânica/geral'
+        }),
+      )
+      .concat(
+        maqEspecificos.map(function () {
+          return 'Específicos de equipamento'
+        }),
+      )
+      .concat(
+        maqEletrico.map(function () {
+          return 'Elétrico'
+        }),
+      )
     upsertModelo(
       app,
       'Máquina/veículo — inspeção',
@@ -310,14 +329,16 @@ migrate(
       'Máquina/veículo — inspeção',
     ]) {
       try {
-        const col = app.findCollectionByNameOrId('equip_modelos_checklist')
-        const rec = app.findFirstRecordByFilter(col, "nome = '" + n.replace(/'/g, "\\'") + "'")
+        const rec = app.findFirstRecordByFilter(
+          'equip_modelos_checklist',
+          "nome = '" + n.replace(/'/g, "\\'") + "'",
+        )
         if (rec) app.delete(rec)
       } catch (_) {}
     }
     try {
-      const cfg = app.findCollectionByNameOrId('equip_config')
-      for (const r of app.findRecordsByFilter(cfg, 'parametro != ""', '', 0, 0)) app.delete(r)
+      for (const r of app.findRecordsByFilter('equip_config', 'parametro != ""', '', 0, 0))
+        app.delete(r)
     } catch (_) {}
   },
 )
