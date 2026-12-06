@@ -29,9 +29,9 @@ import {
   listarCautelas,
   criarCautela,
   devolverCautela,
-  listarObras as listarObrasSvc,
   agoraISO,
 } from '@/services/equipamentos'
+import { listarObras as listarObrasSvc } from '@/services/obras'
 import type { Ativo, Cautela, EventoEquip } from '@/types/equipamentos'
 import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'

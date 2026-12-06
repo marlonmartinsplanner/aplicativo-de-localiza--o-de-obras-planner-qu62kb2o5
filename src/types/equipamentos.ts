@@ -115,6 +115,7 @@ export type TipoEventoEquip =
   | 'Baixa'
   | 'Inspeção'
   | 'Abastecimento'
+  | 'Locação'
 
 export interface EventoEquip {
   id: string
@@ -153,13 +154,23 @@ export interface ModeloChecklist {
   ativo: boolean
 }
 
+export interface LoteExpandido {
+  id: string
+  nome: string
+}
+
+export interface ExpandInspecao {
+  ativo?: Ativo
+  lote?: LoteExpandido
+  modelo?: ModeloChecklist
+}
+
 export interface Inspecao {
   id: string
   ativo: string | ''
   lote: string | ''
   obra: string
   modelo: string
-  modelo_expanded?: ModeloChecklist
   tipo: string
   data: string
   respostas: RespostaInspecao[]
@@ -168,6 +179,7 @@ export interface Inspecao {
   assinatura: string
   criado_por: string
   created: string
+  expand?: ExpandInspecao
 }
 
 export interface PlanoManutencao {

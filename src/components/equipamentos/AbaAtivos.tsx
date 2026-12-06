@@ -35,8 +35,8 @@ import {
   criarLote,
   atualizarLote,
   registrarEvento,
-  listarObras as listarObrasSvc,
 } from '@/services/equipamentos'
+import { listarObras as listarObrasSvc } from '@/services/obras'
 import {
   CLASSES_INFO,
   ORIGENS,

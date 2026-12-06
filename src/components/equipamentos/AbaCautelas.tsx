@@ -15,12 +15,11 @@ import { CampoAssinatura } from '@/components/equipamentos/CampoAssinatura'
 import {
   listarCautelas,
   devolverCautela,
-  aceitarTransferencia,
   atualizarAtivo,
   registrarEvento,
-  listarObras as listarObrasSvc,
   agoraISO,
 } from '@/services/equipamentos'
+import { listarObras as listarObrasSvc } from '@/services/obras'
 import type { Cautela } from '@/types/equipamentos'
 import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
@@ -111,7 +110,11 @@ export function AbaCautelas() {
     }
     setProcessando(aceite.id)
     try {
-      await aceitarTransferencia(aceite.id, { assinatura_aceite: assinatura })
+      await devolverCautela(aceite.id, {
+        devolvida: true,
+        data_devolucao: agoraISO(),
+        assinatura_devolucao: assinatura,
+      })
       await atualizarAtivo(aceite.ativo, { status: 'Em uso', responsavel: aceite.pessoa })
       await registrarEvento({
         ativo: aceite.ativo,
@@ -144,7 +147,7 @@ export function AbaCautelas() {
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {abertas.map((c) => {
-              const emTransito = c.tipo === 'Transferência' && !c.aceita
+              const emTransito = c.tipo === 'Transferência' && !c.devolvida && !c.assinatura_aceite
               const ativoNome = c.expand?.ativo?.descricao || c.ativo
               const obraNome = c.expand?.obra?.nome || c.obra
               return (

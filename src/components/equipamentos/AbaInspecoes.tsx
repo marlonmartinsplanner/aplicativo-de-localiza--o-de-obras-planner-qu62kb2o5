@@ -83,12 +83,14 @@ export function AbaInspecoes() {
     setModeloId(id)
     const m = modelos.find((x) => x.id === id)
     setRespostas(
-      (m?.itens || []).map((it) => ({
-        ...it,
-        resposta: '',
-        observacao: '',
-        data_reparo: '',
-      })),
+      (m?.itens || []).map(
+        (it): RespostaInspecao => ({
+          ...it,
+          resposta: 'Sim',
+          observacao: '',
+          data_reparo: '',
+        }),
+      ),
     )
   }
 
@@ -318,7 +320,7 @@ export function AbaInspecoes() {
           <ul className="space-y-1.5">
             {inspecoes.slice(0, 30).map((i) => {
               const alvoNome =
-                i.expand?.ativo?.descricao || i.expand?.lote?.nome || i.ativo || i.lote || '—'
+                i.expand?.ativo?.descricao || i.lote_expanded?.nome || i.ativo || i.lote || '—'
               return (
                 <li
                   key={i.id}
