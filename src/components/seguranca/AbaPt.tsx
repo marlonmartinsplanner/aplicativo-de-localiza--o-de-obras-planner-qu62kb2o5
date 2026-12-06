@@ -44,7 +44,8 @@ import {
 import type { Apr, ItemVersoPt, Pt, TipoPt } from '@/types/seguranca2'
 import { listarColaboradoresSst } from '@/services/seguranca'
 import type { ColaboradorSst } from '@/types/seguranca'
-import { CabecalhoSst, CartaoSst, RotuloSst, inputSst } from './uiSst'
+import { CabecalhoSst } from './CabecalhoSst'
+import { CartaoEquip as CartaoSst, Rotulo as RotuloSst, inputCls as inputSst } from './uiSst'
 
 const TIPOS_PT: { v: TipoPt; label: string }[] = [
   { v: 'Altura (NR-35)', label: 'Altura (NR-35)' },

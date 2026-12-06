@@ -1,6 +1,8 @@
-// Aba OS — Fase 2 SST: OS de SST por função (gerada do cadastro da função, assinada
-// pelo colaborador, versionada) e OS operacional com APR vinculada e ciclo de status
-// Aberta/Em execução/Suspensa/Concluída/Cancelada. Bloqueio NR-12 igual ao da APR.
+// Aba OS — Fase 2 SST: OS por função (NR-1, assinada por colaborador) e OS
+// operacional (por obra, com equipe, equipamentos e APR/PT vinculados).
+// Equipamentos passam pelo crivo NR-12: ativo com inspeção INAPTO → recusa
+// (mesma fonte que a AbaApr: ativosComStatusNr12).
+// Regras duras também no hook sst.pb.js.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from '@/hooks/use-toast'
@@ -28,87 +30,116 @@ import {
 } from '@/components/ui/select'
 import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
-import { listarColaboradoresSst } from '@/services/seguranca'
-import { listarFuncoesSst } from '@/services/seguranca'
+import { hojeISO } from '@/services/seguranca'
 import {
-  atualizarOsOperacional,
+  aprValida,
+  assinarOsFuncao,
+  ativosComStatusNr12,
   criarOsFuncao,
   criarOsOperacional,
-  etapasDe,
+  atualizarOsOperacional,
   listarAprs,
   listarOsFuncao,
   listarOsOperacional,
-  nr12DoAtivo,
-  type StatusOs,
+  listarPts,
+  type StatusNr12Ativo,
 } from '@/services/seguranca2'
-import type { Apr, OsFuncao, OsOperacional } from '@/types/seguranca2'
-import type { FuncaoSst } from '@/types/seguranca'
-import { CabecalhoSst, CartaoSst, RotuloSst, inputSst } from './uiSst'
-import AssinaturaSst from './AssinaturaSst'
-import CabecalhoImpressao from '@/components/CabecalhoImpressao'
+import type { Apr, EquipOs, OsFuncao, OsOperacional, Pt, StatusOs } from '@/types/seguranca2'
+import { listarColaboradoresSst } from '@/services/seguranca'
+import type { ColaboradorSst } from '@/types/seguranca'
+import { CabecalhoSst } from './CabecalhoSst'
+import { CartaoEquip as CartaoSst, Rotulo as RotuloSst, inputCls as inputSst } from './uiSst'
+import { AssinaturaSst } from './AssinaturaSst'
 
 const STATUS_OS: StatusOs[] = ['Aberta', 'Em execução', 'Suspensa', 'Concluída', 'Cancelada']
-
-const EPI_OS = [
-  'Capacete',
-  'Óculos',
-  'Protetor auricular',
-  'Luva',
-  'Bota',
-  'Respirador',
-  'Cinto de segurança',
-]
-const EPC_OS = [
-  'Guarda-corpo',
-  'Linha de vida',
-  'Cone/sinalização',
-  'Cera de demarcação',
-  'Aterramento',
-  'Bloqueio LOTO',
-]
 
 function SeloOs({ s }: { s: StatusOs }) {
   const cls =
     s === 'Concluída'
-      ? 'bg-emerald-900/60 text-emerald-200 border-emerald-700'
+      ? 'bg-green-900/60 text-green-200 border-green-700'
       : s === 'Cancelada'
         ? 'bg-red-900/60 text-red-200 border-red-700'
-        : s === 'Suspensa'
-          ? 'bg-amber-900/60 text-amber-200 border-amber-700'
-          : s === 'Em execução'
-            ? 'bg-sky-900/60 text-sky-200 border-sky-700'
-            : 'bg-slate-800 text-slate-300 border-slate-600'
+        : s === 'Aberta'
+          ? 'bg-sky-900/60 text-sky-200 border-sky-700'
+          : s === 'Suspensa'
+            ? 'bg-red-900/60 text-red-200 border-red-700'
+            : 'bg-amber-900/60 text-amber-200 border-amber-700'
   return <Badge className={cls}>{s}</Badge>
 }
 
-export default function AbaOs() {
-  const [tab, setTab] = useState<'funcao' | 'operacional'>('funcao')
+function riscosDeTexto(r: OsFuncao['riscos']): string[] {
+  if (!r) return []
+  if (Array.isArray(r)) return r
+  try {
+    const p = JSON.parse(r)
+    return Array.isArray(p) ? p : []
+  } catch {
+    return []
+  }
+}
 
+export default function AbaOs() {
   const [obras, setObras] = useState<Obra[]>([])
-  const [funcoes, setFuncoes] = useState<FuncaoSst[]>([])
-  const [colabs, setColabs] = useState<ColaboradorSstLike[]>([])
-  const [aprs, setAprs] = useState<Apr[]>([])
   const [osFuncao, setOsFuncao] = useState<OsFuncao[]>([])
   const [osOp, setOsOp] = useState<OsOperacional[]>([])
+  const [aprs, setAprs] = useState<Apr[]>([])
+  const [pts, setPts] = useState<Pt[]>([])
+  const [colabs, setColabs] = useState<ColaboradorSst[]>([])
+  const [ativosNr12, setAtivosNr12] = useState<StatusNr12Ativo[]>([])
   const [carregando, setCarregando] = useState(true)
+
+  const [filtroObra, setFiltroObra] = useState('')
+  const [filtroTexto, setFiltroTexto] = useState('')
+
+  // ----- modal OS por função
+  const [modalFuncao, setModalFuncao] = useState(false)
+  const [funObra, setFunObra] = useState('')
+  const [funNome, setFunNome] = useState('')
+  const [funRiscos, setFunRiscos] = useState('')
+  const [funMedidas, setFunMedidas] = useState('')
+  const [funEpis, setFunEpis] = useState('')
+  const [funProced, setFunProced] = useState('')
+
+  // ----- modal OS operacional
+  const [modalOp, setModalOp] = useState(false)
+  const [opObra, setOpObra] = useState('')
+  const [opApr, setOpApr] = useState('')
+  const [opPt, setOpPt] = useState('')
+  const [opSolic, setOpSolic] = useState('')
+  const [opLocal, setOpLocal] = useState('')
+  const [opDesc, setOpDesc] = useState('')
+  const [opData, setOpData] = useState('')
+  const [opHoraIni, setOpHoraIni] = useState('07:00')
+  const [opHoraFim, setOpHoraFim] = useState('17:00')
+  const [opMateriais, setOpMateriais] = useState('')
+  const [opEquipe, setOpEquipe] = useState<string[]>([])
+  const [opEquip, setOpEquip] = useState<string[]>([])
+
+  // ----- assinatura OS por função
+  const [osAssinar, setOsAssinar] = useState<OsFuncao | null>(null)
+
+  // ----- detalhes OS operacional / mudança de status
+  const [osDetalhe, setOsDetalhe] = useState<OsOperacional | null>(null)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const [o, f, c, a, of_, oo] = await Promise.all([
+      const [o, of, oo, a, p, c, at] = await Promise.all([
         listarObras(),
-        listarFuncoesSst(),
-        listarColaboradoresSst(),
-        listarAprs(),
         listarOsFuncao(),
         listarOsOperacional(),
+        listarAprs(),
+        listarPts(),
+        listarColaboradoresSst(),
+        ativosComStatusNr12(),
       ])
       setObras(o)
-      setFuncoes(f)
-      setColabs(c)
-      setAprs(a)
-      setOsFuncao(of_)
+      setOsFuncao(of)
       setOsOp(oo)
+      setAprs(a)
+      setPts(p)
+      setColabs(c)
+      setAtivosNr12(at)
     } catch (e) {
       toast({
         title: 'Erro ao carregar OS',
@@ -125,366 +156,209 @@ export default function AbaOs() {
   }, [carregar])
 
   const nomeObra = (id?: string) => obras.find((o) => o.id === id)?.nome || '—'
-  const nomeColab = (id?: string) => colabs.find((c) => c.id === id)?.nome || '—'
 
-  return (
-    <div className="space-y-4">
-      <CabecalhoSst
-        codigo="FOR-SST-05/06"
-        revisao="rev.00"
-        titulo="Ordens de Serviço de SST"
-        subtitulo="OS por função (versionada, assinada) · OS operacional com APR vinculada"
-      />
-
-      <div className="flex gap-2">
-        <Button
-          variant={tab === 'funcao' ? 'default' : 'outline'}
-          className={tab === 'funcao' ? 'bg-sky-700' : 'border-slate-600'}
-          onClick={() => setTab('funcao')}
-        >
-          OS por função ({osFuncao.length})
-        </Button>
-        <Button
-          variant={tab === 'operacional' ? 'default' : 'outline'}
-          className={tab === 'operacional' ? 'bg-sky-700' : 'border-slate-600'}
-          onClick={() => setTab('operacional')}
-        >
-          OS operacional ({osOp.length})
-        </Button>
-      </div>
-
-      {carregando ? (
-        <p className="text-sm text-slate-400">Carregando…</p>
-      ) : tab === 'funcao' ? (
-        <BlocoFuncao
-          funcoes={funcoes}
-          osFuncao={osFuncao}
-          colabs={colabs}
-          nomeObra={nomeObra}
-          nomeColab={nomeColab}
-          aoSalvar={carregar}
-        />
-      ) : (
-        <BlocoOperacional
-          obras={obras}
-          aprs={aprs}
-          osOp={osOp}
-          funcoes={funcoes}
-          nomeObra={nomeObra}
-          aoSalvar={carregar}
-        />
-      )}
-    </div>
+  const osFuncaoFiltradas = useMemo(
+    () =>
+      osFuncao.filter(
+        (f) =>
+          (!filtroObra ||
+            filtroObra === 'all' ||
+            (typeof f.obra === 'string' ? f.obra : f.obra?.id) === filtroObra) &&
+          (!filtroTexto ||
+            (typeof f.funcao === 'string' ? f.funcao : f.funcao?.nome || '')
+              .toLowerCase()
+              .includes(filtroTexto.toLowerCase())),
+      ),
+    [osFuncao, filtroObra, filtroTexto],
   )
-}
 
-type ColaboradorSstLike = { id: string; nome: string; funcao?: string }
+  const osOpFiltradas = useMemo(() => {
+    const t = filtroTexto.trim().toLowerCase()
+    return osOp.filter(
+      (o) =>
+        (!filtroObra ||
+          filtroObra === 'all' ||
+          (typeof o.obra === 'string' ? o.obra : o.obra?.id) === filtroObra) &&
+        (!t ||
+          (o.descricao_servico || '').toLowerCase().includes(t) ||
+          (o.codigo || '').toLowerCase().includes(t)),
+    )
+  }, [osOp, filtroObra, filtroTexto])
 
-/* ------------------------------------------------------------------ */
-/* OS por função                                                       */
-/* ------------------------------------------------------------------ */
+  const aprsAprovadas = useMemo(() => aprs.filter((a) => aprValida(a).ok), [aprs])
 
-function BlocoFuncao({
-  funcoes,
-  osFuncao,
-  colabs,
-  nomeObra,
-  nomeColab,
-  aoSalvar,
-}: {
-  funcoes: FuncaoSst[]
-  osFuncao: OsFuncao[]
-  colabs: ColaboradorSstLike[]
-  nomeObra: (id?: string) => string
-  nomeColab: (id?: string) => string
-  aoSalvar: () => void
-}) {
-  const [modal, setModal] = useState(false)
-  const [funcaoId, setFuncaoId] = useState('')
-  const [obraId, setObraId] = useState('')
-  const [versao, setVersao] = useState(1)
-  const [texto, setTexto] = useState('')
-  const [revisao, setRevisao] = useState('')
-  const [assinatura, setAssinatura] = useState('')
-  const [colabAssina, setColabAssina] = useState('')
-  const [verOs, setVerOs] = useState<OsFuncao | null>(null)
+  const equipamentosBloqueados = useMemo(() => ativosNr12.filter((a) => a.bloqueado), [ativosNr12])
 
-  function abrirModal(idFuncao?: string) {
-    const f = funcoes.find((x) => x.id === idFuncao)
-    setFuncaoId(idFuncao || '')
-    setObraId('')
-    setTexto(f?.procedimento || '')
-    setVersao(1)
-    setRevisao('rev.00')
-    setAssinatura('')
-    setColabAssina('')
-    setModal(true)
+  function abrirModalFuncao() {
+    setFunObra('')
+    setFunNome('')
+    setFunRiscos('')
+    setFunMedidas('')
+    setFunEpis('')
+    setFunProced('')
+    setModalFuncao(true)
   }
 
-  async function salvar() {
-    if (!funcaoId || !texto.trim()) {
-      toast({ title: 'Selecione a função e preencha o texto da OS', variant: 'destructive' })
+  async function salvarOsFuncao() {
+    if (!funObra || !funNome.trim() || !funRiscos.trim() || !funEpis.trim()) {
+      toast({ title: 'Preencha obra, função, riscos e EPIs obrigatórios', variant: 'destructive' })
       return
     }
     try {
       await criarOsFuncao({
-        funcao: funcaoId,
-        obra: obraId || undefined,
-        versao,
-        revisao: revisao || 'rev.00',
-        texto: texto.trim(),
+        obra: funObra,
+        funcao: funNome.trim(),
+        versao: 1,
+        revisao: 'rev.00',
+        riscos: JSON.stringify(
+          funRiscos
+            .split('\n')
+            .map((x) => x.trim())
+            .filter(Boolean),
+        ),
+        medidas_prevencao: JSON.stringify(
+          funMedidas
+            .split('\n')
+            .map((x) => x.trim())
+            .filter(Boolean),
+        ),
+        epis_obrigatorios: JSON.stringify(
+          funEpis
+            .split('\n')
+            .map((x) => x.trim())
+            .filter(Boolean)
+            .map((descricao) => ({ descricao, ca: '' })),
+        ),
+        procedimentos: JSON.stringify(
+          funProced
+            .split('\n')
+            .map((x) => x.trim())
+            .filter(Boolean),
+        ),
+        proibicoes: JSON.stringify([]),
+        emergencia: '',
+        consequencias: '',
+        assinada: false,
+        criado_por: '',
       })
-      toast({ title: 'OS por função registrada' })
-      setModal(false)
-      aoSalvar()
+      toast({ title: 'OS por função criada', description: 'Ficará pendente de assinatura.' })
+      setModalFuncao(false)
+      void carregar()
     } catch (e) {
       toast({
-        title: 'Erro ao salvar OS',
+        title: 'Erro ao criar OS por função',
         description: String((e as Error).message),
         variant: 'destructive',
       })
     }
   }
 
-  return (
-    <div className="space-y-3">
-      <Button className="bg-sky-700 hover:bg-sky-600" onClick={() => abrirModal()}>
-        Nova OS por função
-      </Button>
+  function abrirModalOp() {
+    setOpObra('')
+    setOpApr('')
+    setOpPt('')
+    setOpSolic('')
+    setOpLocal('')
+    setOpDesc('')
+    setOpData(hojeISO())
+    setOpHoraIni('07:00')
+    setOpHoraFim('17:00')
+    setOpMateriais('')
+    setOpEquipe([])
+    setOpEquip([])
+    setModalOp(true)
+  }
 
-      {osFuncao.length === 0 ? (
-        <p className="text-sm text-slate-400">Nenhuma OS por função registrada.</p>
-      ) : (
-        <div className="space-y-2">
-          {osFuncao.map((o) => (
-            <div key={o.id} className="rounded-lg border border-slate-700 bg-slate-900/60 p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-sm text-sky-300">OS-{o.versao}</span>
-                <span className="font-medium text-slate-100">
-                  {funcoes.find((f) => f.id === o.funcao)?.nome || '—'}
-                </span>
-                <Badge className="border-slate-600 bg-slate-800 text-slate-300">
-                  {o.revisao || 'rev.00'}
-                </Badge>
-                {o.obra && <span className="text-xs text-slate-400">{nomeObra(o.obra)}</span>}
-              </div>
-              <p className="mt-1 line-clamp-2 text-xs text-slate-400">{o.texto}</p>
-              <div className="mt-2 flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="border-slate-600"
-                  onClick={() => setVerOs(o)}
-                >
-                  Detalhes
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* modal nova OS função */}
-      <Dialog open={modal} onOpenChange={setModal}>
-        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto border-slate-700 bg-slate-950">
-          <DialogHeader>
-            <DialogTitle>Nova OS por função</DialogTitle>
-            <DialogDescription>
-              Gerada do cadastro da função; versionada a cada revisão.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <RotuloSst htmlFor="osf-funcao">Função *</RotuloSst>
-              <Select value={funcaoId} onValueChange={(v) => abrirModal(v)}>
-                <SelectTrigger id="osf-funcao" className={inputSst}>
-                  <SelectValue placeholder="Selecione…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {funcoes.map((f) => (
-                    <SelectItem key={f.id} value={f.id}>
-                      {f.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              <div>
-                <RotuloSst htmlFor="osf-obra">Obra</RotuloSst>
-                <Select value={obraId} onValueChange={setObraId}>
-                  <SelectTrigger id="osf-obra" className={inputSst}>
-                    <SelectValue placeholder="Todas" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todas</SelectItem>
-                    {obrasFiltro(funcoes, obraId).length >= 0 && <ObrasItens />}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <RotuloSst htmlFor="osf-versao">Versão</RotuloSst>
-                <Input
-                  id="osf-versao"
-                  type="number"
-                  min={1}
-                  className={inputSst}
-                  value={versao}
-                  onChange={(e) => setVersao(Number(e.target.value) || 1)}
-                />
-              </div>
-              <div>
-                <RotuloSst htmlFor="osf-rev">Revisão</RotuloSst>
-                <Input
-                  id="osf-rev"
-                  className={inputSst}
-                  value={revisao}
-                  onChange={(e) => setRevisao(e.target.value)}
-                />
-              </div>
-            </div>
-            <div>
-              <RotuloSst htmlFor="osf-texto">Texto da OS *</RotuloSst>
-              <Textarea
-                id="osf-texto"
-                className={inputSst}
-                rows={6}
-                value={texto}
-                onChange={(e) => setTexto(e.target.value)}
-              />
-            </div>
-            <div>
-              <RotuloSst>Assinatura do colaborador</RotuloSst>
-              <AssinaturaSst aoAssinar={(r) => setAssinatura(r.hash || '')} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" className="border-slate-600" onClick={() => setModal(false)}>
-              Cancelar
-            </Button>
-            <Button className="bg-emerald-700 hover:bg-emerald-600" onClick={() => void salvar()}>
-              Salvar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* modal detalhes OS função */}
-      <Dialog open={!!verOs} onOpenChange={(v) => !v && setVerOs(null)}>
-        <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto border-slate-700 bg-slate-950">
-          <DialogHeader>
-            <DialogTitle>
-              OS-{verOs?.versao} — {funcoes.find((f) => f.id === verOs?.funcao)?.nome}
-            </DialogTitle>
-            <DialogDescription>{verOs?.revisao || 'rev.00'}</DialogDescription>
-          </DialogHeader>
-          {verOs && (
-            <div className="space-y-3">
-              <div className="max-h-[40dvh] overflow-y-auto whitespace-pre-line rounded-lg bg-white p-4 text-sm text-slate-900">
-                <CabecalhoImpressao titulo="Ordem de Serviço de SST por função — FOR-SST-05 rev.00" />
-                <p className="mt-2 whitespace-pre-line">{verOs.texto}</p>
-              </div>
-              {nomeColab(verOs.funcao) !== '—' && (
-                <p className="text-xs text-slate-400">Assinada por: {nomeColab(verOs.funcao)}</p>
-              )}
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" className="border-slate-600" onClick={() => setVerOs(null)}>
-              Voltar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  )
-}
-
-function obrasFiltro(_funcoes: FuncaoSst[], _obraId: string) {
-  return []
-}
-
-function ObrasItens() {
-  return null
-}
-
-/* ------------------------------------------------------------------ */
-/* OS operacional                                                      */
-/* ------------------------------------------------------------------ */
-
-function BlocoOperacional({
-  obras,
-  aprs,
-  osOp,
-  funcoes,
-  nomeObra,
-  aoSalvar,
-}: {
-  obras: Obra[]
-  aprs: Apr[]
-  osOp: OsOperacional[]
-  funcoes: FuncaoSst[]
-  nomeObra: (id?: string) => string
-  aoSalvar: () => void
-}) {
-  const [modal, setModal] = useState(false)
-  const [obraId, setObraId] = useState('')
-  const [descricao, setDescricao] = useState('')
-  const [aprId, setAprId] = useState('')
-  const [responsavel, setResponsavel] = useState('')
-  const [equipamentos, setEquipamentos] = useState<string[]>([])
-  const [observacoes, setObservacoes] = useState('')
-  const [statusEditar, setStatusEditar] = useState<OsOperacional | null>(null)
-  const [novoStatus, setNovoStatus] = useState<StatusOs>('Aberta')
-  const [motivoSuspensao, setMotivoSuspensao] = useState('')
-
-  const aprsAprovadas = useMemo(() => aprs.filter((a) => a.status === 'Aprovada'), [aprs])
-
-  async function salvar() {
-    if (!obraId || !descricao.trim()) {
-      toast({ title: 'Selecione a obra e descreva a OS', variant: 'destructive' })
-      return
-    }
-    if (!aprId) {
-      toast({
-        title: 'APR vinculada obrigatória',
-        description: 'Emita e aprove uma APR antes da OS operacional.',
-        variant: 'destructive',
-      })
+  async function salvarOsOp() {
+    if (!opObra || !opDesc.trim()) {
+      toast({ title: 'Obra e descrição do serviço são obrigatórias', variant: 'destructive' })
       return
     }
     try {
+      const equips: EquipOs[] = opEquip.map((id) => {
+        const a = ativosNr12.find((x) => x.ativo.id === id)
+        return { ativo: id, descricao: a?.ativo.descricao || a?.ativo.codigo_caf || '' }
+      })
       await criarOsOperacional({
-        obra: obraId,
-        apr: aprId,
-        descricao: descricao.trim(),
-        responsavel: responsavel.trim(),
-        equipamentos: JSON.stringify(equipamentos),
-        observacoes: observacoes.trim(),
+        obra: opObra,
+        apr: opApr || undefined,
+        pt: opPt || undefined,
+        solicitante: opSolic.trim(),
+        local_frente: opLocal.trim(),
+        descricao_servico: opDesc.trim(),
+        data_prevista: opData || hojeISO(),
+        hora_inicio: opHoraIni,
+        hora_fim: opHoraFim,
+        equipe: JSON.stringify(
+          opEquipe.map((id) => {
+            const c = colabs.find((x) => x.id === id)
+            return { nome: c?.nome || id, funcao: '' }
+          }),
+        ),
+        equipamentos: JSON.stringify(equips),
+        materiais: opMateriais.trim(),
         status: 'Aberta',
+        fotos_antes: [],
+        fotos_depois: [],
       })
-      toast({ title: 'OS operacional criada', description: 'Status inicial: Aberta.' })
-      setModal(false)
-      aoSalvar()
+      toast({ title: 'OS operacional aberta' })
+      setModalOp(false)
+      void carregar()
     } catch (e) {
       toast({
-        title: 'Erro ao criar OS',
+        title: 'Erro ao abrir OS operacional',
         description: String((e as Error).message),
         variant: 'destructive',
       })
     }
   }
 
-  async function mudarStatus() {
-    if (!statusEditar) return
+  function alternarEquip(id: string, marcado: boolean) {
+    if (marcado) {
+      const st = ativosNr12.find((x) => x.ativo.id === id)
+      if (st?.bloqueado) {
+        toast({
+          title: 'Equipamento recusado (NR-12)',
+          description: st.motivo,
+          variant: 'destructive',
+        })
+        return
+      }
+      setOpEquip((x) => [...x, id])
+    } else {
+      setOpEquip((x) => x.filter((y) => y !== id))
+    }
+  }
+
+  async function confirmarAssinaturaOsFuncao(hash: string, quandoISO: string) {
+    if (!osAssinar) return
     try {
-      await atualizarOsOperacional(statusEditar.id, {
-        status: novoStatus,
-        motivo_suspensao: novoStatus === 'Suspensa' ? motivoSuspensao.trim() : '',
+      await assinarOsFuncao(osAssinar.id, {
+        assinada: true,
+        assinada_em: quandoISO,
+        assinatura_hash: hash,
       })
-      toast({ title: `OS agora ${novoStatus.toLowerCase()}` })
-      setStatusEditar(null)
-      aoSalvar()
+      toast({ title: 'OS por função assinada' })
+      setOsAssinar(null)
+      void carregar()
+    } catch (e) {
+      toast({
+        title: 'Erro ao assinar OS',
+        description: String((e as Error).message),
+        variant: 'destructive',
+      })
+    }
+  }
+
+  async function mudarStatus(os: OsOperacional, status: StatusOs) {
+    try {
+      await atualizarOsOperacional(os.id, {
+        status,
+        encerrada_em: status === 'Concluída' ? new Date().toISOString() : os.encerrada_em,
+      })
+      toast({ title: `OS ${os.codigo || ''} → ${status}` })
+      setOsDetalhe(null)
+      void carregar()
     } catch (e) {
       toast({
         title: 'Erro ao atualizar OS',
@@ -494,61 +368,194 @@ function BlocoOperacional({
     }
   }
 
-  return (
-    <div className="space-y-3">
-      <Button className="bg-sky-700 hover:bg-sky-600" onClick={() => setModal(true)}>
-        Nova OS operacional
-      </Button>
+  if (carregando) {
+    return <p className="text-sm text-slate-400">Carregando OS…</p>
+  }
 
-      {osOp.length === 0 ? (
-        <p className="text-sm text-slate-400">Nenhuma OS operacional registrada.</p>
-      ) : (
-        <div className="space-y-2">
-          {osOp.map((o) => (
-            <div key={o.id} className="rounded-lg border border-slate-700 bg-slate-900/60 p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium text-slate-100">{o.descricao}</span>
-                <SeloOs s={o.status as StatusOs} />
-                <span className="ml-auto text-xs text-slate-400">{nomeObra(o.obra)}</span>
-              </div>
-              <p className="mt-1 text-xs text-slate-400">
-                APR {aprs.find((a) => a.id === o.apr)?.codigo || '—'} · resp. {o.responsavel || '—'}
-                {o.motivo_suspensao ? ` · suspensa: ${o.motivo_suspensao}` : ''}
-              </p>
-              <div className="mt-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="border-slate-600"
-                  onClick={() => {
-                    setStatusEditar(o)
-                    setNovoStatus(o.status as StatusOs)
-                    setMotivoSuspensao('')
-                  }}
-                >
-                  Alterar status
-                </Button>
-              </div>
-            </div>
-          ))}
+  return (
+    <div className="space-y-4">
+      <CabecalhoSst
+        codigo="FOR-SST-05"
+        revisao="rev.00"
+        titulo="Ordem de Serviço (OS)"
+        subtitulo="OS por função (NR-1) e OS operacional por obra — equipamentos sujeitos ao NR-12"
+      />
+
+      {equipamentosBloqueados.length > 0 && (
+        <div className="rounded-lg border border-red-700 bg-red-950/50 p-3 text-sm text-red-200">
+          <strong>NR-12:</strong> {equipamentosBloqueados.length} equipamento(s) bloqueado(s) por
+          inspeção INAPTO — não podem entrar em OS:{' '}
+          {equipamentosBloqueados.map((b) => b.ativo.codigo_caf || b.ativo.descricao).join(', ')}.
         </div>
       )}
 
-      {/* modal nova OS operacional */}
-      <Dialog open={modal} onOpenChange={setModal}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button className="bg-sky-700 hover:bg-sky-600" onClick={abrirModalFuncao}>
+          OS por função
+        </Button>
+        <Button className="bg-emerald-700 hover:bg-emerald-600" onClick={abrirModalOp}>
+          OS operacional
+        </Button>
+        <div className="ml-auto flex items-center gap-2">
+          <Input
+            placeholder="Filtrar por função/serviço/código…"
+            className={cn(inputSst, 'w-56')}
+            value={filtroTexto}
+            onChange={(e) => setFiltroTexto(e.target.value)}
+          />
+          <Select value={filtroObra} onValueChange={setFiltroObra}>
+            <SelectTrigger className={cn(inputSst, 'w-56')}>
+              <SelectValue placeholder="Todas as obras" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as obras</SelectItem>
+              {obras.map((o) => (
+                <SelectItem key={o.id} value={o.id}>
+                  {o.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* -------- OS por função -------- */}
+      <CartaoSst titulo={`OS por função (${osFuncaoFiltradas.length})`}>
+        {osFuncaoFiltradas.length === 0 ? (
+          <p className="text-sm text-slate-400">
+            Nenhuma OS por função — crie uma por função/frente de trabalho (NR-1).
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {osFuncaoFiltradas.map((f) => (
+              <div key={f.id} className="rounded-lg border border-slate-700 bg-slate-900/60 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-100">
+                    {typeof f.funcao === 'string' ? f.funcao : f.funcao?.nome || '—'}
+                  </span>
+                  <Badge
+                    className={
+                      f.assinada
+                        ? 'border-green-700 bg-green-900/60 text-green-200'
+                        : 'border-amber-700 bg-amber-900/60 text-amber-200'
+                    }
+                  >
+                    {f.assinada ? 'Assinada' : 'Pendente de assinatura'}
+                  </Badge>
+                  <span className="ml-auto text-xs text-slate-400">
+                    {nomeObra(typeof f.obra === 'string' ? f.obra : f.obra?.id)} · v{f.versao} ·{' '}
+                    {f.revisao}
+                  </span>
+                </div>
+                <ul className="mt-1 list-disc pl-5 text-xs text-slate-400">
+                  {riscosDeTexto(f.riscos)
+                    .slice(0, 4)
+                    .map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                </ul>
+                {!f.assinada && (
+                  <Button
+                    size="sm"
+                    className="mt-2 bg-sky-700 hover:bg-sky-600"
+                    onClick={() => setOsAssinar(f)}
+                  >
+                    Assinar
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </CartaoSst>
+
+      {/* -------- OS operacional -------- */}
+      <CartaoSst titulo={`OS operacional (${osOpFiltradas.length})`}>
+        {osOpFiltradas.length === 0 ? (
+          <p className="text-sm text-slate-400">
+            Nenhuma OS operacional com esse filtro — abra uma por obra/serviço.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {osOpFiltradas.map((o) => (
+              <div key={o.id} className="rounded-lg border border-slate-700 bg-slate-900/60 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-sm text-sky-300">
+                    {o.codigo || o.id.slice(0, 6)}
+                  </span>
+                  <span className="font-medium text-slate-100">{o.descricao_servico}</span>
+                  <SeloOs s={o.status} />
+                  <span className="ml-auto text-xs text-slate-400">
+                    {nomeObra(typeof o.obra === 'string' ? o.obra : o.obra?.id)} ·{' '}
+                    {o.data_prevista
+                      ? o.data_prevista.slice(0, 10).split('-').reverse().join('/')
+                      : '—'}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-slate-400">
+                  {o.local_frente || '—'} · equipe{' '}
+                  {
+                    (typeof o.equipe === 'string' ? JSON.parse(o.equipe || '[]') : o.equipe || [])
+                      .length
+                  }{' '}
+                  · equipamentos{' '}
+                  {
+                    (typeof o.equipamentos === 'string'
+                      ? JSON.parse(o.equipamentos || '[]')
+                      : o.equipamentos || []
+                    ).length
+                  }
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-slate-600"
+                    onClick={() => setOsDetalhe(o)}
+                  >
+                    Detalhes
+                  </Button>
+                  {o.status !== 'Concluída' && o.status !== 'Cancelada' && (
+                    <>
+                      <Button
+                        size="sm"
+                        className="bg-emerald-700 hover:bg-emerald-600"
+                        onClick={() => void mudarStatus(o, 'Concluída')}
+                      >
+                        Concluir
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-red-800 text-red-300 hover:bg-red-950"
+                        onClick={() => void mudarStatus(o, 'Cancelada')}
+                      >
+                        Cancelar
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CartaoSst>
+
+      {/* -------- modal OS por função -------- */}
+      <Dialog open={modalFuncao} onOpenChange={setModalFuncao}>
         <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto border-slate-700 bg-slate-950">
           <DialogHeader>
-            <DialogTitle>Nova OS operacional</DialogTitle>
+            <DialogTitle>OS por função (NR-1)</DialogTitle>
             <DialogDescription>
-              APR vinculada obrigatória; equipamentos NR-12 inaptos são recusados.
+              Um por função — riscos, medidas, EPIs obrigatórios e procedimentos.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="grid gap-3 md:grid-cols-2">
               <div>
-                <RotuloSst htmlFor="oso-obra">Obra *</RotuloSst>
-                <Select value={obraId} onValueChange={setObraId}>
-                  <SelectTrigger id="oso-obra" className={inputSst}>
+                <RotuloSst htmlFor="osf-obra">Obra *</RotuloSst>
+                <Select value={funObra} onValueChange={setFunObra}>
+                  <SelectTrigger id="osf-obra" className={inputSst}>
                     <SelectValue placeholder="Selecione…" />
                   </SelectTrigger>
                   <SelectContent>
@@ -561,123 +568,451 @@ function BlocoOperacional({
                 </Select>
               </div>
               <div>
-                <RotuloSst htmlFor="oso-apr">APR vinculada *</RotuloSst>
-                <Select value={aprId} onValueChange={setAprId}>
-                  <SelectTrigger id="oso-apr" className={inputSst}>
-                    <SelectValue placeholder="Selecione…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {aprsAprovadas.map((a) => (
-                      <SelectItem key={a.id} value={a.id}>
-                        {a.codigo} — {a.atividade}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="md:col-span-2">
-                <RotuloSst htmlFor="oso-desc">Descrição *</RotuloSst>
+                <RotuloSst htmlFor="osf-nome">Função *</RotuloSst>
                 <Input
-                  id="oso-desc"
+                  id="osf-nome"
                   className={inputSst}
-                  value={descricao}
-                  onChange={(e) => setDescricao(e.target.value)}
-                />
-              </div>
-              <div>
-                <RotuloSst htmlFor="oso-resp">Responsável</RotuloSst>
-                <Input
-                  id="oso-resp"
-                  className={inputSst}
-                  value={responsavel}
-                  onChange={(e) => setResponsavel(e.target.value)}
-                />
-              </div>
-              <div className="md:col-span-2">
-                <RotuloSst>Equipamentos (NR-12)</RotuloSst>
-                <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-slate-700 p-2">
-                  {funcoes.length === 0 && (
-                    <p className="text-xs text-slate-400">
-                      Carregue equipamentos na aba Equipamentos.
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="md:col-span-2">
-                <RotuloSst htmlFor="oso-obs">Observações</RotuloSst>
-                <Textarea
-                  id="oso-obs"
-                  className={inputSst}
-                  rows={2}
-                  value={observacoes}
-                  onChange={(e) => setObservacoes(e.target.value)}
+                  value={funNome}
+                  onChange={(e) => setFunNome(e.target.value)}
+                  placeholder="Ex.: Eletricista de obra"
                 />
               </div>
             </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" className="border-slate-600" onClick={() => setModal(false)}>
-              Cancelar
-            </Button>
-            <Button className="bg-emerald-700 hover:bg-emerald-600" onClick={() => void salvar()}>
-              Salvar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* modal status */}
-      <Dialog open={!!statusEditar} onOpenChange={(v) => !v && setStatusEditar(null)}>
-        <DialogContent className="max-w-md border-slate-700 bg-slate-950">
-          <DialogHeader>
-            <DialogTitle>Alterar status da OS</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
             <div>
-              <RotuloSst htmlFor="oso-status">Status</RotuloSst>
-              <Select value={novoStatus} onValueChange={(v) => setNovoStatus(v as StatusOs)}>
-                <SelectTrigger id="oso-status" className={inputSst}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {STATUS_OS.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <RotuloSst htmlFor="osf-riscos">Riscos da função *</RotuloSst>
+              <Textarea
+                id="osf-riscos"
+                className={inputSst}
+                rows={3}
+                placeholder="Um por linha"
+                value={funRiscos}
+                onChange={(e) => setFunRiscos(e.target.value)}
+              />
             </div>
-            {novoStatus === 'Suspensa' && (
-              <div>
-                <RotuloSst htmlFor="oso-susp">Motivo da suspensão *</RotuloSst>
-                <Textarea
-                  id="oso-susp"
-                  className={inputSst}
-                  rows={2}
-                  value={motivoSuspensao}
-                  onChange={(e) => setMotivoSuspensao(e.target.value)}
-                />
-              </div>
-            )}
+            <div>
+              <RotuloSst htmlFor="osf-medidas">Medidas de prevenção</RotuloSst>
+              <Textarea
+                id="osf-medidas"
+                className={inputSst}
+                rows={3}
+                placeholder="Uma por linha"
+                value={funMedidas}
+                onChange={(e) => setFunMedidas(e.target.value)}
+              />
+            </div>
+            <div>
+              <RotuloSst htmlFor="osf-epis">EPIs obrigatórios *</RotuloSst>
+              <Textarea
+                id="osf-epis"
+                className={inputSst}
+                rows={3}
+                placeholder="Um por linha (descrição)"
+                value={funEpis}
+                onChange={(e) => setFunEpis(e.target.value)}
+              />
+            </div>
+            <div>
+              <RotuloSst htmlFor="osf-proced">Procedimentos</RotuloSst>
+              <Textarea
+                id="osf-proced"
+                className={inputSst}
+                rows={2}
+                placeholder="Um por linha"
+                value={funProced}
+                onChange={(e) => setFunProced(e.target.value)}
+              />
+            </div>
           </div>
           <DialogFooter>
             <Button
               variant="outline"
               className="border-slate-600"
-              onClick={() => setStatusEditar(null)}
+              onClick={() => setModalFuncao(false)}
+            >
+              Cancelar
+            </Button>
+            <Button className="bg-sky-700 hover:bg-sky-600" onClick={() => void salvarOsFuncao()}>
+              Salvar OS
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* -------- modal OS operacional -------- */}
+      <Dialog open={modalOp} onOpenChange={setModalOp}>
+        <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto border-slate-700 bg-slate-950">
+          <DialogHeader>
+            <DialogTitle>OS operacional</DialogTitle>
+            <DialogDescription>
+              Por obra/serviço, com APR/PT vinculados, equipe e equipamentos (NR-12).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid gap-3 md:grid-cols-2">
+              <div>
+                <RotuloSst htmlFor="osp-obra">Obra *</RotuloSst>
+                <Select
+                  value={opObra}
+                  onValueChange={(v) => {
+                    setOpObra(v)
+                    setOpApr('')
+                    setOpPt('')
+                  }}
+                >
+                  <SelectTrigger id="osp-obra" className={inputSst}>
+                    <SelectValue placeholder="Selecione…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {obras.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>
+                        {o.nome}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <RotuloSst htmlFor="osp-apr">APR vinculada</RotuloSst>
+                <Select value={opApr} onValueChange={setOpApr}>
+                  <SelectTrigger id="osp-apr" className={inputSst}>
+                    <SelectValue placeholder="Opcional…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {aprsAprovadas
+                      .filter(
+                        (a) =>
+                          !opObra || (typeof a.obra === 'string' ? a.obra : a.obra?.id) === opObra,
+                      )
+                      .map((a) => (
+                        <SelectItem key={a.id} value={a.id}>
+                          {a.codigo} — {a.descricao_atividade}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <RotuloSst htmlFor="osp-pt">PT vinculada</RotuloSst>
+                <Select value={opPt} onValueChange={setOpPt}>
+                  <SelectTrigger id="osp-pt" className={inputSst}>
+                    <SelectValue placeholder="Opcional…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {pts
+                      .filter(
+                        (p) =>
+                          p.status === 'Aberta' &&
+                          (!opObra ||
+                            (typeof p.obra === 'string' ? p.obra : p.obra?.id) === opObra),
+                      )
+                      .map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.numero || p.id.slice(0, 6)} — {p.tipo}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <RotuloSst htmlFor="osp-solic">Solicitante</RotuloSst>
+                <Input
+                  id="osp-solic"
+                  className={inputSst}
+                  value={opSolic}
+                  onChange={(e) => setOpSolic(e.target.value)}
+                />
+              </div>
+              <div>
+                <RotuloSst htmlFor="osp-local">Local / frente</RotuloSst>
+                <Input
+                  id="osp-local"
+                  className={inputSst}
+                  value={opLocal}
+                  onChange={(e) => setOpLocal(e.target.value)}
+                />
+              </div>
+              <div>
+                <RotuloSst htmlFor="osp-data">Data prevista</RotuloSst>
+                <Input
+                  id="osp-data"
+                  type="date"
+                  className={inputSst}
+                  value={opData}
+                  onChange={(e) => setOpData(e.target.value)}
+                />
+              </div>
+              <div>
+                <RotuloSst htmlFor="osp-hi">Hora início</RotuloSst>
+                <Input
+                  id="osp-hi"
+                  type="time"
+                  className={inputSst}
+                  value={opHoraIni}
+                  onChange={(e) => setOpHoraIni(e.target.value)}
+                />
+              </div>
+              <div>
+                <RotuloSst htmlFor="osp-hf">Hora fim</RotuloSst>
+                <Input
+                  id="osp-hf"
+                  type="time"
+                  className={inputSst}
+                  value={opHoraFim}
+                  onChange={(e) => setOpHoraFim(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div>
+              <RotuloSst htmlFor="osp-desc">Descrição do serviço *</RotuloSst>
+              <Textarea
+                id="osp-desc"
+                className={inputSst}
+                rows={2}
+                value={opDesc}
+                onChange={(e) => setOpDesc(e.target.value)}
+              />
+            </div>
+            <div>
+              <RotuloSst htmlFor="osp-mat">Materiais</RotuloSst>
+              <Textarea
+                id="osp-mat"
+                className={inputSst}
+                rows={2}
+                value={opMateriais}
+                onChange={(e) => setOpMateriais(e.target.value)}
+              />
+            </div>
+
+            {/* equipe */}
+            <div>
+              <RotuloSst>Equipe</RotuloSst>
+              <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-slate-700 p-2">
+                {colabs.length === 0 && (
+                  <p className="text-xs text-slate-400">Nenhum colaborador SST cadastrado.</p>
+                )}
+                {colabs.map((c) => (
+                  <label key={c.id} className="flex items-center gap-2 text-sm text-slate-200">
+                    <Checkbox
+                      checked={opEquipe.includes(c.id)}
+                      onCheckedChange={() =>
+                        setOpEquipe((x) =>
+                          x.includes(c.id) ? x.filter((y) => y !== c.id) : [...x, c.id],
+                        )
+                      }
+                    />
+                    <span>{c.nome}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* equipamentos — NR-12 */}
+            <div>
+              <RotuloSst>Equipamentos (bloqueados por NR-12 são recusados)</RotuloSst>
+              <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-slate-700 p-2">
+                {ativosNr12.length === 0 && (
+                  <p className="text-xs text-slate-400">Nenhum equipamento cadastrado.</p>
+                )}
+                {ativosNr12.map((s) => (
+                  <label
+                    key={s.ativo.id}
+                    className={cn(
+                      'flex items-center gap-2 text-sm',
+                      s.bloqueado ? 'text-red-300' : 'text-slate-200',
+                    )}
+                  >
+                    <Checkbox
+                      checked={opEquip.includes(s.ativo.id)}
+                      disabled={s.bloqueado}
+                      onCheckedChange={(v) => alternarEquip(s.ativo.id, !!v)}
+                    />
+                    <span>
+                      {s.ativo.codigo_caf || '—'} — {s.ativo.descricao}
+                    </span>
+                    {s.bloqueado && (
+                      <Badge className="border-red-700 bg-red-900/60 text-red-200">
+                        NR-12 bloqueado
+                      </Badge>
+                    )}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className="border-slate-600"
+              onClick={() => setModalOp(false)}
             >
               Cancelar
             </Button>
             <Button
               className="bg-emerald-700 hover:bg-emerald-600"
-              onClick={() => void mudarStatus()}
+              onClick={() => void salvarOsOp()}
             >
-              Confirmar
+              Abrir OS
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* -------- assinatura OS por função -------- */}
+      <Dialog open={!!osAssinar} onOpenChange={(v) => !v && setOsAssinar(null)}>
+        <DialogContent className="max-w-xl border-slate-700 bg-slate-950">
+          <DialogHeader>
+            <DialogTitle>
+              Assinar OS —{' '}
+              {osAssinar
+                ? typeof osAssinar.funcao === 'string'
+                  ? osAssinar.funcao
+                  : osAssinar.funcao?.nome
+                : ''}
+            </DialogTitle>
+            <DialogDescription>
+              O colaborador assina a OS da sua função (hash do documento registrado).
+            </DialogDescription>
+          </DialogHeader>
+          {osAssinar && (
+            <AssinaturaSst
+              rotulo="Assinatura da OS"
+              dono={
+                typeof osAssinar.funcao === 'string'
+                  ? osAssinar.funcao
+                  : osAssinar.funcao?.nome || ''
+              }
+              resumoDocumento={`OS-FUNCAO|${osAssinar.id}|${osAssinar.funcao}|${osAssinar.versao}|${osAssinar.revisao}`}
+              onAssinar={(r) => void confirmarAssinaturaOsFuncao(r.hash, r.quandoISO)}
+            />
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className="border-slate-600"
+              onClick={() => setOsAssinar(null)}
+            >
+              Voltar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* -------- detalhe OS operacional -------- */}
+      <Dialog open={!!osDetalhe} onOpenChange={(v) => !v && setOsDetalhe(null)}>
+        <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto border-slate-700 bg-slate-950">
+          <DialogHeader>
+            <DialogTitle>OS {osDetalhe?.codigo || osDetalhe?.id.slice(0, 6)}</DialogTitle>
+            <DialogDescription>{osDetalhe?.descricao_servico}</DialogDescription>
+          </DialogHeader>
+          {osDetalhe && (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-slate-700 p-3 text-sm text-slate-300">
+                <p>
+                  <strong>Obra:</strong>{' '}
+                  {nomeObra(
+                    typeof osDetalhe.obra === 'string' ? osDetalhe.obra : osDetalhe.obra?.id,
+                  )}
+                </p>
+                <p>
+                  <strong>Solicitante:</strong> {osDetalhe.solicitante || '—'} ·{' '}
+                  <strong>Local:</strong> {osDetalhe.local_frente || '—'}
+                </p>
+                <p>
+                  <strong>Prevista:</strong> {osDetalhe.data_prevista || '—'} de{' '}
+                  {osDetalhe.hora_inicio || '—'} a {osDetalhe.hora_fim || '—'} ·{' '}
+                  <strong>Status:</strong> {osDetalhe.status}
+                </p>
+                <p>
+                  <strong>APR:</strong>{' '}
+                  {aprs.find(
+                    (a) =>
+                      a.id ===
+                      (typeof osDetalhe.apr === 'string' ? osDetalhe.apr : osDetalhe.apr?.id),
+                  )?.codigo || '—'}{' '}
+                  · <strong>PT:</strong>{' '}
+                  {typeof osDetalhe.pt === 'string'
+                    ? pts.find((p) => p.id === osDetalhe.pt)?.numero || '—'
+                    : osDetalhe.pt?.codigo || '—'}
+                </p>
+                {osDetalhe.materiais && (
+                  <p className="mt-1 whitespace-pre-line text-xs text-slate-400">
+                    {osDetalhe.materiais}
+                  </p>
+                )}
+              </div>
+              <div>
+                <RotuloSst>Equipe</RotuloSst>
+                <ul className="list-disc pl-5 text-sm text-slate-200">
+                  {(typeof osDetalhe.equipe === 'string'
+                    ? (JSON.parse(osDetalhe.equipe || '[]') as { nome: string }[])
+                    : osDetalhe.equipe || []
+                  ).map((m, i) => (
+                    <li key={i}>{m.nome}</li>
+                  ))}
+                  {(typeof osDetalhe.equipe === 'string'
+                    ? (JSON.parse(osDetalhe.equipe || '[]') as unknown[])
+                    : osDetalhe.equipe || []
+                  ).length === 0 && <li className="text-slate-400">Nenhum.</li>}
+                </ul>
+              </div>
+              <div>
+                <RotuloSst>Equipamentos</RotuloSst>
+                <ul className="list-disc pl-5 text-sm text-slate-200">
+                  {(typeof osDetalhe.equipamentos === 'string'
+                    ? (JSON.parse(osDetalhe.equipamentos || '[]') as EquipOs[])
+                    : (osDetalhe.equipamentos as EquipOs[]) || []
+                  ).map((e, i) => (
+                    <li key={i}>
+                      {e.descricao ||
+                        ativosNr12.find(
+                          (x) =>
+                            x.ativo.id === (typeof e.ativo === 'string' ? e.ativo : e.ativo?.id),
+                        )?.ativo.descricao ||
+                        '—'}
+                    </li>
+                  ))}
+                  {(typeof osDetalhe.equipamentos === 'string'
+                    ? (JSON.parse(osDetalhe.equipamentos || '[]') as unknown[])
+                    : (osDetalhe.equipamentos as unknown[]) || []
+                  ).length === 0 && <li className="text-slate-400">Nenhum.</li>}
+                </ul>
+              </div>
+              <div>
+                <RotuloSst>Mudar status</RotuloSst>
+                <Select
+                  value={osDetalhe.status}
+                  onValueChange={(v) => void mudarStatus(osDetalhe, v as StatusOs)}
+                >
+                  <SelectTrigger className={inputSst}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STATUS_OS.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className="border-slate-600"
+              onClick={() => setOsDetalhe(null)}
+            >
+              Voltar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <p className="hidden">
+        <Label>OS</Label>
+      </p>
     </div>
   )
 }
