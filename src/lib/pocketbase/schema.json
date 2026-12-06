@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T20:09:53.937Z",
+  "generatedAt": "2026-12-06T20:32:19.862Z",
   "collections": [
     {
       "name": "users",
@@ -6345,6 +6345,934 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_sst_audit ON sst_audit_log (colecao, registro_id)"]
+    },
+    {
+      "name": "sst_apr_modelo",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "servico",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao_atividade",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ambiente",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "etapas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "epis_requeridos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "epcs_requeridos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "riscos_check",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "interferencia_terceiros",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "at",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_sst_apr_modelo_serv ON sst_apr_modelo (servico)"]
+    },
+    {
+      "name": "sst_apr",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "numero",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "codigo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "revisao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "modelo",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sst_apr_modelo"
+        },
+        {
+          "name": "solicitante",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cliente",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "coordenacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_hora_inicio",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "setor_frente",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Planejada", "Emergencial"]
+        },
+        {
+          "name": "descricao_atividade",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ambiente",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "etapas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "riscos_check",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "epis_requeridos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "epcs_requeridos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "o_que_devo_fazer",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "interferencia",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "autorizados",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Pendente", "Aprovada", "Recusada", "Expirada", "Cancelada"]
+        },
+        {
+          "name": "valida_ate",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "risco_maximo",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "aprovado_por_seg",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "aprovado_por_lider",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "aprovado_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "motivo_recusa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cancelada",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cancelamento_justificativa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "os_vinculada",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sst_os_operacional"
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst_apr_obra ON sst_apr (obra, numero)"]
+    },
+    {
+      "name": "sst_os_funcao",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "funcao",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sst_funcao"
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "versao",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "revisao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "riscos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "medidas_prevencao",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "epis_obrigatorios",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "procedimentos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "proibicoes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "emergencia",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "consequencias",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinada",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_hash",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst_osfun_funcao ON sst_os_funcao (funcao)"]
+    },
+    {
+      "name": "sst_os_operacional",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "numero",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "codigo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "revisao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "solicitante",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "local_frente",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "descricao_servico",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_prevista",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "hora_inicio",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "hora_fim",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "equipe",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "equipamentos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "materiais",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Aberta", "Em execução", "Suspensa", "Concluída", "Cancelada"]
+        },
+        {
+          "name": "fotos_antes",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fotos_depois",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "encerrada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_encerramento",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "motivo_suspensao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "apr",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sst_apr"
+        },
+        {
+          "name": "pt",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sst_pt"
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst_osop_obra ON sst_os_operacional (obra, numero)"]
+    },
+    {
+      "name": "sst_pt",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "numero",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "codigo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "revisao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "Altura (NR-35)",
+            "Espaço confinado (NR-33)",
+            "Escavação",
+            "Eletricidade (NR-10)",
+            "Trabalho a quente",
+            "Içamento de carga",
+            "Outros"
+          ]
+        },
+        {
+          "name": "apr",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sst_apr"
+        },
+        {
+          "name": "empresa_executante",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sst_empresa"
+        },
+        {
+          "name": "setor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "hora_inicio",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "hora_fim",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "epis",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "epcs",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "emitente",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel_equipe",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "telefones_emergencia",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "executantes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "versos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Aberta", "Fechada", "Expirada", "Cancelada"]
+        },
+        {
+          "name": "fechada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fechamento_motivo",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "Conclusão",
+            "Expiração",
+            "Cancelamento por condições adversas",
+            "Irregularidades"
+          ]
+        },
+        {
+          "name": "fechamento_irregularidades",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fechamento_responsavel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_responsavel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst_pt_obra ON sst_pt (obra, numero)"]
+    },
+    {
+      "name": "sst_pt_executante",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "pt",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sst_pt"
+        },
+        {
+          "name": "colaborador",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sst_colaborador"
+        },
+        {
+          "name": "aptidao_esp",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_sst_ptexec_un ON sst_pt_executante (pt, colaborador)"]
+    },
+    {
+      "name": "sst_inspecao_canteiro",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "area",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "Áreas de vivência (NR-24)",
+            "Proteções coletivas",
+            "Andaimes",
+            "Escadas",
+            "Escavações",
+            "Instalações elétricas provisórias",
+            "Combate a incêndio"
+          ]
+        },
+        {
+          "name": "inspetor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "itens",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conforme",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fotos",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst_inspc_obra ON sst_inspecao_canteiro (obra, data)"]
     }
   ]
 }
