@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T18:08:19.957Z",
+  "generatedAt": "2026-12-06T18:25:57.366Z",
   "collections": [
     {
       "name": "users",
@@ -5200,6 +5200,1151 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_alm_hist_alvo ON alm_historico (alvo_tipo, alvo_id)"]
+    },
+    {
+      "name": "sst_empresa",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Própria", "Subempreiteiro"]
+        },
+        {
+          "name": "cnpj",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contato",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "telefone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "docs",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "obs",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_sst_empresa_nome ON sst_empresa (nome)"]
+    },
+    {
+      "name": "sst_funcao",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "epis_obrigatorios",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "treinamentos_obrigatorios",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_sst_funcao_nome ON sst_funcao (nome)"]
+    },
+    {
+      "name": "sst_epi_catalogo",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "fabricante",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ca",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ca_validade",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vida_util_dias",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tamanho",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "custo",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "estoque_minimo",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_sst_epi_cat_desc ON sst_epi_catalogo (descricao)"]
+    },
+    {
+      "name": "sst_colaborador",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "cpf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "matricula",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "funcao",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sst_funcao"
+        },
+        {
+          "name": "empresa",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sst_empresa"
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "admissao",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "situacao",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Ativo", "Afastado", "Férias", "Desligado"]
+        },
+        {
+          "name": "foto",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contato_emergencia",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tamanho_uniforme",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tamanho_calcado",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "aso_validade",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "treinamento_validade",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "os_assinada",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_sst_colab_nome ON sst_colaborador (nome)",
+        "CREATE INDEX idx_sst_colab_obra ON sst_colaborador (obra)"
+      ]
+    },
+    {
+      "name": "sst_efetivo_diario",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "clima",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Sol", "Nublado", "Chuva", "Chuva forte", "Vento"]
+        },
+        {
+          "name": "frente",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "itens",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "homem_hora",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_sst_efetivo_un ON sst_efetivo_diario (obra, data, frente)"
+      ]
+    },
+    {
+      "name": "sst_dds_tema",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "titulo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "critico",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_sst_dds_tema_titulo ON sst_dds_tema (titulo)"]
+    },
+    {
+      "name": "sst_dds",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "hora",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "encarregado",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "condutor",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "condutor_funcao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duracao_min",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tema",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sst_dds_tema"
+        },
+        {
+          "name": "tema_critico",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "material_usado",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "desenvolvimento",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "presencas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "participantes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fotos",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_condutor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinada",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_hash",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "geoloc",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cancelado",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cancelamento_justificativa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "substitui",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sst_dds"
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst_dds_obra_data ON sst_dds (obra, data)"]
+    },
+    {
+      "name": "sst_epi_entrega",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "colaborador",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sst_colaborador"
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "catalogo",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sst_epi_catalogo"
+        },
+        {
+          "name": "quantidade",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "motivo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Admissão", "Troca por desgaste", "Perda", "Dano", "Mudança de função"]
+        },
+        {
+          "name": "ca",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ca_validade",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Ativa", "Devolvida"]
+        },
+        {
+          "name": "devolucao_data",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "devolucao_estado",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinada",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_hash",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "geoloc",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst_entrega_colab ON sst_epi_entrega (colaborador)"]
+    },
+    {
+      "name": "sst_epi_termo",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "colaborador",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sst_colaborador"
+        },
+        {
+          "name": "texto",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "revisao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinada",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_hash",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "versao",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "termo_original",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cancelado",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cancelamento_justificativa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cancelado_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst_termo_colab ON sst_epi_termo (colaborador)"]
+    },
+    {
+      "name": "sst_epi_estoque_mov",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "catalogo",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sst_epi_catalogo"
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Entrada", "Saída"]
+        },
+        {
+          "name": "quantidade",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "documento",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst_epi_mov ON sst_epi_estoque_mov (catalogo, obra)"]
+    },
+    {
+      "name": "sst_param_normativo",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "norma",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "item",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "unidade",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vigencia_inicio",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vigencia_fim",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fonte",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_sst_param_un ON sst_param_normativo (norma, item)"]
+    },
+    {
+      "name": "sst_pin",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "dono",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "pin",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_sst_pin_dono ON sst_pin (dono)"]
+    },
+    {
+      "name": "sst_audit_log",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "colecao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "registro_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "acao",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["criar", "editar", "cancelar"]
+        },
+        {
+          "name": "quem",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "o_que",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_anterior",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_novo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst_audit ON sst_audit_log (colecao, registro_id)"]
     }
   ]
 }

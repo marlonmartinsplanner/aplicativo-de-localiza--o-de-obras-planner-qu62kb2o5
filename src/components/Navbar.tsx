@@ -12,6 +12,7 @@ import {
   Wrench,
   BadgeCheck,
   Package,
+  ShieldCheck,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -46,6 +47,7 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
     { label: 'Equipamentos', path: '/equipamentos', icon: Wrench },
     { label: 'Qualidade', path: '/qualidade', icon: BadgeCheck },
     { label: 'Almoxarifado', path: '/almoxarifado', icon: Package },
+    { label: 'Segurança', path: '/seguranca', icon: ShieldCheck },
     { label: 'Auditoria', path: '/auditoria', icon: ClipboardList },
   ]
 
