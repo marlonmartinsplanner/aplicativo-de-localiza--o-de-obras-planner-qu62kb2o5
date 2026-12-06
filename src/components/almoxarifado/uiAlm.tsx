@@ -24,7 +24,8 @@ export {
   baixarCsv,
   ALTURA_CAMPO,
 } from '@/components/equipamentos/uiEquip'
-import { Carregando as CarregandoEquip } from '@/components/equipamentos/uiEquip'
+import { Carregando as CarregandoEquip, baixarCsv } from '@/components/equipamentos/uiEquip'
+// baixarCsv também reexportado acima para o kit do módulo
 
 export function Carregando({ rotulo }: { rotulo?: string }) {
   return (

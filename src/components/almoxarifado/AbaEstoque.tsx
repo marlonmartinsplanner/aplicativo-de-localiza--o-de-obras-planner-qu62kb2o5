@@ -185,9 +185,7 @@ export default function AbaEstoque() {
         ))}
       </div>
 
-      {filtradas.length === 0 && (
-        <Vazio rotulo="Nenhum material encontrado com os filtros atuais." />
-      )}
+      {filtradas.length === 0 && <Vazio>Nenhum material encontrado com os filtros atuais.</Vazio>}
 
       {/* Tabela em telas maiores */}
       <div className="hidden lg:block">

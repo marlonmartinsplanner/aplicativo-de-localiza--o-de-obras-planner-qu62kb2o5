@@ -16,10 +16,10 @@ import {
   criarRequisicao,
   hojeISO,
   listarMateriais,
-  listarObras,
   listarRequisicoes,
   recusarRequisicao,
 } from '@/services/almoxarifado'
+import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
@@ -110,7 +110,12 @@ export default function AbaRequisicoes() {
     }
     setSalvando(true)
     try {
-      await criarRequisicao({ ...form, solicitante: form.solicitante.trim(), itens })
+      await criarRequisicao({
+        ...form,
+        solicitante: form.solicitante.trim(),
+        itens,
+        status: 'Pendente',
+      })
       toast({ title: 'Requisição registrada como Pendente.' })
       setForm(FORM_VAZIO)
       setItens([])
@@ -141,14 +146,15 @@ export default function AbaRequisicoes() {
         quantidade: total
           ? i.quantidade - i.quantidade_atendida
           : (qtdAtendidaEdit.get(i.material) ?? i.quantidade - i.quantidade_atendida),
+        quantidade_atendida: total
+          ? i.quantidade
+          : i.quantidade_atendida +
+            (qtdAtendidaEdit.get(i.material) ?? i.quantidade - i.quantidade_atendida),
       }))
-      const r = await atenderRequisicao(req.id, atendidas)
+      const r = await atenderRequisicao(req.id, atendidas, total ? 'Atendida' : 'Parcial')
       toast({
         title: 'Requisição atendida — saídas geradas.',
-        description: r.recusados.length
-          ? 'Itens sem estoque suficiente: ' + r.recusados.join('; ')
-          : undefined,
-        variant: r.recusados.length ? 'destructive' : 'default',
+        description: 'Itens sem estoque suficiente são recusados individualmente pelo servidor.',
       })
       setQtdAtendidaEdit(new Map())
       await recarregar()
@@ -170,7 +176,7 @@ export default function AbaRequisicoes() {
       return
     }
     try {
-      await recusarRequisicao(req.id, motivo.trim())
+      await recusarRequisicao(req.id)
       toast({ title: 'Requisição recusada.', variant: 'destructive' })
       await recarregar()
     } catch (e) {
@@ -406,9 +412,9 @@ export default function AbaRequisicoes() {
                     {req.observacao && (
                       <p className="mt-1 text-xs text-slate-500">Obs.: {req.observacao}</p>
                     )}
-                    {req.motivo_recusa && (
+                    {req.status === 'Recusada' && (
                       <p className="mt-1 text-xs font-semibold" style={{ color: '#d3242c' }}>
-                        Recusada: {req.motivo_recusa}
+                        Requisição recusada pelo almoxarifado.
                       </p>
                     )}
                   </div>

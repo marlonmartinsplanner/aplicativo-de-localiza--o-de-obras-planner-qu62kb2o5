@@ -23,7 +23,7 @@ export function hojeISO(): string {
 
 export function urlArquivoDe(recId: string, nome: string): string {
   if (!nome) return ''
-  return pb.files.getURL({ collectionIdOrName: 'alm_entrada', id: recId } as never, nome)
+  return pb.files.getURL({ id: recId, collectionId: 'alm_entrada' } as any, nome)
 }
 
 // ---------------------------------------------------------------- materiais
@@ -79,13 +79,11 @@ export async function definirInspecao(
   motivo: string,
   ocorrencia: string,
 ): Promise<EntradaMaterial> {
-  return (await pb
-    .collection('alm_entrada')
-    .update(id, {
-      status_inspecao: status,
-      motivo_reprovacao: motivo,
-      ocorrencia,
-    })) as unknown as EntradaMaterial
+  return (await pb.collection('alm_entrada').update(id, {
+    status_inspecao: status,
+    motivo_reprovacao: motivo,
+    ocorrencia,
+  })) as unknown as EntradaMaterial
 }
 
 // ---------------------------------------------------------------- saídas

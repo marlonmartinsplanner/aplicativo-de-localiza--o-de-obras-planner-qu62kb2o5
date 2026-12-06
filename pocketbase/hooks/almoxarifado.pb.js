@@ -3,131 +3,74 @@
 //  - alm_entrada create: status Pendente/Reprovado não mexe no estoque; a
 //    transição para Aprovado (create ou update) SOMA. Reprovado registra
 //    ocorrência textual obrigatória.
-//  - alm_saida create: valida estoque e SUBTRAI (se rejeitou, throw 400).
+//  - alm_saida create: valida estoque e SUBTRAI (se rejeitou, throw 400);
+//    update bloqueado; delete devolve o saldo ao estoque.
 //  - atender requisição (itens com quantidade_atendida) gera as saídas
 //    correspondentes via transição de status para Atendida/Parcial.
-//  - trilha de auditoria em alm_historico; idempotente (checa trilha antes).
+//  - trilha de auditoria em alm_historico; idempotente (checa a trilha antes).
 //
-// Padrão goja do projeto (qualidade.pb.js): sem imports ESM, APIs PB v1.
+// Runtime goja do PocketBase: callbacks rodam em pool próprio — TODA a lógica
+// fica inline dentro de cada callback (sem funções/const de topo).
 
-function almNomeUsuario(e) {
-  try {
-    return e.requestInfo().auth?.name || e.requestInfo().auth?.email || 'sistema'
-  } catch (_) {
-    return 'sistema'
-  }
-}
-
-function almAuditar(app, alvoTipo, alvoId, usuario, detalhe) {
-  try {
-    // idempotência: não grava o mesmo detalhe duas vezes para o mesmo alvo
-    const duplicado = app.findRecordsByFilter(
-      'alm_historico',
-      'alvo_id = {:id} && detalhe = {:d}',
-      '',
-      1,
-      0,
-      {
-        id: alvoId,
-        d: detalhe,
-      },
-    ).length
-    if (duplicado > 0) return
-    const hist = new Record(app.findCollectionByNameOrId('alm_historico'))
-    hist.set('alvo_tipo', alvoTipo)
-    hist.set('alvo_id', alvoId)
-    hist.set('usuario', usuario)
-    hist.set('detalhe', detalhe)
-    app.save(hist)
-  } catch (err) {
-    console.log('[almoxarifado] falha de auditoria: ' + err)
-  }
-}
-
-function almMaterial(app, id) {
-  return app.findRecordById('alm_material', id)
-}
-
-function almSaidaJaContabilizada(app, saidaId) {
-  return (
-    app.findRecordsByFilter(
-      'alm_historico',
-      "alvo_tipo = 'Saída' && alvo_id = {:id} && detalhe ~ 'baixou'",
-      '',
-      1,
-      0,
-      { id: saidaId },
-    ).length > 0
-  )
-}
-
-function almBaixarEstoque(app, materialId, qtd, saidaId, usuario) {
-  const mat = almMaterial(app, materialId)
-  const atual = mat.getFloat('estoque_atual') || 0
-  if (qtd > atual + 0.0001) {
-    throw new BadRequestError(
-      'Estoque insuficiente: ' +
-        mat.getString('descricao') +
-        ' tem ' +
-        atual +
-        ' em estoque (pedido ' +
-        qtd +
-        ').',
-    )
-  }
-  mat.set('estoque_atual', Math.max(0, atual - qtd))
-  app.save(mat)
-  almAuditar(
-    app,
-    'Material',
-    mat.getId(),
-    usuario,
-    'Saída ' + saidaId + ' baixou ' + qtd + ' (restou ' + mat.getFloat('estoque_atual') + ')',
-  )
-}
-
-function almEntradaAprovadaSomar(app, entrada, usuario, via) {
-  const mat = almMaterial(app, entrada.getString('material'))
-  const qtd = entrada.getFloat('quantidade') || 0
-  const detalhe = 'Entrada ' + entrada.getId() + ' (' + via + ') somou ' + qtd
-  const jaTem =
-    app.findRecordsByFilter(
-      'alm_historico',
-      "alvo_tipo = 'Material' && alvo_id = {:id} && detalhe = {:d}",
-      '',
-      1,
-      0,
-      { id: mat.getId(), d: detalhe },
-    ).length > 0
-  if (jaTem) return
-  mat.set('estoque_atual', (mat.getFloat('estoque_atual') || 0) + qtd)
-  app.save(mat)
-  almAuditar(app, 'Material', mat.getId(), usuario, detalhe)
-}
-
-// ---------------------------------------------------------------- entrada
 onRecordCreate(
   'alm_entrada',
   (e) => {
     const app = e.app
-    const usuario = almNomeUsuario(e)
+    let usuario = 'sistema'
+    try {
+      usuario = e.requestInfo().auth?.name || e.requestInfo().auth?.email || 'sistema'
+    } catch (_) {}
     const status = e.record.getString('status_inspecao') || 'Pendente'
-    if (status === 'Aprovado')
-      almEntradaAprovadaSomar(app, e.record, usuario, 'aprovada no recebimento')
     if (status === 'Reprovado' && !e.record.getString('ocorrencia')) {
       throw new BadRequestError('Reprovado exige a ocorrência (descreva o problema do lote).')
     }
-    almAuditar(
-      app,
-      'Entrada',
-      e.record.getId(),
-      usuario,
-      'Recebimento registrado — inspeção ' +
-        status +
-        ' — ' +
-        e.record.getFloat('quantidade') +
-        ' un.',
-    )
+
+    // Aprovada no recebimento: soma estoque (idempotente pela trilha).
+    if (status === 'Aprovado') {
+      const mat = app.findRecordById('alm_material', e.record.getString('material'))
+      const qtd = e.record.getFloat('quantidade') || 0
+      const detalhe = 'Entrada ' + e.record.id + ' (aprovada no recebimento) somou ' + qtd
+      const jaTem = app.findRecordsByFilter(
+        'alm_historico',
+        "alvo_tipo = 'Material' && alvo_id = {:id} && detalhe = {:d}",
+        '',
+        1,
+        0,
+        { id: mat.id, d: detalhe },
+      ).length
+      if (!jaTem) {
+        mat.set('estoque_atual', (mat.getFloat('estoque_atual') || 0) + qtd)
+        app.save(mat)
+        try {
+          const hist = new Record(app.findCollectionByNameOrId('alm_historico'))
+          hist.set('alvo_tipo', 'Material')
+          hist.set('alvo_id', mat.id)
+          hist.set('usuario', usuario)
+          hist.set('detalhe', detalhe)
+          app.save(hist)
+        } catch (err) {
+          console.log('[almoxarifado] falha de auditoria: ' + err)
+        }
+      }
+    }
+
+    try {
+      const hist = new Record(app.findCollectionByNameOrId('alm_historico'))
+      hist.set('alvo_tipo', 'Entrada')
+      hist.set('alvo_id', e.record.id)
+      hist.set('usuario', usuario)
+      hist.set(
+        'detalhe',
+        'Recebimento registrado — inspeção ' +
+          status +
+          ' — ' +
+          e.record.getFloat('quantidade') +
+          ' un.',
+      )
+      app.save(hist)
+    } catch (err) {
+      console.log('[almoxarifado] falha de auditoria: ' + err)
+    }
     e.next()
   },
   'alm_entrada',
@@ -137,7 +80,10 @@ onRecordUpdate(
   'alm_entrada',
   (e) => {
     const app = e.app
-    const usuario = almNomeUsuario(e)
+    let usuario = 'sistema'
+    try {
+      usuario = e.requestInfo().auth?.name || e.requestInfo().auth?.email || 'sistema'
+    } catch (_) {}
     const antes = e.record.original()
     const de = antes.getString('status_inspecao')
     const para = e.record.getString('status_inspecao')
@@ -147,19 +93,50 @@ onRecordUpdate(
           'Entrada já aprovada soma estoque — estorne manualmente em nova entrada.',
         )
       }
-      if (para === 'Aprovado')
-        almEntradaAprovadaSomar(app, e.record, usuario, 'aprovada na inspeção')
+      if (para === 'Aprovado') {
+        const mat = app.findRecordById('alm_material', e.record.getString('material'))
+        const qtd = e.record.getFloat('quantidade') || 0
+        const detalhe = 'Entrada ' + e.record.id + ' (aprovada na inspeção) somou ' + qtd
+        const jaTem = app.findRecordsByFilter(
+          'alm_historico',
+          "alvo_tipo = 'Material' && alvo_id = {:id} && detalhe = {:d}",
+          '',
+          1,
+          0,
+          { id: mat.id, d: detalhe },
+        ).length
+        if (!jaTem) {
+          mat.set('estoque_atual', (mat.getFloat('estoque_atual') || 0) + qtd)
+          app.save(mat)
+          try {
+            const hist = new Record(app.findCollectionByNameOrId('alm_historico'))
+            hist.set('alvo_tipo', 'Material')
+            hist.set('alvo_id', mat.id)
+            hist.set('usuario', usuario)
+            hist.set('detalhe', detalhe)
+            app.save(hist)
+          } catch (err) {
+            console.log('[almoxarifado] falha de auditoria: ' + err)
+          }
+        }
+      }
       if (para === 'Reprovado') {
         if (!e.record.getString('ocorrencia')) {
           throw new BadRequestError('Reprovado exige a ocorrência (descreva o problema do lote).')
         }
-        almAuditar(
-          app,
-          'Entrada',
-          e.record.getId(),
-          usuario,
-          'Reprovada na inspeção — NÃO soma estoque — ' + e.record.getString('ocorrencia'),
-        )
+        try {
+          const hist = new Record(app.findCollectionByNameOrId('alm_historico'))
+          hist.set('alvo_tipo', 'Entrada')
+          hist.set('alvo_id', e.record.id)
+          hist.set('usuario', usuario)
+          hist.set(
+            'detalhe',
+            'Reprovada na inspeção — NÃO soma estoque — ' + e.record.getString('ocorrencia'),
+          )
+          app.save(hist)
+        } catch (err) {
+          console.log('[almoxarifado] falha de auditoria: ' + err)
+        }
       }
       e.record.set('inspecionado_por', usuario)
       e.record.set('inspecionado_em', new Date().toISOString())
@@ -174,18 +151,51 @@ onRecordCreate(
   'alm_saida',
   (e) => {
     const app = e.app
-    const usuario = almNomeUsuario(e)
-    if (almSaidaJaContabilizada(app, e.record.getId())) {
+    let usuario = 'sistema'
+    try {
+      usuario = e.requestInfo().auth?.name || e.requestInfo().auth?.email || 'sistema'
+    } catch (_) {}
+    const saidaId = e.record.id
+    // Idempotência: a trilha "Saída <id> baixou ..." marca esta saída como já processada.
+    const jaProcessou =
+      app.findRecordsByFilter(
+        'alm_historico',
+        "alvo_tipo = 'Material' && detalhe ~ {:s}",
+        '',
+        1,
+        0,
+        { s: 'Saída ' + saidaId + ' baixou' },
+      ).length > 0
+    if (jaProcessou) {
       e.next()
       return
     }
-    almBaixarEstoque(
-      app,
-      e.record.getString('material'),
-      e.record.getFloat('quantidade') || 0,
-      e.record.getId(),
-      usuario,
-    )
+    const mat = app.findRecordById('alm_material', e.record.getString('material'))
+    const atual = mat.getFloat('estoque_atual') || 0
+    const qtd = e.record.getFloat('quantidade') || 0
+    if (qtd > atual + 0.0001) {
+      throw new BadRequestError(
+        'Estoque insuficiente: ' +
+          mat.getString('descricao') +
+          ' tem ' +
+          atual +
+          ' em estoque (pedido ' +
+          qtd +
+          ').',
+      )
+    }
+    mat.set('estoque_atual', Math.max(0, atual - qtd))
+    app.save(mat)
+    try {
+      const hist = new Record(app.findCollectionByNameOrId('alm_historico'))
+      hist.set('alvo_tipo', 'Material')
+      hist.set('alvo_id', mat.id)
+      hist.set('usuario', usuario)
+      hist.set('detalhe', 'Saída ' + saidaId + ' baixou ' + qtd + ' (restou ' + (atual - qtd) + ')')
+      app.save(hist)
+    } catch (err) {
+      console.log('[almoxarifado] falha de auditoria: ' + err)
+    }
     e.next()
   },
   'alm_saida',
@@ -203,74 +213,58 @@ onRecordDelete(
   'alm_saida',
   (e) => {
     const app = e.app
-    const usuario = almNomeUsuario(e)
+    let usuario = 'sistema'
+    try {
+      usuario = e.requestInfo().auth?.name || e.requestInfo().auth?.email || 'sistema'
+    } catch (_) {}
     const saida = e.record
-    if (!almSaidaJaContabilizada(app, saida.getId())) {
+    // Só devolve se esta saída realmente baixou estoque (trilha "Saída <id> baixou").
+    const baixou =
+      app.findRecordsByFilter(
+        'alm_historico',
+        "alvo_tipo = 'Material' && detalhe ~ {:s}",
+        '',
+        1,
+        0,
+        { s: 'Saída ' + saida.id + ' baixou' },
+      ).length > 0
+    if (!baixou) {
       e.next()
       return
     }
-    const mat = almMaterial(app, saida.getString('material'))
+    const mat = app.findRecordById('alm_material', saida.getString('material'))
     mat.set(
       'estoque_atual',
       (mat.getFloat('estoque_atual') || 0) + (saida.getFloat('quantidade') || 0),
     )
     app.save(mat)
-    almAuditar(
-      app,
-      'Material',
-      mat.getId(),
-      usuario,
-      'Saída ' + saida.getId() + ' excluída — devolve ' + saida.getFloat('quantidade'),
-    )
+    try {
+      const hist = new Record(app.findCollectionByNameOrId('alm_historico'))
+      hist.set('alvo_tipo', 'Material')
+      hist.set('alvo_id', mat.id)
+      hist.set('usuario', usuario)
+      hist.set(
+        'detalhe',
+        'Saída ' + saida.id + ' excluída — devolve ' + saida.getFloat('quantidade'),
+      )
+      app.save(hist)
+    } catch (err) {
+      console.log('[almoxarifado] falha de auditoria: ' + err)
+    }
     e.next()
   },
   'alm_saida',
 )
 
 // ---------------------------------------------------------------- requisição
-function almAtenderItens(app, req, usuario) {
-  const itens = JSON.parse(req.getString('itens') || '[]')
-  const colSaida = app.findCollectionByNameOrId('alm_saida')
-  let atendeuTotal = true
-  for (const item of itens) {
-    const pedido = item.quantidade || 0
-    const atd = item.quantidade_atendida || 0
-    if (atd <= 0) {
-      atendeuTotal = false
-      continue
-    }
-    if (atd > pedido) {
-      throw new BadRequestError('Item: atendido maior que o pedido (' + atd + ' > ' + pedido + ').')
-    }
-    if (atd < pedido) atendeuTotal = false
-    if (almSaidaJaContabilizada(app, req.getId() + '-' + item.material)) continue
-    const saida = new Record(colSaida)
-    saida.set('material', item.material)
-    saida.set('obra', req.getString('obra'))
-    saida.set('requisicao', req.getId())
-    saida.set('quantidade', atd)
-    saida.set('data', new Date().toISOString())
-    saida.set('entregue_para', req.getString('solicitante'))
-    saida.set('observacao', 'Atendimento da requisição')
-    saida.set('criado_por', usuario)
-    app.save(saida) // passa pelo onCreate de saída: valida estoque e subtrai
-    almAuditar(
-      app,
-      'Saída',
-      req.getId() + '-' + item.material,
-      usuario,
-      'baixou ' + atd + ' (requisição)',
-    )
-  }
-  req.set('status', atendeuTotal ? 'Atendida' : 'Parcial')
-  req.set('atendida_em', new Date().toISOString())
-}
-
 onRecordUpdate(
   'alm_requisicao',
   (e) => {
     const app = e.app
-    const usuario = almNomeUsuario(e)
+    let usuario = 'sistema'
+    try {
+      usuario = e.requestInfo().auth?.name || e.requestInfo().auth?.email || 'sistema'
+    } catch (_) {}
     const antes = e.record.original()
     const de = antes.getString('status')
     const para = e.record.getString('status')
@@ -279,16 +273,86 @@ onRecordUpdate(
     }
     if (para === 'Atendida' || para === 'Parcial') {
       if (!e.record.getString('itens')) throw new BadRequestError('Requisição sem itens.')
-      almAtenderItens(app, e.record, usuario)
-      almAuditar(
-        app,
-        'Requisição',
-        e.record.getId(),
-        usuario,
-        'atendida (' + e.record.getString('status') + ') — saídas geradas',
-      )
+      let itens = []
+      try {
+        itens = JSON.parse(e.record.getString('itens')) || []
+      } catch (_) {
+        itens = []
+      }
+      if (!Array.isArray(itens) || itens.length === 0) {
+        throw new BadRequestError('Requisição sem itens.')
+      }
+      let atendeuTotal = true
+      for (const item of itens) {
+        const pedido = item.quantidade || 0
+        const atd = item.quantidade_atendida || 0
+        if (atd <= 0) {
+          atendeuTotal = false
+          continue
+        }
+        if (atd > pedido) {
+          throw new BadRequestError(
+            'Item: atendido maior que o pedido (' + atd + ' > ' + pedido + ').',
+          )
+        }
+        if (atd < pedido) atendeuTotal = false
+        // Idempotência por item: trilha "Saída <req>-<material> baixou ... (requisição)".
+        const chaveItem = e.record.id + '-' + item.material
+        const jaAtendeu =
+          app.findRecordsByFilter(
+            'alm_historico',
+            "alvo_tipo = 'Saída' && alvo_id = {:id} && detalhe ~ 'baixou'",
+            '',
+            1,
+            0,
+            { id: chaveItem },
+          ).length > 0
+        if (jaAtendeu) continue
+        // Salvar a saída passa pelo onCreate de alm_saida: valida estoque e subtrai.
+        const saida = new Record(app.findCollectionByNameOrId('alm_saida'))
+        saida.set('material', item.material)
+        saida.set('obra', e.record.getString('obra'))
+        saida.set('requisicao', e.record.id)
+        saida.set('quantidade', atd)
+        saida.set('data', new Date().toISOString())
+        saida.set('entregue_para', e.record.getString('solicitante'))
+        saida.set('observacao', 'Atendimento da requisição')
+        saida.set('criado_por', usuario)
+        app.save(saida)
+        try {
+          const hist = new Record(app.findCollectionByNameOrId('alm_historico'))
+          hist.set('alvo_tipo', 'Saída')
+          hist.set('alvo_id', chaveItem)
+          hist.set('usuario', usuario)
+          hist.set('detalhe', 'baixou ' + atd + ' (requisição)')
+          app.save(hist)
+        } catch (err) {
+          console.log('[almoxarifado] falha de auditoria: ' + err)
+        }
+      }
+      e.record.set('status', atendeuTotal ? 'Atendida' : 'Parcial')
+      e.record.set('atendida_em', new Date().toISOString())
+      try {
+        const hist = new Record(app.findCollectionByNameOrId('alm_historico'))
+        hist.set('alvo_tipo', 'Requisição')
+        hist.set('alvo_id', e.record.id)
+        hist.set('usuario', usuario)
+        hist.set('detalhe', 'atendida (' + e.record.getString('status') + ') — saídas geradas')
+        app.save(hist)
+      } catch (err) {
+        console.log('[almoxarifado] falha de auditoria: ' + err)
+      }
     } else if (para === 'Recusada') {
-      almAuditar(app, 'Requisição', e.record.getId(), usuario, 'recusada')
+      try {
+        const hist = new Record(app.findCollectionByNameOrId('alm_historico'))
+        hist.set('alvo_tipo', 'Requisição')
+        hist.set('alvo_id', e.record.id)
+        hist.set('usuario', usuario)
+        hist.set('detalhe', 'recusada')
+        app.save(hist)
+      } catch (err) {
+        console.log('[almoxarifado] falha de auditoria: ' + err)
+      }
     }
     e.next()
   },
@@ -299,17 +363,27 @@ onRecordUpdate(
 onRecordCreate(
   'alm_material',
   (e) => {
-    almAuditar(
-      e.app,
-      'Material',
-      e.record.getId(),
-      almNomeUsuario(e),
-      'Material cadastrado — ' +
-        e.record.getString('descricao') +
-        ' (estoque inicial ' +
-        (e.record.getFloat('estoque_atual') || 0) +
-        ')',
-    )
+    let usuario = 'sistema'
+    try {
+      usuario = e.requestInfo().auth?.name || e.requestInfo().auth?.email || 'sistema'
+    } catch (_) {}
+    try {
+      const hist = new Record(e.app.findCollectionByNameOrId('alm_historico'))
+      hist.set('alvo_tipo', 'Material')
+      hist.set('alvo_id', e.record.id)
+      hist.set('usuario', usuario)
+      hist.set(
+        'detalhe',
+        'Material cadastrado — ' +
+          e.record.getString('descricao') +
+          ' (estoque inicial ' +
+          (e.record.getFloat('estoque_atual') || 0) +
+          ')',
+      )
+      e.app.save(hist)
+    } catch (err) {
+      console.log('[almoxarifado] falha de auditoria: ' + err)
+    }
     e.next()
   },
   'alm_material',
@@ -323,20 +397,30 @@ onRecordUpdate(
       (antes.getFloat('estoque_minimo') || 0) !== (e.record.getFloat('estoque_minimo') || 0)
     const dDesc = antes.getString('descricao') !== e.record.getString('descricao')
     if (dMin || dDesc) {
-      almAuditar(
-        e.app,
-        'Material',
-        e.record.getId(),
-        almNomeUsuario(e),
-        'Material alterado (' +
-          (dMin
-            ? 'estoque_minimo ' +
-              antes.getFloat('estoque_minimo') +
-              '→' +
-              e.record.getFloat('estoque_minimo')
-            : 'dados') +
-          ')',
-      )
+      let usuario = 'sistema'
+      try {
+        usuario = e.requestInfo().auth?.name || e.requestInfo().auth?.email || 'sistema'
+      } catch (_) {}
+      try {
+        const hist = new Record(e.app.findCollectionByNameOrId('alm_historico'))
+        hist.set('alvo_tipo', 'Material')
+        hist.set('alvo_id', e.record.id)
+        hist.set('usuario', usuario)
+        hist.set(
+          'detalhe',
+          'Material alterado (' +
+            (dMin
+              ? 'estoque_minimo ' +
+                antes.getFloat('estoque_minimo') +
+                '→' +
+                e.record.getFloat('estoque_minimo')
+              : 'dados') +
+            ')',
+        )
+        e.app.save(hist)
+      } catch (err) {
+        console.log('[almoxarifado] falha de auditoria: ' + err)
+      }
     }
     e.next()
   },
