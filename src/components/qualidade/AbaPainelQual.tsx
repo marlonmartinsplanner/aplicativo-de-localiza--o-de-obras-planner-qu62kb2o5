@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CartaoEquip, Vazio, dataBR } from '@/components/equipamentos/uiEquip'
+import { CartaoEquip, Vazio, dataBR, Rotulo } from '@/components/equipamentos/uiEquip'
 import { FaixaQual, AZUL_QUAL, VERMELHO_NC } from '@/components/qualidade/uiQual'
 import {
   listarFvs,

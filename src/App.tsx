@@ -13,6 +13,7 @@ import Obras from '@/pages/Obras'
 import Engenheiros from '@/pages/Engenheiros'
 import Auditoria from '@/pages/Auditoria'
 import Equipamentos from '@/pages/Equipamentos'
+import Qualidade from '@/pages/Qualidade'
 import Medicao from '@/pages/Medicao'
 import Terceirizados from '@/pages/Terceirizados'
 import NotFound from '@/pages/NotFound'
@@ -67,6 +68,14 @@ const App = () => (
             element={
               <RotaProtegida>
                 <Engenheiros />
+              </RotaProtegida>
+            }
+          />
+          <Route
+            path="/qualidade"
+            element={
+              <RotaProtegida>
+                <Qualidade />
               </RotaProtegida>
             }
           />

@@ -18,27 +18,23 @@
 //    preenchida com obra, local, empreiteiro, serviço, requisito (código,
 //    descrição, valor padrão e tolerância do item) e criticidade 'Crítico'.
 
-function qualDataAgora() {
-  return new Date().toISOString().replace('T', ' ').slice(0, 19) + 'Z'
-}
-
-function qualDiasFrente(n) {
-  const d = new Date(Date.now() + n * 86400000)
-  return d.toISOString().replace('T', ' ').slice(0, 19) + 'Z'
-}
-
-function qualRegHist(alvoTipo, alvoId, usuario, detalhe) {
-  const rec = new Record($app.findCollectionByNameOrId('qual_historico'))
-  rec.set('alvo_tipo', alvoTipo)
-  rec.set('alvo_id', alvoId)
-  rec.set('usuario', usuario || '(sistema)')
-  rec.set('detalhe', detalhe)
-  $app.save(rec)
-}
+// NOTA: nenhuma função/constante no nível superior — o JSVM do PocketBase
+// executa callbacks em um pool de VM separado, então TODA a lógica (helpers
+// incluídos) fica inline dentro de cada callback.
 
 // ----------------------- RNC: criação -----------------------
 onRecordCreate('qual_rnc', (e) => {
   const rec = e.record
+
+  const qualDataAgora = () => new Date().toISOString().replace('T', ' ').slice(0, 19) + 'Z'
+  const qualRegHist = (alvoTipo, alvoId, usuario, detalhe) => {
+    const h = new Record($app.findCollectionByNameOrId('qual_historico'))
+    h.set('alvo_tipo', alvoTipo)
+    h.set('alvo_id', alvoId)
+    h.set('usuario', usuario || '(sistema)')
+    h.set('detalhe', detalhe)
+    $app.save(h)
+  }
 
   // numeração RNC-AAAA-NNNN (servidor, à prova de duplicidade)
   if (!rec.get('numero')) {
@@ -73,7 +69,10 @@ onRecordCreate('qual_rnc', (e) => {
   if (criticidade === 'Crítico') dias = 5
   if (criticidade === 'Mínimo') dias = 30
   if (!rec.get('prazo')) {
-    rec.set('prazo', qualDiasFrente(dias))
+    rec.set(
+      'prazo',
+      new Date(Date.now() + dias * 86400000).toISOString().replace('T', ' ').slice(0, 19) + 'Z',
+    )
   }
   rec.set('prazo_dias', dias)
   if (!rec.get('status')) rec.set('status', 'Aberta')
@@ -101,6 +100,16 @@ onRecordCreate('qual_rnc', (e) => {
 // após gravar, registra a trilha da abertura
 onRecordAfterCreateSuccess('qual_rnc', (e) => {
   const rec = e.record
+
+  const qualRegHist = (alvoTipo, alvoId, usuario, detalhe) => {
+    const h = new Record($app.findCollectionByNameOrId('qual_historico'))
+    h.set('alvo_tipo', alvoTipo)
+    h.set('alvo_id', alvoId)
+    h.set('usuario', usuario || '(sistema)')
+    h.set('detalhe', detalhe)
+    $app.save(h)
+  }
+
   qualRegHist(
     'RNC',
     rec.id,
@@ -121,6 +130,15 @@ onRecordAfterCreateSuccess('qual_rnc', (e) => {
 onRecordUpdate('qual_rnc', (e) => {
   const rec = e.record
   const original = e.record.original()
+
+  const qualRegHist = (alvoTipo, alvoId, usuario, detalhe) => {
+    const h = new Record($app.findCollectionByNameOrId('qual_historico'))
+    h.set('alvo_tipo', alvoTipo)
+    h.set('alvo_id', alvoId)
+    h.set('usuario', usuario || '(sistema)')
+    h.set('detalhe', detalhe)
+    $app.save(h)
+  }
 
   if (original.get('status') === 'Encerrada') {
     const mudou =
@@ -160,7 +178,7 @@ onRecordUpdate('qual_rnc', (e) => {
         'Não é possível encerrar: falta o visto do Responsável Técnico (RT).',
       )
     }
-    rec.set('encerrada_em', qualDataAgora())
+    rec.set('encerrada_em', new Date().toISOString().replace('T', ' ').slice(0, 19) + 'Z')
   }
 
   // trilha: campos que mudaram
@@ -207,6 +225,15 @@ onRecordUpdate('qual_fvs', (e) => {
   const rec = e.record
   const original = e.record.original()
   const itens = rec.get('itens') || []
+
+  const qualRegHist = (alvoTipo, alvoId, usuario, detalhe) => {
+    const h = new Record($app.findCollectionByNameOrId('qual_historico'))
+    h.set('alvo_tipo', alvoTipo)
+    h.set('alvo_id', alvoId)
+    h.set('usuario', usuario || '(sistema)')
+    h.set('detalhe', detalhe)
+    $app.save(h)
+  }
 
   if (!Array.isArray(itens) || itens.length === 0) {
     e.next()

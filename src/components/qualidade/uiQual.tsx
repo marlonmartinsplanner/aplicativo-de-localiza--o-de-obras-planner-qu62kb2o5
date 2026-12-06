@@ -7,6 +7,8 @@ import {
   Vazio,
 } from '@/components/equipamentos/uiEquip'
 import { cn } from '@/lib/utils'
+import pb from '@/lib/pocketbase/client'
+import { urlArquivoDe } from '@/services/qualidade'
 import type { ReactNode } from 'react'
 
 // ------------------------------------------------------------- paleta do módulo Qualidade
@@ -86,4 +88,43 @@ export function SeloReincidente() {
   )
 }
 
-export { Carregando, CartaoEquip, Rotulo, inputCls, BadgeStatusEquip, Vazio }
+export { Carregando, CartaoEquip, Rotulo, inputCls, BadgeStatusEquip, Vazio, urlArquivoDe }
+
+/** Comprime uma foto do campo para JPEG (~200 KB) e devolve o data-URL. */
+export function comprimirFoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      const maxLado = 1280
+      const escala = Math.min(1, maxLado / Math.max(img.width, img.height))
+      const c = document.createElement('canvas')
+      c.width = Math.round(img.width * escala)
+      c.height = Math.round(img.height * escala)
+      c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height)
+      URL.revokeObjectURL(url)
+      let qualidade = 0.7
+      let dado = c.toDataURL('image/jpeg', qualidade)
+      while (dado.length > 200 * 1024 * 1.37 && qualidade > 0.3) {
+        qualidade -= 0.1
+        dado = c.toDataURL('image/jpeg', qualidade)
+      }
+      resolve(dado)
+    }
+    img.onerror = reject
+    img.src = url
+  })
+}
+
+/** Anexa um File a um registro PocketBase no campo de fotos (append). */
+export async function anexarFoto(
+  colecao: string,
+  id: string,
+  file: File,
+): Promise<Record<string, unknown>> {
+  const dados = await comprimirFoto(file)
+  const blob = await (await fetch(dados)).blob()
+  const form = new FormData()
+  form.append('fotos+', blob, file.name.replace(/\.[^.]+$/, '.jpg'))
+  return pb.collection(colecao).update(id, form) as Promise<Record<string, unknown>>
+}

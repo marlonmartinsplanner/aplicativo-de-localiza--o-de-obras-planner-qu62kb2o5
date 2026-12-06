@@ -10,6 +10,7 @@ import {
   Ruler,
   HardHat,
   Wrench,
+  BadgeCheck,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -42,6 +43,7 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
     { label: 'Medição', path: '/medicao', icon: Ruler },
     { label: 'Terceirizados', path: '/terceirizados', icon: HardHat },
     { label: 'Equipamentos', path: '/equipamentos', icon: Wrench },
+    { label: 'Qualidade', path: '/qualidade', icon: BadgeCheck },
     { label: 'Auditoria', path: '/auditoria', icon: ClipboardList },
   ]
 
