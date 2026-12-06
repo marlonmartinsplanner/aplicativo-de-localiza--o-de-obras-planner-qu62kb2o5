@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T01:40:18.026Z",
+  "generatedAt": "2026-12-06T01:50:37.311Z",
   "collections": [
     {
       "name": "users",
@@ -4016,6 +4016,663 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_equip_config_param ON equip_config (parametro)"]
+    },
+    {
+      "name": "qual_modelos_servico",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "itens",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_qual_modelo_nome ON qual_modelos_servico (nome)"]
+    },
+    {
+      "name": "qual_fvs",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "contrato",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "medicao_num",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "engenheiro",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "empreiteiro",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "servico",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "frente",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "trecho",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "estaca",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_inspecao",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "verificador",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "itens",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Em preenchimento", "Bloqueada", "Liberada"]
+        },
+        {
+          "name": "observacoes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "acoes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fotos",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fotos_legendas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "concluida",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "fvs_original",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "qual_fvs"
+        },
+        {
+          "name": "rncs",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "qual_rnc"
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_qual_fvs_obra ON qual_fvs (obra)"]
+    },
+    {
+      "name": "qual_rnc",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "numero",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "fvs",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "qual_fvs"
+        },
+        {
+          "name": "item_codigo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "requisito",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "local",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "empreiteiro",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "servico",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "criticidade",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Crítico", "Médio", "Mínimo"]
+        },
+        {
+          "name": "prazo",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "prazo_dias",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reincidente",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Aberta", "Em tratamento", "Aguardando eficácia", "Encerrada"]
+        },
+        {
+          "name": "objeto",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Serviço", "Insumo"]
+        },
+        {
+          "name": "origem",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "Inspeção interna (FVS)",
+            "Recebimento de material",
+            "Auditoria interna",
+            "Auditoria externa",
+            "Fiscalização do contratante",
+            "Cliente",
+            "Fornecedor"
+          ]
+        },
+        {
+          "name": "tipo_acao",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Corretiva", "Preventiva", "Oportunidade de melhoria"]
+        },
+        {
+          "name": "sistema",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "Passeio — acabamento",
+            "Passeio — corte de junta",
+            "Meio-fio",
+            "Pavimentação",
+            "Drenagem",
+            "Estrutura",
+            "Alvenaria",
+            "Revestimento",
+            "Instalações",
+            "Canteiro/organização",
+            "Segurança",
+            "Outro"
+          ]
+        },
+        {
+          "name": "origem_falha",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Planejamento", "Execução", "Material", "Operacional", "Gerencial"]
+        },
+        {
+          "name": "anomalia",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Endógena", "Exógena", "Natural", "Funcional"]
+        },
+        {
+          "name": "gut_g",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gut_u",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gut_t",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contencao_acao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contencao_resp",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contencao_prazo",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contencao_aprovada",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contencao_descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "causas_6m",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cinco_porques",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "plano",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "eficacia_metodo",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Documental", "Visual", "Entrevista", "Reinspeção", "Outro"]
+        },
+        {
+          "name": "eficacia_resp",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "eficacia_data",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "eficacia_resultado",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Eficaz", "Não eficaz"]
+        },
+        {
+          "name": "eficacia_evidencias",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fotos",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ciencia",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visto_rt",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visto_gerente",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visto_diretoria",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reabertura_justificativa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "aberta_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "encerrada_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "rnc_vinculada",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "qual_rnc"
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_qual_rnc_numero ON qual_rnc (numero)",
+        "CREATE INDEX idx_qual_rnc_obra ON qual_rnc (obra)"
+      ]
+    },
+    {
+      "name": "qual_historico",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "alvo_tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["FVS", "RNC"]
+        },
+        {
+          "name": "alvo_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "usuario",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "detalhe",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_qual_hist_alvo ON qual_historico (alvo_tipo, alvo_id)"]
+    },
+    {
+      "name": "qual_rtnc_emissoes",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "data_emissao",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "rncs",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "emitido_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "dados",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_qual_rtnc_obra ON qual_rtnc_emissoes (obra)"]
     }
   ]
 }
