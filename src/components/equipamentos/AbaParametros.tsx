@@ -3,7 +3,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '@/hooks/use-toast'
-import { useAuth } from '@/contexts/AuthContext'
 import type { Ativo } from '@/types/equipamentos'
 import type { ParametroCustoForm, ParametroCustoRecord } from '@/types/gestao'
 import {
@@ -13,7 +12,7 @@ import {
   listarParametrosCusto,
 } from '@/services/equipamentos'
 import { calcularCustoHorario, type CustoHorarioEntrada } from '@/utils/regrasGestao'
-import { CartaoEquip, Carregando, Rotulo, moedaBR, numeroBR, inputCls } from './uiEquip'
+import { CartaoEquip, Carregando, Rotulo, moedaBR, inputCls } from './uiEquip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -44,7 +43,6 @@ function numDe(s: string): number {
 }
 
 export default function AbaParametros() {
-  const { perfilAtual } = useAuth()
   const [ativos, setAtivos] = useState<Ativo[]>([])
   const [params, setParams] = useState<ParametroCustoRecord[]>([])
   const [carregando, setCarregando] = useState(true)
@@ -160,7 +158,7 @@ export default function AbaParametros() {
     }
   }
 
-  if (carregando) return <Carregando rotulo="Carregando parâmetros de custo…" />
+  if (carregando) return <Carregando />
 
   return (
     <div className="space-y-4">

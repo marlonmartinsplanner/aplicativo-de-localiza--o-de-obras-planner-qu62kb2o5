@@ -1,6 +1,7 @@
 // Regras puras da Fase 2 (Gestão) — parte 1: custo horário (9.4) e apropriação.
 // Sem I/O e sem React. Formato numérico já vem de uiEquip (numeroBR etc.).
 // Parte 2 (KPIs, fatura, alertas) está em regrasGestaoKpi.ts, que importa daqui.
+import type { MedicaoEquipFatura } from '@/types/gestao'
 
 export function arred2(v: number): number {
   return Math.round((Number(v) || 0) * 100) / 100
@@ -165,4 +166,174 @@ export function horasDaParte(p: {
 
 export function competenciaDeData(iso: string): string {
   return (iso || '').slice(0, 7)
+}
+
+// ------------------ apropriação de custo por obra (competência) ------------------
+export interface EntradaApropriacao {
+  partes: import('@/types/equipamentos').ParteDiaria[]
+  ativos: import('@/types/equipamentos').Ativo[]
+  medicoes: MedicaoEquipFatura[]
+  contratos: import('@/types/equipamentos').ContratoLocacao[]
+  os: { ativo: string; custo: number | null; status: string }[]
+  abastecimentos: { ativo: string; custo: number | null }[]
+  chpDe: Map<string, number> // ativoId → CHP (próprios)
+  chiDe: Map<string, number> // ativoId → CHI (próprios)
+  obraDe: Map<string, { id: string; nome: string; codigo?: string }> // obraId → obra
+  competencia: string // 'AAAA-MM'
+}
+
+export function calcularApropriacao(e: EntradaApropriacao): ApropriacaoMes {
+  const porObra = new Map<string, ApropriacaoLinhaObra>()
+  const porAtivo = new Map<string, ApropriacaoLinhaAtivo>()
+
+  function linhaObra(obraId: string): ApropriacaoLinhaObra {
+    let l = porObra.get(obraId)
+    if (!l) {
+      const o = e.obraDe.get(obraId)
+      l = {
+        obraId,
+        obraNome: o?.nome || 'Obra removida/externa',
+        centroCusto: o?.codigo || obraId,
+        proprios_produtivas: 0,
+        proprios_improdutivas: 0,
+        locados: 0,
+        manutencao: 0,
+        combustivel: 0,
+        total: 0,
+      }
+      porObra.set(obraId, l)
+    }
+    return l
+  }
+
+  function linhaAtivo(
+    ativoId: string,
+    codigo: string,
+    descricao: string,
+    obraId: string,
+  ): ApropriacaoLinhaAtivo {
+    const chave = ativoId + '::' + obraId
+    let l = porAtivo.get(chave)
+    if (!l) {
+      const o = e.obraDe.get(obraId)
+      l = {
+        ativoId,
+        codigo,
+        descricao,
+        obraId,
+        obraNome: o?.nome || 'Obra removida/externa',
+        horasProdutivas: 0,
+        horasImprodutivas: 0,
+        proprios_produtivas: 0,
+        proprios_improdutivas: 0,
+        locados: 0,
+        manutencao: 0,
+        combustivel: 0,
+        total: 0,
+      }
+      porAtivo.set(chave, l)
+    }
+    return l
+  }
+
+  const ativoDe = new Map(e.ativos.map((a) => [a.id, a]))
+
+  function acrescentar(
+    alvo: ApropriacaoLinhaAtivo,
+    campo:
+      | 'proprios_produtivas'
+      | 'proprios_improdutivas'
+      | 'locados'
+      | 'manutencao'
+      | 'combustivel',
+    valor: number,
+  ) {
+    ;(alvo[campo] as number) = arred2((alvo[campo] as number) + valor)
+    alvo.total = arred2(
+      alvo.proprios_produtivas +
+        alvo.proprios_improdutivas +
+        alvo.locados +
+        alvo.manutencao +
+        alvo.combustivel,
+    )
+    const lo = linhaObra(alvo.obraId)
+    ;(lo[campo] as number) = arred2((lo[campo] as number) + valor)
+    lo.total = arred2(
+      lo.proprios_produtivas +
+        lo.proprios_improdutivas +
+        lo.locados +
+        lo.manutencao +
+        lo.combustivel,
+    )
+  }
+
+  // 1) horas das partes diárias — próprio: CHP×h prod + CHI×h improd
+  for (const p of e.partes) {
+    if (p.status === 'Estornada') continue
+    if (competenciaDeData(p.data) !== e.competencia) continue
+    const a = ativoDe.get(p.ativo)
+    if (!a) continue
+    const obraId = p.obra || a.obra || ''
+    if (!obraId) continue
+    const { produtivas, improdutivas } = horasDaParte(p)
+    const linha = linhaAtivo(a.id, a.codigo_caf, a.descricao, obraId)
+    linha.horasProdutivas = arred1(linha.horasProdutivas + produtivas)
+    linha.horasImprodutivas = arred1(linha.horasImprodutivas + improdutivas)
+
+    if (a.origem === 'Próprio') {
+      const chp = e.chpDe.get(a.id) || 0
+      const chi = e.chiDe.get(a.id) || 0
+      if (produtivas > 0) acrescentar(linha, 'proprios_produtivas', arred2(produtivas * chp))
+      if (improdutivas > 0) acrescentar(linha, 'proprios_improdutivas', arred2(improdutivas * chi))
+    } else if (a.origem === 'Locado') {
+      // custo locado entra pela medição do contrato (abaixo), não pela parte
+    }
+  }
+
+  // 2) locados — boletins de medição cuja competência (periodo_fim) cai no mês;
+  //    obra via contrato do boletim (contratoId → contrato → ativo/obra)
+  for (const m of e.medicoes) {
+    if (competenciaDeData(m.periodo_fim || '') !== e.competencia) continue
+    const valor = Number(m.valor) || 0
+    if (valor <= 0) continue
+    const contrato = e.contratos.find((c) => c.id === m.contrato)
+    const ativoId = contrato?.ativo || ''
+    const a = ativoId ? ativoDe.get(ativoId) : undefined
+    const obraId = contrato?.obra || a?.obra || ''
+    if (!obraId) continue
+    const linha = linhaAtivo(
+      ativoId || 'locado-' + m.id,
+      a?.codigo_caf || contrato?.numero || 'LOC',
+      a?.descricao || contrato?.descricao_equipamento || 'Equipamento locado',
+      obraId,
+    )
+    acrescentar(linha, 'locados', valor)
+  }
+
+  // 3) manutenção — OS não canceladas do mês
+  for (const o of e.os) {
+    if (o.status === 'Cancelada') continue
+    const custo = Number(o.custo) || 0
+    if (custo <= 0) continue
+    const a = ativoDe.get(o.ativo)
+    const obraId = a?.obra || ''
+    if (!obraId) continue
+    const linha = linhaAtivo(o.ativo, a?.codigo_caf || '—', a?.descricao || 'Ativo', obraId)
+    acrescentar(linha, 'manutencao', custo)
+  }
+
+  // 4) combustível — abastecimentos do mês
+  for (const ab of e.abastecimentos) {
+    const custo = Number(ab.custo) || 0
+    if (custo <= 0) continue
+    const a = ativoDe.get(ab.ativo)
+    const obraId = a?.obra || ''
+    if (!obraId) continue
+    const linha = linhaAtivo(ab.ativo, a?.codigo_caf || '—', a?.descricao || 'Ativo', obraId)
+    acrescentar(linha, 'combustivel', custo)
+  }
+
+  const porObraArr = [...porObra.values()].sort((x, y) => y.total - x.total)
+  const total = arred2(porObraArr.reduce((s, l) => s + l.total, 0))
+  return { porObra: porObraArr, porAtivo: [...porAtivo.values()], total }
 }

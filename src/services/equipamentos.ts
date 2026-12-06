@@ -251,7 +251,7 @@ export const atualizarParametroCusto = (id: string, dados: Record<string, unknow
 export const removerParametroCusto = (id: string) => pb.collection('equip_param_custo').delete(id)
 
 export const listarDocumentosAtivos = () =>
-  listar<import('@/types/equipamentos').DocumentoAtivo>('equip_documentos_ativos', '', '-updated')
+  listar<import('@/types/equipamentos').DocumentoAtivo>('equip_documentos', '', '-updated', 'ativo')
 
 export async function parametroConfigStr(nome: string, padrao: string): Promise<string> {
   try {
