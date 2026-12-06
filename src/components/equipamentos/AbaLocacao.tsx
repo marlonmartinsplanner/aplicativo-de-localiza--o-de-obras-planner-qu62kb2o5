@@ -164,12 +164,12 @@ export function AbaLocacao() {
     setProcessando(true)
     try {
       await atualizarContratoLocacao(c.id, { horimetro_inicial: h })
-      await atualizarAtivo(c.ativo, { status: 'Locado', obra: c.obra })
+      await atualizarAtivo(c.ativo, { status: 'Em uso', obra: c.obra })
       await registrarEvento({
         ativo: c.ativo,
         tipo: 'Locação',
         de: '',
-        para: 'Locado',
+        para: 'Em uso',
         detalhe: `Recebimento na obra (contrato com ${c.locador}) — horímetro inicial ${numeroBR(h)} h`,
         usuario: usuario?.name || '—',
       })
@@ -197,7 +197,7 @@ export function AbaLocacao() {
       await registrarEvento({
         ativo: c.ativo,
         tipo: 'Locação',
-        de: 'Locado',
+        de: 'Em uso',
         para: 'Disponível',
         detalhe: `Devolução ao locador ${c.locador}`,
         usuario: usuario?.name || '—',

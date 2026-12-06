@@ -8,6 +8,7 @@
 // botoeira de emergência, aterramento, travas e pinos, vazamentos relevantes,
 // trincas no chassi, cabo/plugue danificado em ferramenta elétrica.
 //
+// NOTA (ordem): aplica-se depois da 0015, que cria as coleções equip_*.
 // NOTA: todo o corpo fica DENTRO do migrate — o runtime goja não aceita
 // declarações fora dele (nem funções auxiliares, nem const de módulo).
 // Os helpers recebem o NOME da coleção (string), nunca o objeto Collection.
@@ -319,6 +320,7 @@ migrate(
       ['alerta_documento_dias', 30, 'Alerta de vencimento de documentos (dias antes)'],
     ]
     for (const p of params) upsertParam(app, p[0], p[1], p[2])
+    console.log('[0016] seed OK: ' + app.countRecords('equip_modelos_checklist') + ' modelos.')
   },
   (app) => {
     for (const n of [
