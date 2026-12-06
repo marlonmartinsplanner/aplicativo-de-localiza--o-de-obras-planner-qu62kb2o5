@@ -1,7 +1,7 @@
 // Módulo D — QUALIDADE: Painel, FVS, RNC e RTNC.
-import { useState } from 'react'
-import Navbar from '@/components/Navbar'
-import ArteFundoPlanner from '@/components/ArteFundoPlanner'
+import { useCallback, useState } from 'react'
+import { Navbar } from '@/components/Navbar'
+import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
 import { AZUL_QUAL } from '@/components/qualidade/uiQual'
 import AbaPainelQual from '@/components/qualidade/AbaPainelQual'
 import AbaFvs from '@/components/qualidade/AbaFvs'
@@ -19,6 +19,13 @@ const ABAS: { id: Aba; rotulo: string }[] = [
 
 export default function Qualidade() {
   const [aba, setAba] = useState<Aba>('painel')
+  const [rncAbrir, setRncAbrir] = useState<string | null>(null)
+
+  // Painel/FVS → abrir a RNC direto na ficha da aba RNC.
+  const aoAbrirRnc = useCallback((id: string) => {
+    setRncAbrir(id)
+    setAba('rnc')
+  }, [])
 
   return (
     <div className="relative min-h-dvh bg-slate-950/85">
@@ -50,9 +57,11 @@ export default function Qualidade() {
             </div>
           </div>
           <div>
-            {aba === 'painel' && <AbaPainelQual />}
+            {aba === 'painel' && <AbaPainelQual aoAbrirRnc={aoAbrirRnc} />}
             {aba === 'fvs' && <AbaFvs />}
-            {aba === 'rnc' && <AbaRnc />}
+            {aba === 'rnc' && (
+              <AbaRnc idAbrir={rncAbrir} aoConsumirAbrir={() => setRncAbrir(null)} />
+            )}
             {aba === 'rtnc' && <AbaRtnc />}
           </div>
         </main>

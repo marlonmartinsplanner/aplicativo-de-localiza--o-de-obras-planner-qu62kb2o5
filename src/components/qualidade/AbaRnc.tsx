@@ -71,7 +71,14 @@ function rncVazia(): Partial<Rnc> {
   }
 }
 
-export default function AbaRnc() {
+export default function AbaRnc({
+  idAbrir,
+  aoConsumirAbrir,
+}: {
+  /** Id de RNC vinda do Painel/FVS — quando definido, abre a ficha direto e consome. */
+  idAbrir?: string | null
+  aoConsumirAbrir?: () => void
+}) {
   const { usuario } = useAuth() as { usuario?: { name?: string; email?: string } | null }
   const [rncs, setRncs] = useState<Rnc[]>([])
   const [obras, setObras] = useState<{ id: string; nome: string }[]>([])
@@ -81,6 +88,17 @@ export default function AbaRnc() {
   const [busca, setBusca] = useState('')
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
+
+  // Abre a RNC pedida por outra aba (Painel/FVS) assim que a lista carrega.
+  useEffect(() => {
+    if (!idAbrir || rncs.length === 0) return
+    const alvo = rncs.find((r) => r.id === idAbrir)
+    if (alvo) {
+      setSelecionada(alvo)
+      aoConsumirAbrir?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idAbrir, rncs])
 
   const recarregar = useCallback(async () => {
     const rs = await listarRnc()
