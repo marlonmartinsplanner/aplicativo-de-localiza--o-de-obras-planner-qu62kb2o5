@@ -1,6 +1,6 @@
 // Aba APR — Fase 2 SST: biblioteca de modelos por serviço + emissão de APR.
-// Formulário FOR-SST rev.00. Bloqueios NR-12 (equipamento Inapto) e aprovação
-// dupla (Segurança + Líder) com validade. Regras duras também no hook sst.pb.js.
+// FOR-SST-04 rev.00. Aprovação dupla (Segurança + Líder) com validade; aviso
+// NR-12 de equipamentos bloqueados (validação dura no hook sst.pb.js).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from '@/hooks/use-toast'
@@ -28,7 +28,7 @@ import {
 } from '@/components/ui/select'
 import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
-import { hojeISO } from '@/services/seguranca'
+import { dataBR, hojeISO, listarParamNormativos } from '@/services/seguranca'
 import {
   aprovarApr,
   ativosComStatusNr12,
@@ -43,18 +43,9 @@ import {
   type StatusNr12Ativo,
 } from '@/services/seguranca2'
 import type { Apr, AprModelo, EtapaApr, RiscoCheck } from '@/types/seguranca2'
-import {
-  CabecalhoSst,
-  CartaoSst,
-  RotuloSst,
-  AZUL_SST,
-  VERMELHO_SST,
-  VERDE_SST,
-  AMBAR_SST,
-  inputSst,
-} from './uiSst'
-import AssinaturaSst from './AssinaturaSst'
-import CabecalhoImpressao from '@/components/CabecalhoImpressao'
+import { CabecalhoSst } from './CabecalhoSst'
+import { CartaoEquip as CartaoSst, Rotulo as RotuloSst, inputCls as inputSst } from './uiSst'
+import TextoApr from './ImpressaoApr'
 
 const RISCOS_PADRAO: string[] = [
   'Queda de altura',
@@ -93,27 +84,51 @@ const EPC_SUGERIDOS: string[] = [
   'Aterramento provisório',
 ]
 
-function vaziaEtapa(): EtapaApr {
-  return { descricao: '', perigos: '', medidas: '' }
-}
-function vaziosRiscos(): RiscoCheck[] {
-  return RISCOS_PADRAO.map((risco) => ({ risco, existe: false, controle: '' }))
+const DIAS_VALIDADE_PADRAO = 30
+
+/** Risco com a medida de controle (campo extra do JSON riscos_check). */
+interface RiscoComControle extends RiscoCheck {
+  controle: string
 }
 
-function dataBR(v?: string): string {
-  if (!v) return '—'
-  const [a, m, d] = v.slice(0, 10).split('-')
-  return d ? `${d}/${m}/${a}` : v
+function vaziaEtapa(): EtapaApr {
+  return { etapa: '', perigos: '', medidas: '' }
 }
+
+function vaziosRiscos(): RiscoComControle[] {
+  return RISCOS_PADRAO.map((pergunta) => ({ pergunta, resposta: 'N', controle: '' }))
+}
+
+const obId = (o: Apr['obra']) => (typeof o === 'string' ? o : o.id)
 
 function SeloStatus({ status }: { status: string }) {
   const cls =
     status === 'Aprovada'
       ? 'bg-green-900/60 text-green-200 border-green-700'
-      : status === 'Cancelada'
+      : status === 'Cancelada' || status === 'Recusada'
         ? 'bg-red-900/60 text-red-200 border-red-700'
         : 'bg-amber-900/60 text-amber-200 border-amber-700'
   return <Badge className={cls}>{status}</Badge>
+}
+
+/** Procura na tabela de parâmetros normativos a validade padrão da APR (em dias). */
+function diasDeValidadeNosParams(params: unknown[]): { dias: number; achou: boolean } {
+  for (const p of params) {
+    const txt = Object.values(p as Record<string, unknown>)
+      .filter((v) => typeof v === 'string')
+      .join(' ')
+    if (/APR/i.test(txt) && /validade|valida/i.test(txt)) {
+      const m = txt.match(/(\d+)\s*dias?/i)
+      if (m) return { dias: parseInt(m[1]!, 10), achou: true }
+    }
+  }
+  return { dias: DIAS_VALIDADE_PADRAO, achou: false }
+}
+
+function dataPadrao(dias: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() + dias)
+  return d.toISOString().slice(0, 10)
 }
 
 export default function AbaApr() {
@@ -122,6 +137,10 @@ export default function AbaApr() {
   const [aprs, setAprs] = useState<Apr[]>([])
   const [ativos, setAtivos] = useState<StatusNr12Ativo[]>([])
   const [carregando, setCarregando] = useState(true)
+
+  // validade padrão da APR — lida da tabela de parâmetros normativos
+  const [validadeDias, setValidadeDias] = useState(DIAS_VALIDADE_PADRAO)
+  const [validadeAviso, setValidadeAviso] = useState(false)
 
   const [filtroObra, setFiltroObra] = useState('')
   const [filtroTexto, setFiltroTexto] = useState('')
@@ -134,19 +153,20 @@ export default function AbaApr() {
 
   // ----- modal de APR
   const [modalApr, setModalApr] = useState(false)
-  const [modeloEscolhido, setModeloEscolhido] = useState<string>('')
+  const [modeloEscolhido, setModeloEscolhido] = useState('')
   const [obraId, setObraId] = useState('')
+  const [tipo, setTipo] = useState<Apr['tipo']>('Planejada')
   const [atividade, setAtividade] = useState('')
-  const [local, setLocal] = useState('')
-  const [responsavel, setResponsavel] = useState('')
-  const [lider, setLider] = useState('')
-  const [equipamentosSel, setEquipamentosSel] = useState<string[]>([])
+  const [ambiente, setAmbiente] = useState('')
+  const [setor, setSetor] = useState('')
+  const [solicitante, setSolicitante] = useState('')
+  const [coordenacao, setCoordenacao] = useState('')
+  const [dataHoraInicio, setDataHoraInicio] = useState('')
   const [etapas, setEtapas] = useState<EtapaApr[]>([vaziaEtapa()])
-  const [riscos, setRiscos] = useState<RiscoCheck[]>(vaziosRiscos())
+  const [riscos, setRiscos] = useState<RiscoComControle[]>(vaziosRiscos())
   const [epis, setEpis] = useState<string[]>([])
   const [epcs, setEpcs] = useState<string[]>([])
   const [participantes, setParticipantes] = useState('')
-  const [assinaturaCiencia, setAssinaturaCiencia] = useState('')
   const [validaAte, setValidaAte] = useState('')
 
   // ----- aprovação
@@ -154,23 +174,26 @@ export default function AbaApr() {
   const [aprovSeg, setAprovSeg] = useState('')
   const [aprovLider, setAprovLider] = useState('')
   const [validadeAprov, setValidadeAprov] = useState('')
-  const [assinaturaSeg, setAssinaturaSeg] = useState('')
 
   const [aprImprimir, setAprImprimir] = useState<Apr | null>(null)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const [o, m, a, at] = await Promise.all([
+      const [o, m, a, at, params] = await Promise.all([
         listarObras(),
         listarModelosApr(),
         listarAprs(),
         ativosComStatusNr12(),
+        listarParamNormativos().catch(() => []),
       ])
       setObras(o)
       setModelos(m)
       setAprs(a)
       setAtivos(at)
+      const v = diasDeValidadeNosParams(params)
+      setValidadeDias(v.dias)
+      setValidadeAviso(!v.achou)
     } catch (e) {
       toast({
         title: 'Erro ao carregar APRs',
@@ -190,17 +213,18 @@ export default function AbaApr() {
     const t = filtroTexto.trim().toLowerCase()
     return aprs.filter(
       (a) =>
-        (!filtroObra || a.obra === filtroObra) &&
+        (!filtroObra || filtroObra === 'all' || obId(a.obra) === filtroObra) &&
         (!t ||
-          (a.atividade || '').toLowerCase().includes(t) ||
+          (a.descricao_atividade || '').toLowerCase().includes(t) ||
           (a.codigo || '').toLowerCase().includes(t) ||
-          (a.local || '').toLowerCase().includes(t)),
+          (a.ambiente || '').toLowerCase().includes(t)),
     )
   }, [aprs, filtroObra, filtroTexto])
 
   const equipamentosBloqueados = useMemo(() => ativos.filter((a) => a.bloqueado), [ativos])
 
-  const nomeObra = (id?: string) => obras.find((o) => o.id === id)?.nome || '—'
+  const nomeObra = (v?: string | { id?: string }) =>
+    obras.find((o) => o.id === (typeof v === 'string' ? v : v?.id))?.nome || '—'
 
   function abrirModalModelo() {
     setEditandoModelo(null)
@@ -224,7 +248,7 @@ export default function AbaApr() {
     try {
       const dados = {
         servico: servicoModelo.trim(),
-        etapas: JSON.stringify(etapasModelo.filter((e) => e.descricao.trim())),
+        etapas: JSON.stringify(etapasModelo.filter((e) => e.etapa.trim())),
       }
       if (editandoModelo) await atualizarModeloApr(editandoModelo, dados)
       else await criarModeloApr(dados)
@@ -243,11 +267,13 @@ export default function AbaApr() {
   function abrirNovaApr(modelo?: AprModelo) {
     setModeloEscolhido(modelo?.id || '')
     setObraId('')
+    setTipo('Planejada')
     setAtividade(modelo?.servico || '')
-    setLocal('')
-    setResponsavel('')
-    setLider('')
-    setEquipamentosSel([])
+    setAmbiente(modelo?.ambiente || '')
+    setSetor('')
+    setSolicitante('')
+    setCoordenacao('')
+    setDataHoraInicio('')
     setEtapas(
       modelo ? (etapasDe(modelo).length ? etapasDe(modelo) : [vaziaEtapa()]) : [vaziaEtapa()],
     )
@@ -255,18 +281,9 @@ export default function AbaApr() {
     setEpis([])
     setEpcs([])
     setParticipantes('')
-    setAssinaturaCiencia('')
-    // validade padrão sugerida: 30 dias (validar com responsável técnico)
-    const d = new Date()
-    d.setDate(d.getDate() + 30)
-    setValidaAte(d.toISOString().slice(0, 10))
+    // validade padrão: da tabela de parâmetros normativos (ou 30 dias com aviso)
+    setValidaAte(dataPadrao(validadeDias))
     setModalApr(true)
-  }
-
-  function alternarEquipamento(id: string) {
-    setEquipamentosSel((atual) =>
-      atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id],
-    )
   }
 
   async function salvarApr() {
@@ -274,7 +291,7 @@ export default function AbaApr() {
       toast({ title: 'Obra e atividade são obrigatórias', variant: 'destructive' })
       return
     }
-    const riscosAtivos = riscos.filter((r) => r.existe && r.controle.trim())
+    const riscosAtivos = riscos.filter((r) => r.resposta === 'S' && r.controle.trim())
     if (!riscosAtivos.length) {
       toast({
         title: 'Nenhum risco com controle',
@@ -283,34 +300,30 @@ export default function AbaApr() {
       })
       return
     }
-    const bloq = equipamentosSel
-      .map((id) => ativos.find((a) => a.ativo.id === id))
-      .filter((x) => x?.bloqueado)
-    if (bloq.length) {
-      toast({
-        title: 'Equipamento bloqueado (NR-12)',
-        description: bloq[0]!.motivo,
-        variant: 'destructive',
-      })
-      return
-    }
     try {
       await criarApr({
         obra: obraId,
         modelo: modeloEscolhido || undefined,
-        atividade: atividade.trim(),
-        local: local.trim(),
-        responsavel: responsavel.trim(),
-        lider: lider.trim(),
-        equipamentos: JSON.stringify(equipamentosSel),
-        etapas: JSON.stringify(etapas.filter((e) => e.descricao.trim())),
+        tipo,
+        descricao_atividade: atividade.trim(),
+        ambiente: ambiente.trim(),
+        setor_frente: setor.trim(),
+        solicitante: solicitante.trim(),
+        coordenacao: coordenacao.trim(),
+        data_hora_inicio: dataHoraInicio,
+        etapas: JSON.stringify(etapas.filter((e) => e.etapa.trim())),
         riscos_check: JSON.stringify(riscosAtivos),
-        epis: JSON.stringify(epis),
-        epcs: JSON.stringify(epcs),
-        participantes: participantes.trim(),
-        assinatura_ciencia: assinaturaCiencia || undefined,
+        epis_requeridos: JSON.stringify(epis),
+        epcs_requeridos: JSON.stringify(epcs),
+        autorizados: JSON.stringify(
+          participantes
+            .split('\n')
+            .map((n) => n.trim())
+            .filter(Boolean)
+            .map((nome) => ({ nome, funcao: '' })),
+        ),
         valida_ate: validaAte,
-        status: 'Em elaboração',
+        status: 'Pendente',
       })
       toast({
         title: 'APR emitida',
@@ -327,12 +340,17 @@ export default function AbaApr() {
     }
   }
 
+  /** Validade sugerida na aprovação: padrão dos parâmetros normativos. */
+  function setValidadeApreDefault() {
+    setValidadeAprov(dataPadrao(validadeDias))
+  }
+
   async function confirmarAprovacao() {
     if (!aprAprovar) return
-    if (!aprovSeg.trim() || !aprovLider.trim() || !validadeAprov || !assinaturaSeg) {
+    if (!aprovSeg.trim() || !aprovLider.trim() || !validadeAprov) {
       toast({
         title: 'Aprovação incompleta',
-        description: 'Informe os dois aprovadores, a validade e a assinatura da Segurança.',
+        description: 'Informe os dois aprovadores e a validade.',
         variant: 'destructive',
       })
       return
@@ -485,7 +503,7 @@ export default function AbaApr() {
                     <span className="font-mono text-sm text-sky-300">
                       {a.codigo || a.id.slice(0, 6)}
                     </span>
-                    <span className="font-medium text-slate-100">{a.atividade}</span>
+                    <span className="font-medium text-slate-100">{a.descricao_atividade}</span>
                     <SeloStatus status={a.status} />
                     {vencida && a.status !== 'Cancelada' && (
                       <Badge className="border-red-700 bg-red-900/60 text-red-200">
@@ -497,13 +515,13 @@ export default function AbaApr() {
                     )}
                     <span className="ml-auto text-xs text-slate-400">
                       {nomeObra(a.obra)}
-                      {a.local ? ` · ${a.local}` : ''}
+                      {a.ambiente ? ` · ${a.ambiente}` : ''}
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1 text-xs text-slate-400">
                     <span>{et.length} etapa(s)</span>
                     <span>·</span>
-                    <span>{rc.filter((r) => r.existe).length} risco(s) com controle</span>
+                    <span>{rc.filter((r) => r.resposta === 'S').length} risco(s) com controle</span>
                     {a.aprovado_por_seg && <span>· Seg: {a.aprovado_por_seg}</span>}
                     {a.aprovado_por_lider && <span>· Líder: {a.aprovado_por_lider}</span>}
                   </div>
@@ -516,7 +534,7 @@ export default function AbaApr() {
                           setAprAprovar(a)
                           setAprovSeg('')
                           setAprovLider('')
-                          setValidadeApreDefault(a)
+                          setValidadeApreDefault()
                         }}
                       >
                         Aprovar
@@ -575,10 +593,10 @@ export default function AbaApr() {
                   <Input
                     placeholder={`Etapa ${i + 1}`}
                     className={inputSst}
-                    value={et.descricao}
+                    value={et.etapa}
                     onChange={(e) =>
                       setEtapasModelo((ats) =>
-                        ats.map((x, j) => (j === i ? { ...x, descricao: e.target.value } : x)),
+                        ats.map((x, j) => (j === i ? { ...x, etapa: e.target.value } : x)),
                       )
                     }
                   />
@@ -658,6 +676,18 @@ export default function AbaApr() {
                 </Select>
               </div>
               <div>
+                <RotuloSst htmlFor="apr-tipo">Tipo *</RotuloSst>
+                <Select value={tipo} onValueChange={(v) => setTipo(v as Apr['tipo'])}>
+                  <SelectTrigger id="apr-tipo" className={inputSst}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Planejada">Planejada</SelectItem>
+                    <SelectItem value="Emergencial">Emergencial</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
                 <RotuloSst htmlFor="apr-ativ">Atividade *</RotuloSst>
                 <Input
                   id="apr-ativ"
@@ -667,30 +697,49 @@ export default function AbaApr() {
                 />
               </div>
               <div>
-                <RotuloSst htmlFor="apr-local">Local</RotuloSst>
+                <RotuloSst htmlFor="apr-amb">Ambiente</RotuloSst>
                 <Input
-                  id="apr-local"
+                  id="apr-amb"
                   className={inputSst}
-                  value={local}
-                  onChange={(e) => setLocal(e.target.value)}
+                  value={ambiente}
+                  onChange={(e) => setAmbiente(e.target.value)}
                 />
               </div>
               <div>
-                <RotuloSst htmlFor="apr-resp">Responsável técnico</RotuloSst>
+                <RotuloSst htmlFor="apr-setor">Setor / Frente</RotuloSst>
                 <Input
-                  id="apr-resp"
+                  id="apr-setor"
                   className={inputSst}
-                  value={responsavel}
-                  onChange={(e) => setResponsavel(e.target.value)}
+                  value={setor}
+                  onChange={(e) => setSetor(e.target.value)}
                 />
               </div>
               <div>
-                <RotuloSst htmlFor="apr-lider">Líder da equipe</RotuloSst>
+                <RotuloSst htmlFor="apr-inicio">Data/hora de início</RotuloSst>
                 <Input
-                  id="apr-lider"
+                  id="apr-inicio"
+                  type="datetime-local"
                   className={inputSst}
-                  value={lider}
-                  onChange={(e) => setLider(e.target.value)}
+                  value={dataHoraInicio}
+                  onChange={(e) => setDataHoraInicio(e.target.value)}
+                />
+              </div>
+              <div>
+                <RotuloSst htmlFor="apr-solic">Solicitante</RotuloSst>
+                <Input
+                  id="apr-solic"
+                  className={inputSst}
+                  value={solicitante}
+                  onChange={(e) => setSolicitante(e.target.value)}
+                />
+              </div>
+              <div>
+                <RotuloSst htmlFor="apr-coord">Coordenação</RotuloSst>
+                <Input
+                  id="apr-coord"
+                  className={inputSst}
+                  value={coordenacao}
+                  onChange={(e) => setCoordenacao(e.target.value)}
                 />
               </div>
               <div>
@@ -702,37 +751,12 @@ export default function AbaApr() {
                   value={validaAte}
                   onChange={(e) => setValidaAte(e.target.value)}
                 />
-              </div>
-            </div>
-
-            {/* equipamentos NR-12 */}
-            <div>
-              <RotuloSst>Equipamentos envolvidos (NR-12)</RotuloSst>
-              <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-slate-700 p-2">
-                {ativos.length === 0 && (
-                  <p className="text-xs text-slate-400">Nenhum equipamento cadastrado.</p>
+                {validadeAviso && (
+                  <p className="mt-1 text-xs text-amber-300">
+                    Validade padrão de {validadeDias} dias — validar com responsável técnico de SST
+                    (sem parâmetro normativo cadastrado).
+                  </p>
                 )}
-                {ativos.map((s) => (
-                  <label
-                    key={s.ativo.id}
-                    className={cn(
-                      'flex items-center gap-2 rounded px-1 py-0.5 text-sm',
-                      s.bloqueado ? 'text-red-300' : 'text-slate-200',
-                    )}
-                  >
-                    <Checkbox
-                      checked={equipamentosSel.includes(s.ativo.id)}
-                      disabled={s.bloqueado}
-                      onCheckedChange={() => alternarEquipamento(s.ativo.id)}
-                    />
-                    <span>{s.ativo.codigo_caf || s.ativo.descricao}</span>
-                    {s.bloqueado && (
-                      <Badge className="border-red-700 bg-red-900/60 text-red-200">
-                        Inapto (NR-12)
-                      </Badge>
-                    )}
-                  </label>
-                ))}
               </div>
             </div>
 
@@ -741,20 +765,20 @@ export default function AbaApr() {
               <RotuloSst>Checklist de riscos (S/N) com controle</RotuloSst>
               <div className="space-y-1 rounded-lg border border-slate-700 p-2">
                 {riscos.map((r, i) => (
-                  <div key={r.risco} className="flex items-center gap-2">
+                  <div key={r.pergunta} className="flex items-center gap-2">
                     <Checkbox
                       id={`risco-${i}`}
-                      checked={r.existe}
+                      checked={r.resposta === 'S'}
                       onCheckedChange={(v) =>
                         setRiscos((rs) =>
-                          rs.map((x, j) => (j === i ? { ...x, existe: Boolean(v) } : x)),
+                          rs.map((x, j) => (j === i ? { ...x, resposta: v ? 'S' : 'N' } : x)),
                         )
                       }
                     />
                     <Label htmlFor={`risco-${i}`} className="w-48 text-sm text-slate-200">
-                      {r.risco}
+                      {r.pergunta}
                     </Label>
-                    {r.existe && (
+                    {r.resposta === 'S' && (
                       <Input
                         placeholder="Medida de controle *"
                         className={cn(inputSst, 'flex-1')}
@@ -783,10 +807,10 @@ export default function AbaApr() {
                     <Input
                       placeholder={`Etapa ${i + 1}`}
                       className={inputSst}
-                      value={et.descricao}
+                      value={et.etapa}
                       onChange={(e) =>
                         setEtapas((es) =>
-                          es.map((x, j) => (j === i ? { ...x, descricao: e.target.value } : x)),
+                          es.map((x, j) => (j === i ? { ...x, etapa: e.target.value } : x)),
                         )
                       }
                     />
@@ -863,23 +887,17 @@ export default function AbaApr() {
               </div>
             </div>
 
-            {/* participantes + assinatura de ciência */}
-            <div className="grid gap-3 md:grid-cols-2">
-              <div>
-                <RotuloSst htmlFor="apr-part">Participantes (nomes)</RotuloSst>
-                <Textarea
-                  id="apr-part"
-                  className={inputSst}
-                  rows={3}
-                  placeholder="Um por linha"
-                  value={participantes}
-                  onChange={(e) => setParticipantes(e.target.value)}
-                />
-              </div>
-              <div>
-                <RotuloSst>Assinatura de ciência do líder</RotuloSst>
-                <AssinaturaSst aoAssinar={(r) => setAssinaturaCiencia(r.hash || '')} />
-              </div>
+            {/* participantes (autorizados) */}
+            <div>
+              <RotuloSst htmlFor="apr-part">Participantes / autorizados (nomes)</RotuloSst>
+              <Textarea
+                id="apr-part"
+                className={inputSst}
+                rows={3}
+                placeholder="Um por linha"
+                value={participantes}
+                onChange={(e) => setParticipantes(e.target.value)}
+              />
             </div>
           </div>
           <DialogFooter>
@@ -935,10 +953,9 @@ export default function AbaApr() {
                 value={validadeAprov}
                 onChange={(e) => setValidadeAprov(e.target.value)}
               />
-            </div>
-            <div>
-              <RotuloSst>Assinatura da Segurança</RotuloSst>
-              <AssinaturaSst aoAssinar={(r) => setAssinaturaSeg(r.hash || '')} />
+              <p className="mt-1 text-xs text-slate-400">
+                Sugerida pelos parâmetros normativos — ajuste se necessário.
+              </p>
             </div>
           </div>
           <DialogFooter>
@@ -974,69 +991,6 @@ export default function AbaApr() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
-  )
-}
-
-function setValidadeApreDefault(_a: Apr) {
-  // mantém validade em branco para o usuário definir na aprovação
-}
-
-function TextoApr({ apr, nomeObra }: { apr: Apr; nomeObra: string }) {
-  const et = etapasDe(apr)
-  const rc = riscosDe(apr)
-  const epis = JSON.parse(apr.epis || '[]') as string[]
-  const epcs = JSON.parse(apr.epcs || '[]') as string[]
-  return (
-    <div className="max-h-[55dvh] overflow-y-auto rounded-lg bg-white p-6 text-sm text-slate-900">
-      <CabecalhoImpressao titulo="Análise Preliminar de Risco — FOR-SST-04 rev.00" />
-      <div className="mt-3 space-y-1">
-        <p>
-          <strong>Código:</strong> {apr.codigo || '—'}
-        </p>
-        <p>
-          <strong>Obra:</strong> {nomeObra}
-        </p>
-        <p>
-          <strong>Atividade:</strong> {apr.atividade}
-        </p>
-        <p>
-          <strong>Local:</strong> {apr.local || '—'}
-        </p>
-        <p>
-          <strong>Responsável técnico:</strong> {apr.responsavel || '—'} · <strong>Líder:</strong>{' '}
-          {apr.lider || '—'}
-        </p>
-        <p>
-          <strong>Válida até:</strong> {dataBR(apr.valida_ate)} · <strong>Status:</strong>{' '}
-          {apr.status}
-        </p>
-      </div>
-      <h4 className="mt-3 font-bold">Etapas</h4>
-      <ol className="list-decimal pl-5">
-        {et.map((e, i) => (
-          <li key={i}>
-            {e.descricao} — <em>{e.perigos}</em> → {e.medidas}
-          </li>
-        ))}
-      </ol>
-      <h4 className="mt-3 font-bold">Riscos</h4>
-      <ul className="list-disc pl-5">
-        {rc.map((r) => (
-          <li key={r.risco} className={r.existe ? '' : 'text-slate-400 line-through'}>
-            {r.risco}: {r.existe ? r.controle : 'não se aplica'}
-          </li>
-        ))}
-      </ul>
-      <h4 className="mt-3 font-bold">EPIs / EPCs</h4>
-      <p>{epis.join(', ') || '—'}</p>
-      <p>{epcs.join(', ') || '—'}</p>
-      <h4 className="mt-3 font-bold">Participantes</h4>
-      <p className="whitespace-pre-line">{apr.participantes || '—'}</p>
-      <div className="mt-6 grid grid-cols-2 gap-6 text-center text-xs">
-        <div className="border-t border-slate-800 pt-1">Segurança</div>
-        <div className="border-t border-slate-800 pt-1">Líder</div>
-      </div>
     </div>
   )
 }
