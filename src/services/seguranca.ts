@@ -197,7 +197,13 @@ export async function listarParamNormativos(): Promise<ParamNormativo[]> {
     .getFullList<ParamNormativo>({ sort: 'norma,item' })
 }
 
-export async function criarParamNormativo(dados: Partial<ParamNormativo>): Promise<ParamNormativo> {
+export async function criarParamNormativo(
+  dados: Partial<ParamNormativo>,
+  id?: string,
+): Promise<ParamNormativo> {
+  if (id) {
+    return await pb.collection('sst_param_normativo').update<ParamNormativo>(id, dados)
+  }
   return await pb
     .collection('sst_param_normativo')
     .create<ParamNormativo>({ ativo: true, ...dados })

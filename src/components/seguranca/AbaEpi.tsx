@@ -22,12 +22,12 @@ import {
   listarColaboradoresSst,
   listarEntregas,
   listarMovEstoque,
-  listarObras,
   listarTermos,
   hojeISO,
   dataBR,
 } from '@/services/seguranca'
-import { pb } from '@/lib/pocketbase/client'
+import { listarObras } from '@/services/obras'
+import pb from '@/lib/pocketbase/client'
 import type {
   CatalogoEpi,
   ColaboradorSst,
@@ -170,12 +170,15 @@ export default function AbaEpi() {
       return
     }
     try {
+      const colab = colaboradores.find((c) => c.id === colabId)
+      const obraDoColab = colab
+        ? typeof colab.obra === 'object'
+          ? colab.obra?.id
+          : colab.obra
+        : undefined
       const criada = await criarEntrega({
         colaborador: colabId,
-        obra:
-          (typeof colaboradores.find((c) => c.id === colabId)?.obra === 'object'
-            ? (colaboradores.find((c) => c.id === colabId)?.obra as { id: string }).id
-            : (colaboradores.find((c) => c.id === colabId)?.obra as string)) || obras[0]?.id,
+        obra: obraDoColab || obras[0]?.id || '',
         catalogo: catId,
         quantidade,
         data: hojeISO(),

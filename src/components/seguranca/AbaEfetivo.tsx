@@ -171,17 +171,10 @@ export default function AbaEfetivo() {
         (tot / diasDoMes.length).toFixed(1),
       ]
     })
-    baixarCsv('efetivo-' + mes + '.csv', [
-      linha1,
-      cab,
-      ...linhas,
-      [
-        'Total por dia',
-        ...totalPorDia.map(String),
-        String(totalPorDia.reduce((a, b) => a + b, 0)),
-        media.toFixed(1),
-      ],
-    ])
+    baixarCsv(
+      'efetivo-' + mes + '.csv',
+      [linha1, cab, ...linhas, totalPorDia].map((linha) => linha.join(';')).join('\r\n') + '\r\n',
+    )
   }
 
   if (carregando) return <Carregando />

@@ -59,12 +59,12 @@ export default function AbaParametrosNormativos() {
 
   function abrirEdicao(p: ParamNormativo) {
     setEditando(p.id)
-    setTema(p.tema)
-    setParametro(p.parametro)
+    setTema(p.norma)
+    setParametro(p.item)
     setValor(p.valor)
     setUnidade(p.unidade || '')
     setFonte(p.fonte || '')
-    setVigencia(p.vigencia?.slice(0, 10) || '')
+    setVigencia(p.vigencia_fim?.slice(0, 10) || '')
     setAberto(true)
   }
 
@@ -123,14 +123,14 @@ export default function AbaParametrosNormativos() {
           <tbody>
             {params.map((p) => (
               <tr key={p.id} className="border-b">
-                <td className="px-3 py-2 font-medium text-slate-800">{p.tema}</td>
-                <td className="px-3 py-2 text-slate-700">{p.parametro}</td>
+                <td className="px-3 py-2 font-medium text-slate-800">{p.norma}</td>
+                <td className="px-3 py-2 text-slate-700">{p.item}</td>
                 <td className="px-3 py-2 font-semibold text-slate-900">
                   {p.valor} {p.unidade}
                 </td>
                 <td className="px-3 py-2 text-xs text-slate-500">{p.fonte || '—'}</td>
                 <td className="px-3 py-2 text-xs text-slate-500">
-                  {p.vigencia?.slice(0, 10) || '—'}
+                  {p.vigencia_fim?.slice(0, 10) || '—'}
                 </td>
                 <td className="px-3 py-2 text-right">
                   <Button

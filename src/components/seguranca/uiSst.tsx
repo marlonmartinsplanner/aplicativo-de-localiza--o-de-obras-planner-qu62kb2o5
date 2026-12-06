@@ -21,8 +21,50 @@ export const VERMELHO_SST = '#b91c1c'
 export const VERDE_SST = '#15803d'
 export const AMBAR_SST = '#b45309'
 
-export const CartaoEquip = CartaoEquipBase
-export const Rotulo = RotuloBase
+export function CartaoEquip({
+  children,
+  className,
+  titulo,
+  acao,
+}: {
+  children: ReactNode
+  className?: string
+  titulo?: ReactNode
+  acao?: ReactNode
+}) {
+  return (
+    <div className={cn('rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm', className)}>
+      {(titulo || acao) && (
+        <div className="mb-2 flex items-start justify-between gap-2">
+          {titulo && <h3 className="text-sm font-semibold text-slate-800">{titulo}</h3>}
+          {acao}
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+
+/** Rótulo de campo — aceita className e htmlFor. */
+export function Rotulo({
+  children,
+  className,
+  htmlFor,
+}: {
+  children: ReactNode
+  className?: string
+  htmlFor?: string
+}) {
+  return (
+    <label
+      htmlFor={htmlFor}
+      className={cn('mb-1 block text-sm font-medium text-slate-700', className)}
+    >
+      {children}
+    </label>
+  )
+}
+
 export const inputCls = inputClsBase
 export { dataBR, dataHoraBR, moedaBR, numeroBR, baixarCsv, Vazio, Carregando }
 
