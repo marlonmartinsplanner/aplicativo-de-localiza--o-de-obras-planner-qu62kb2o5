@@ -18,14 +18,17 @@ import {
   listarContratos as listarContratosLocacao,
   criarContrato as criarContratoLocacao,
   atualizarContrato as atualizarContratoLocacao,
+  listarPartes,
   listarAtivos,
   atualizarAtivo,
   registrarEvento,
   hojeISO,
 } from '@/services/equipamentos'
-import type { Ativo, ContratoLocacao } from '@/types/equipamentos'
+import type { Ativo, ContratoLocacao, ParteDiaria } from '@/types/equipamentos'
 import type { Obra } from '@/types'
 import { listarObras } from '@/services/obras'
+import { alertasContratos } from '@/utils/regrasGestaoKpi'
+import type { AlertaContrato } from '@/utils/regrasGestaoKpi'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 
@@ -35,6 +38,7 @@ export function AbaLocacao() {
   const { usuario } = useAuth()
   const { toast } = useToast()
   const [contratos, setContratos] = useState<ContratoLocacao[]>([])
+  const [partes, setPartes] = useState<ParteDiaria[]>([])
   const [ativos, setAtivos] = useState<Ativo[]>([])
   const [obras, setObras] = useState<Obra[]>([])
   const [carregando, setCarregando] = useState(true)
@@ -64,8 +68,14 @@ export function AbaLocacao() {
   const recarregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const [c, a, o] = await Promise.all([listarContratosLocacao(), listarAtivos(), listarObras()])
+      const [c, a, o, p] = await Promise.all([
+        listarContratosLocacao(),
+        listarAtivos(),
+        listarObras(),
+        listarPartes(),
+      ])
       setContratos(c)
+      setPartes(p)
       setAtivos(a)
       setObras(o)
     } catch (e) {
@@ -87,6 +97,7 @@ export function AbaLocacao() {
     () => ativos.filter((a) => a.classe === 'D' || a.status === 'Disponível'),
     [ativos],
   )
+  const alertas = useMemo(() => alertasContratos(contratos, partes, hojeISO()), [contratos, partes])
 
   async function salvarContrato() {
     if (!ativoId || !obraId || !locador.trim()) {
@@ -215,12 +226,40 @@ export function AbaLocacao() {
     }
   }
 
+  const contratosAtivos = contratos.filter((c) => c.status === 'Ativo')
+
   if (carregando) return <Carregando />
 
-  const contratosAtivos = contratos.filter((c) => c.status === 'Ativo')
+  const COR_SEV: Record<AlertaContrato['severidade'], string> = {
+    alta: 'border-red-300 bg-red-50 text-red-800',
+    media: 'border-amber-300 bg-amber-50 text-amber-800',
+    baixa: 'border-sky-300 bg-sky-50 text-sky-800',
+  }
 
   return (
     <div className="space-y-6">
+      {alertas.length > 0 && (
+        <section aria-label="Alertas de contratos de locação" className="space-y-2">
+          <h2 className="font-semibold text-slate-800">Alertas de locação ({alertas.length})</h2>
+          {alertas.map((al, i) => (
+            <div
+              key={`${al.contratoId}-${al.tipo}-${i}`}
+              className={
+                'flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm ' +
+                COR_SEV[al.severidade]
+              }
+            >
+              <span className="rounded bg-white/70 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide">
+                {al.tipo}
+              </span>
+              <span className="font-medium">
+                {al.numero !== '—' ? `Contrato ${al.numero} · ${al.locador}` : al.locador}
+              </span>
+              <span className="text-xs">{al.mensagem}</span>
+            </div>
+          ))}
+        </section>
+      )}
       <div className="flex gap-2">
         <Button
           size="sm"

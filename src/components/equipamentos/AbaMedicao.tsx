@@ -2,6 +2,8 @@
 // Reutiliza calcularMemoria (regrasEquipamentos.ts): franquia pro-rata, horas
 // faturáveis (produtivas + paradas × % pago), max(faturáveis, franquia) × tarifa,
 // mobilização/desmobilização + extras − descontos. Formatos BR.
+// Fase 2: conferência de fatura do locador, selo vermelho de divergência
+// (|faturado − medido| ÷ medido > tolerância) e justificativa da diferença.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,10 +22,13 @@ import {
   listarPartes,
   listarMedicoesEquip,
   criarMedicaoEquip,
+  atualizarMedicaoEquip,
+  parametroConfig,
 } from '@/services/equipamentos'
 import type { ContratoLocacao, MedicaoEquip, ParteDiaria, RegraParada } from '@/types/equipamentos'
 import type { EntradaParte } from '@/utils/regrasEquipamentos'
 import { calcularMemoria } from '@/utils/regrasEquipamentos'
+import { statusDivergencia, valorDivergencia, TOLERANCIA_PADRAO_PCT } from '@/utils/regrasGestaoKpi'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 
@@ -36,6 +41,7 @@ export function AbaMedicao() {
   const [boletins, setBoletins] = useState<MedicaoEquip[]>([])
   const [carregando, setCarregando] = useState(true)
   const [processando, setProcessando] = useState(false)
+  const [toleranciaPct, setToleranciaPct] = useState(TOLERANCIA_PADRAO_PCT)
 
   const [contratoId, setContratoId] = useState('')
   const [periodoInicio, setPeriodoInicio] = useState('')
@@ -44,17 +50,25 @@ export function AbaMedicao() {
   const [descontos, setDescontos] = useState('')
   const [observacao, setObservacao] = useState('')
 
+  // Conferência de fatura: edição por boletim
+  const [editandoFaturaId, setEditandoFaturaId] = useState<string | null>(null)
+  const [faturaValorInput, setFaturaValorInput] = useState('')
+  const [faturaJustInput, setFaturaJustInput] = useState('')
+  const [salvandoFatura, setSalvandoFatura] = useState(false)
+
   const recarregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const [c, p, b] = await Promise.all([
+      const [c, p, b, tol] = await Promise.all([
         listarContratos(),
         listarPartes(),
         listarMedicoesEquip(),
+        parametroConfig('tolerancia_fatura_pct', TOLERANCIA_PADRAO_PCT),
       ])
       setContratos(c)
       setPartes(p)
       setBoletins(b)
+      setToleranciaPct(tol)
     } catch (e) {
       toast({
         title: 'Erro ao carregar medições.',
@@ -143,6 +157,45 @@ export function AbaMedicao() {
       })
     } finally {
       setProcessando(false)
+    }
+  }
+
+  function iniciarEdicaoFatura(b: MedicaoEquip) {
+    setEditandoFaturaId(b.id)
+    setFaturaValorInput(b.valor_faturado != null ? String(b.valor_faturado).replace('.', ',') : '')
+    setFaturaJustInput(b.justificativa_divergencia || '')
+  }
+
+  function cancelarEdicaoFatura() {
+    setEditandoFaturaId(null)
+    setFaturaValorInput('')
+    setFaturaJustInput('')
+  }
+
+  async function salvarFatura(b: MedicaoEquip) {
+    const txt = faturaValorInput.trim()
+    const valor = txt ? Number(txt.replace(/\./g, '').replace(',', '.')) : null
+    if (txt && (valor == null || isNaN(valor) || valor < 0)) {
+      toast({ title: 'Valor faturado inválido.', variant: 'destructive' })
+      return
+    }
+    setSalvandoFatura(true)
+    try {
+      await atualizarMedicaoEquip(b.id, {
+        valor_faturado: valor,
+        justificativa_divergencia: faturaJustInput.trim(),
+      })
+      toast({ title: 'Fatura conferida e salva.' })
+      cancelarEdicaoFatura()
+      recarregar()
+    } catch (e) {
+      toast({
+        title: 'Erro ao salvar fatura.',
+        description: (e as Error).message,
+        variant: 'destructive',
+      })
+    } finally {
+      setSalvandoFatura(false)
     }
   }
 
@@ -328,20 +381,140 @@ export function AbaMedicao() {
             Boletins salvos ({boletinsDoContrato.length})
           </h2>
           <div className="grid gap-3 md:grid-cols-2">
-            {boletinsDoContrato.map((b) => (
-              <CartaoEquip key={b.id}>
-                <p className="font-medium text-slate-900">
-                  {dataBR(b.periodo_inicio)} a {dataBR(b.periodo_fim)}
-                </p>
-                <p className="mt-1 text-sm text-slate-600">
-                  {numeroBR(b.horas_faturaveis)} h faturáveis ·{' '}
-                  {b.franquia_periodo ? `${numeroBR(b.franquia_periodo)} h franquia · ` : ''}
-                  {moedaBR(b.valor)}
-                </p>
-                {b.observacao && <p className="text-xs text-slate-500">{b.observacao}</p>}
-                {b.fechado && <p className="text-xs text-emerald-700">Fechado</p>}
-              </CartaoEquip>
-            ))}
+            {boletinsDoContrato.map((b) => {
+              const medido = Number(b.valor) || 0
+              const faturado = b.valor_faturado ?? null
+              const status = statusDivergencia(faturado, medido, toleranciaPct)
+              const diverg = valorDivergencia(faturado, medido)
+              const emEdicao = editandoFaturaId === b.id
+
+              return (
+                <CartaoEquip key={b.id} className="space-y-2">
+                  <p className="font-medium text-slate-900">
+                    {dataBR(b.periodo_inicio)} a {dataBR(b.periodo_fim)}
+                  </p>
+                  <p className="text-sm text-slate-600">
+                    {numeroBR(b.horas_faturaveis)} h faturáveis ·{' '}
+                    {b.franquia_periodo ? `${numeroBR(b.franquia_periodo)} h franquia · ` : ''}
+                    <span className="font-semibold text-slate-900">{moedaBR(b.valor)}</span>
+                  </p>
+
+                  {/* Conferência de Fatura do Locador */}
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-medium uppercase tracking-wide text-slate-600">
+                        Fatura do locador
+                      </span>
+                      {status === 'Divergente' && (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-800"
+                          title={`Divergência superior a ${numeroBR(toleranciaPct)} %`}
+                        >
+                          Divergência &gt; {numeroBR(toleranciaPct)}%
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="mt-1 text-sm text-slate-700">
+                      Valor faturado:{' '}
+                      <span className="font-mono font-semibold tabular-nums text-slate-900">
+                        {faturado == null ? 'não informado' : moedaBR(faturado)}
+                      </span>
+                      {faturado != null && (
+                        <span className="text-xs text-slate-500">
+                          {' '}
+                          (diferença:{' '}
+                          <span
+                            className={
+                              diverg && Math.abs(diverg) > 0.01
+                                ? status === 'Divergente'
+                                  ? 'font-bold text-red-700'
+                                  : 'text-slate-700'
+                                : 'text-emerald-700'
+                            }
+                          >
+                            {diverg == null ? '—' : (diverg > 0 ? '+' : '') + moedaBR(diverg)}
+                          </span>
+                          )
+                        </span>
+                      )}
+                    </p>
+
+                    {b.justificativa_divergencia ? (
+                      <p className="mt-1 text-xs text-slate-600">
+                        <span className="font-semibold">Justificativa:</span>{' '}
+                        {b.justificativa_divergencia}
+                      </p>
+                    ) : (
+                      status === 'Divergente' && (
+                        <p className="mt-1 text-xs font-medium text-red-700">
+                          ⚠ Justificativa de divergência pendente.
+                        </p>
+                      )
+                    )}
+
+                    {emEdicao ? (
+                      <div className="mt-3 space-y-2 border-t pt-2">
+                        <div>
+                          <Rotulo htmlFor={`fat-val-${b.id}`}>Valor faturado (R$)</Rotulo>
+                          <input
+                            id={`fat-val-${b.id}`}
+                            inputMode="decimal"
+                            className={inputCls}
+                            value={faturaValorInput}
+                            onChange={(e) => setFaturaValorInput(e.target.value)}
+                            placeholder="0,00"
+                          />
+                        </div>
+                        <div>
+                          <Rotulo htmlFor={`fat-just-${b.id}`}>Justificativa da divergência</Rotulo>
+                          <textarea
+                            id={`fat-just-${b.id}`}
+                            className={inputCls + ' min-h-20 text-sm'}
+                            value={faturaJustInput}
+                            onChange={(e) => setFaturaJustInput(e.target.value)}
+                            placeholder="Ex.: diária de operador inclusa na NF pelo locador"
+                          />
+                        </div>
+                        <div className="flex justify-end gap-2 pt-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="min-h-11"
+                            disabled={salvandoFatura}
+                            onClick={cancelarEdicaoFatura}
+                          >
+                            Cancelar
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="min-h-11"
+                            disabled={salvandoFatura}
+                            onClick={() => salvarFatura(b)}
+                          >
+                            {salvandoFatura ? 'Salvando…' : 'Salvar fatura'}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-2 flex justify-end">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="min-h-11"
+                          onClick={() => iniciarEdicaoFatura(b)}
+                        >
+                          {faturado == null ? 'Conferir fatura' : 'Editar fatura'}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {b.observacao && <p className="text-xs text-slate-500">{b.observacao}</p>}
+                  {b.fechado && <p className="text-xs text-emerald-700">Fechado</p>}
+                </CartaoEquip>
+              )
+            })}
           </div>
         </section>
       )}

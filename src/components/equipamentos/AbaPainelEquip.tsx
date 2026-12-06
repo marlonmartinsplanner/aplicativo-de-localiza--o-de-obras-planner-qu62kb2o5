@@ -5,16 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  CartaoEquip,
-  Rotulo,
-  Carregando,
-  Vazio,
-  moedaBR,
-  numeroBR,
-  dataBR,
-  hojeISO,
-} from './uiEquip'
+import { CartaoEquip, Rotulo, Carregando, Vazio, moedaBR, numeroBR, dataBR } from './uiEquip'
 import {
   listarAtivos,
   listarPartes,
@@ -33,7 +24,7 @@ import type { ParametroCustoRecord } from '@/types/gestao'
 import type { Obra } from '@/types'
 
 function primeiroDiaMes(): string {
-  return hojeISO().slice(0, 7) + '-01'
+  return hojeSvc().slice(0, 7) + '-01'
 }
 
 function diasEntre(inicio: string, fim: string): number {
