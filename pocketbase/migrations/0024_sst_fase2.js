@@ -1,15 +1,16 @@
 // Migração 0024 — SST FASE 2 (controle de risco):
 // sst_apr_modelo (biblioteca), sst_apr, sst_os_funcao, sst_os_operacional,
 // sst_pt + sst_pt_executante (permissão de trabalho), sst_inspecao_canteiro
-// (NR-24/PRO/andaimes/escada/escavação/instalações provisórias/combate a incêndio)
 // + seed idempotente (5 modelos de APR, 2 APRs, OS por função + operacional,
-// 1 PT de altura com executantes aptos, 1 inspeção de canteiro com 2 NCs).
+// 1 PT de altura, 1 inspeção de canteiro com 2 NCs).
 //
-// NOTAS (padrão 0022/0023):
+// NOTAS (padrão 0022):
 //  - todo o corpo fica DENTRO do migrate (runtime goja);
-//  - regras duras (PT sem APR válida recusa, executante inapto recusa, expiração)
-//    vivem em pocketbase/hooks/sst.pb.js (estendido) — seed usa criado_por '(seed…';
+//  - regras duras (PT sem APR válida recusa, executante inapto recusa,
+//    expiração da PT, NR-12 Inapto bloqueia APR/OS) vivem no sst.pb.js;
 //  - seed idempotente: procura pela chave única antes de criar.
+//  - textos normativos ficam como "validar com responsável técnico" — não
+//    inventamos subitens/prazos de norma aqui.
 
 migrate(
   (app) => {
@@ -37,14 +38,6 @@ migrate(
       return col
     }
 
-    function campoSeFaltando(nomeCol, nomeCampo, campo) {
-      const col = existente(nomeCol)
-      if (!col) return
-      if (col.fields.getByName(nomeCampo)) return
-      col.fields.add(new Field(campo))
-      app.save(col)
-você  }
-
     const idObras = app.findCollectionByNameOrId('obras').id
 
     // 1) sst_apr_modelo — biblioteca de APRs por serviço típico ----------------
@@ -59,8 +52,8 @@ você  }
         { name: 'descricao_atividade', type: 'text', max: 5000 },
         { name: 'ambiente', type: 'text', max: 2000 },
         { name: 'etapas', JSONF(1500000) },
-        { name: 'epis_requeridos', type: 'json', maxSize: 40000 },
-        { name: 'epcs_requeridos', type: 'json', maxSize: 40000 },
+        { name: 'epis_requeridos', JSONF(40000) },
+        { name: 'epcs_requeridos', JSONF(40000) },
         { name: 'riscos_check', JSONF(60000) },
         { name: 'interferencia_terceiros', type: 'bool' },
         { name: 'at', type: 'bool' },
@@ -68,8 +61,6 @@ você  }
       ],
       indexes: ['CREATE UNIQUE INDEX idx_sst_apr_modelo_serv ON sst_apr_modelo (servico)'],
     })
-    campoSeFaltando('sst_apr_modelo', 'interferencia_terceiros', { name: 'interferencia_terceiros', type: 'bool' })
-    campoSeFaltando('sst_apr_modelo', 'at', { name: 'at', type: 'bool' })
 
     // 2) sst_apr ----------------------------------------------------------------
     criarSeNaoExiste('sst_apr', {
@@ -90,17 +81,27 @@ você  }
         { name: 'coordenacao', type: 'text', max: 200 },
         { name: 'data_hora_inicio', type: 'date' },
         { name: 'setor_frente', type: 'text', max: 200 },
-        { name: 'tipo', select: null },
+        {
+          name: 'tipo',
+          type: 'select',
+          values: ['Planejada', 'Emergencial'],
+          maxSelect: 1,
+        },
         { name: 'descricao_atividade', type: 'text', max: 5000 },
         { name: 'ambiente', type: 'text', max: 2000 },
         { name: 'etapas', JSONF(1500000) },
         { name: 'riscos_check', JSONF(60000) },
-        { name: 'epis_requeridos', type: 'json', maxSize: 40000 },
-        { name: 'epcs_requeridos', type: 'json', maxSize: 40000 },
+        { name: 'epis_requeridos', JSONF(40000) },
+        { name: 'epcs_requeridos', JSONF(40000) },
         { name: 'o_que_devo_fazer', JSONF(60000) },
         { name: 'interferencia', JSONF(40000) },
         { name: 'autorizados', JSONF(200000) },
-        { name: 'status', select2: null },
+        {
+          name: 'status',
+          type: 'select',
+          values: ['Pendente', 'Aprovada', 'Recusada', 'Expirada', 'Cancelada'],
+          maxSelect: 1,
+        },
         { name: 'valida_ate', type: 'date' },
         { name: 'risco_maximo', type: 'number', min: 1, max: 25 },
         { name: 'aprovado_por_seg', type: 'text', max: 200 },
@@ -109,22 +110,13 @@ você  }
         { name: 'motivo_recusa', type: 'text', max: 2000 },
         { name: 'cancelada', type: 'bool' },
         { name: 'cancelamento_justificativa', type: 'text', max: 2000 },
-        { name: 'aprs_versoes', type: 'relation', collectionId: 'sst_apr', maxSelect: 9999 },
         { name: 'criado_por', type: 'text', max: 200 },
         ...AUTODATE,
       ],
       indexes: ['CREATE INDEX idx_sst_apr_obra ON sst_apr (obra, numero)'],
     })
-    // campos select são declarados por nome (compat com seed das fases anteriores)
-    ;[
-      ['tipo', ['Planejada', 'Emergencial']],
-      ['status', ['Pendente', 'Aprovada', 'Recusada', 'Expirada', 'Cancelada']],
-    ].forEach(([nome, vals]) =>
-      campoSeFaltando('sst_apr', nome, { name: nome, type: 'select', values: vals, maxSelect: 1 }),
-    )
-    campoSeFaltando('sst_apr', 'aprs_versoes', { name: 'aprs_versoes', type: 'relation', collectionId: 'sst_apr', maxSelect: 9999 })
 
-    // 3) sst_os_funcao — OS de segurança por função (NR-01) -----------------------
+    // 3) sst_os_funcao — OS de segurança por função ------------------------------
     criarSeNaoExiste('sst_os_funcao', {
       listRule: AUTH,
       viewRule: AUTH,
@@ -138,7 +130,7 @@ você  }
         { name: 'revisao', type: 'text', max: 20 },
         { name: 'riscos', JSONF(100000) },
         { name: 'medidas_prevencao', JSONF(100000) },
-        { name: 'epis_obrigatorios', type: 'json', maxSize: 40000 },
+        { name: 'epis_obrigatorios', JSONF(40000) },
         { name: 'procedimentos', JSONF(100000) },
         { name: 'proibicoes', JSONF(100000) },
         { name: 'emergencia', type: 'text', max: 5000 },
@@ -152,7 +144,7 @@ você  }
       indexes: ['CREATE INDEX idx_sst_osfun_funcao ON sst_os_funcao (funcao)'],
     })
 
-    // 4) sst_os_operacional ---------------------------------------------------------
+    // 4) sst_os_operacional ------------------------------------------------------
     criarSeNaoExiste('sst_os_operacional', {
       listRule: AUTH,
       viewRule: AUTH,
@@ -175,7 +167,12 @@ você  }
         { name: 'materiais', type: 'text', max: 2000 },
         { name: 'apr', type: 'relation', collectionId: existente('sst_apr')?.id || '', maxSelect: 1 },
         { name: 'pt', type: 'relation', collectionId: existente('sst_pt')?.id || '', maxSelect: 1 },
-        { name: 'status', select: null },
+        {
+          name: 'status',
+          type: 'select',
+          values: ['Aberta', 'Em execução', 'Suspensa', 'Concluída', 'Cancelada'],
+          maxSelect: 1,
+        },
         { name: 'fotos_antes', type: 'file', maxSelect: 6, maxSize: 5242880, mimeTypes: ['image/jpeg', 'image/png', 'image/webp'] },
         { name: 'fotos_depois', type: 'file', maxSelect: 6, maxSize: 5242880, mimeTypes: ['image/jpeg', 'image/png', 'image/webp'] },
         { name: 'encerrada_em', type: 'date' },
@@ -186,13 +183,6 @@ você  }
       ],
       indexes: ['CREATE INDEX idx_sst_osop_obra ON sst_os_operacional (obra, numero)'],
     })
-    campoSeFaltando('sst_os_operacional', 'status', {
-      name: 'status',
-      type: 'select',
-      values: ['Aberta', 'Em execução', 'Suspensa', 'Concluída', 'Cancelada'],
-      maxSelect: 1,
-    })
-    campoSeFaltando('sst_os_operacional', 'equipe', { name: 'equipe', type: 'json', maxSize: 200000 })
 
     // 5) sst_pt — permissão para trabalho especial --------------------------------
     criarSeNaoExiste('sst_pt', {
@@ -206,7 +196,12 @@ você  }
         { name: 'numero', type: 'number', min: 1 },
         { name: 'codigo', type: 'text', max: 40 },
         { name: 'revisao', type: 'text', max: 20 },
-        { name: 'tipo', select: null },
+        {
+          name: 'tipo',
+          type: 'select',
+          values: ['Altura (NR-35)', 'Espaço confinado (NR-33)', 'Escavação', 'Eletricidade (NR-10)', 'Trabalho a quente', 'Içamento de carga', 'Outros'],
+          maxSelect: 1,
+        },
         { name: 'apr', type: 'relation', collectionId: existente('sst_apr')?.id || '', required: true, maxSelect: 1 },
         { name: 'empresa_executante', type: 'relation', collectionId: existente('sst_empresa')?.id || '', maxSelect: 1 },
         { name: 'setor', type: 'text', max: 200 },
@@ -221,9 +216,19 @@ você  }
         { name: 'telefones_emergencia', type: 'text', max: 300 },
         { name: 'executantes', JSONF(200000) },
         { name: 'versos', JSONF(40000) },
-        { name: 'status', select3: null },
+        {
+          name: 'status',
+          type: 'select',
+          values: ['Aberta', 'Fechada', 'Expirada', 'Cancelada'],
+          maxSelect: 1,
+        },
         { name: 'fechada_em', type: 'date' },
-        { name: 'fechamento_motivo', select4: null },
+        {
+          name: 'fechamento_motivo',
+          type: 'select',
+          values: ['Conclusão', 'Expiração', 'Cancelamento por condições adversas', 'Irregularidades'],
+          maxSelect: 1,
+        },
         { name: 'fechamento_irregularidades', type: 'text', max: 2000 },
         { name: 'fechamento_responsavel', type: 'text', max: 200 },
         { name: 'assinatura_responsavel', type: 'text' },
@@ -232,16 +237,8 @@ você  }
       ],
       indexes: ['CREATE INDEX idx_sst_pt_obra ON sst_pt (obra, numero)'],
     })
-    ;[
-      ['tipo', ['Altura (NR-35)', 'Espaço confinado (NR-33)', 'Escavação', 'Eletricidade (NR-10)', 'Trabalho a quente', 'Içamento de carga', 'Outros']],
-      ['status', ['Aberta', 'Fechada', 'Expirada', 'Cancelada']],
-      ['fechamento_motivo', ['Conclusão', 'Expiração', 'Cancelamento por condições adversas', 'Irregularidades']],
-    ].forEach(([nome, vals]) =>
-      campoSeFaltando('sst_pt', nome, { name: nome, type: 'select', values: vals, maxSelect: 1 }),
-    )
-    campoSeFaltando('sst_pt', 'versos', { name: 'versos', type: 'json', maxSize: 40000 })
 
-    // 6) sst_pt_executante (linhas da PT) ---------------------------------------
+    // 6) sst_pt_executante (linhas da PT) ------------------------------------------
     criarSeNaoExiste('sst_pt_executante', {
       listRule: AUTH,
       viewRule: AUTH,
@@ -258,7 +255,7 @@ você  }
       indexes: ['CREATE UNIQUE INDEX idx_sst_ptexec_un ON sst_pt_executante (pt, colaborador)'],
     })
 
-    // 7) sst_inspecao_canteiro (NR-12/NR-24 de canteiro) ---------------------------
+    // 7) sst_inspecao_canteiro ----------------------------------------------------
     criarSeNaoExiste('sst_inspecao_canteiro', {
       listRule: AUTH,
       viewRule: AUTH,
@@ -268,7 +265,12 @@ você  }
       fields: [
         { name: 'obra', type: 'relation', collectionId: idObras, required: true, maxSelect: 1 },
         { name: 'data', type: 'date', required: true },
-        { name: 'area', select: null },
+        {
+          name: 'area',
+          type: 'select',
+          values: ['Áreas de vivência (NR-24)', 'Proteções coletivas', 'Andaimes', 'Escadas', 'Escavações', 'Instalações elétricas provisórias', 'Combate a incêndio'],
+          maxSelect: 1,
+        },
         { name: 'inspetor', type: 'text', max: 200 },
         { name: 'itens', JSONF(400000) },
         { name: 'conforme', type: 'bool' },
@@ -278,13 +280,6 @@ você  }
       ],
       indexes: ['CREATE INDEX idx_sst_inspc_obra ON sst_inspecao_canteiro (obra, data)'],
     })
-    campoSeFaltando('sst_inspecao_canteiro', 'area', {
-      name: 'area',
-      type: 'select',
-      values: ['Áreas de vivência (NR-24)', 'Proteções coletivas', 'Andaimes', 'Escadas', 'Escavações', 'Instalações elétricas provisórias', 'Combate a incêndio'],
-      maxSelect: 1,
-    })
-    campoSeFaltando('sst_inspecao_canteiro', 'itens', { name: 'itens', type: 'json', maxSize: 400000 })
 
     // ============================ SEED (idempotente) ===========================
     function dias(delta) {
@@ -314,7 +309,6 @@ você  }
       'postura inadequada/ergonomia', 'ferramentas que geram risco', 'queda de materiais',
       'rompimento de cabos', 'intempéries',
     ]
-    const FATORES_PSI = ['pressão de prazo', 'jornada estendida', 'trabalho isolado']
     const OQDEVO = [
       'Manter o local de trabalho limpo e organizado',
       'Verificar combate a incêndio acessível',
@@ -330,7 +324,7 @@ você  }
     ]
 
     const biblioteca = [
-      ['Escavação de vala', ['Liberar área e sinalizar', 'Marcar e escavar', 'Escoramento/escoramento de vala', 'Assentamento', 'Retroescavação e compactação', 'Encerramento']],
+      ['Escavação de vala', ['Liberar área e sinalizar', 'Marcar e escavar', 'Escoramento da vala', 'Assentamento', 'Retroescavação e compactação', 'Encerramento']],
       ['Meio-fio e pavimentação CBUQ', ['Liberar frente', 'Pintura de ligação', 'Forma e lança de CBUQ', 'Compactação', 'Reabertura ao tráfego']],
       ['Formas, armação e concretagem', ['Montagem de forma', 'Armação', 'Passagem de ferragens', 'Concretagem', 'Desforma']],
       ['Instalações elétricas', ['Desenergização e LOTO', 'Teste de ausência de tensão', 'Execução', 'Reenergização e teste']],
@@ -360,13 +354,12 @@ você  }
     })
 
     // APRs -------------------------------------------------------------------
-    const obrasSeed = app.findRecordsByFilter('obras', '', 'codigo', 3, 0)
+    const obrasSeed = app.findRecordsByFilter('obras', '', '-created', 2, 0)
     const obra1 = obrasSeed.length > 0 ? obrasSeed[0] : null
-    const obra2 = obrasSeed.length > 1 ? obrasSeed[1] : null
     if (obra1) {
-      seedUm(existente('sst_apr'), 'codigo', 'APR-0001', {
+      const apr1 = seedUm(existente('sst_apr'), 'codigo', 'APR-0001', {
         obra: obra1.id, numero: 1, codigo: 'APR-0001', revisao: 'rev.00',
-        modelo: mapModelo['Escavação de vala'].id,
+        modelo: mapModelo['Escavação de vala'] ? mapModelo['Escavação de vala'].id : '',
         solicitante: 'Engenharia Planner', cliente: 'Cliente exemplo',
         data_hora_inicio: dias(0), setor_frente: 'Frente 1 — vala', tipo: 'Planejada',
         descricao_atividade: 'Escavação de vala para rede de águas pluviais (exemplo).',
@@ -387,7 +380,7 @@ você  }
       })
       seedUm(existente('sst_apr'), 'codigo', 'APR-0002', {
         obra: obra1.id, numero: 2, codigo: 'APR-0002', revisao: 'rev.00',
-        modelo: mapModelo['Formas, armação e concretagem'].id,
+        modelo: mapModelo['Formas, armação e concretagem'] ? mapModelo['Formas, armação e concretagem'].id : '',
         solicitante: 'Produção', cliente: 'Cliente exemplo',
         data_hora_inicio: dias(0), setor_frente: 'Frente 2 — laje', tipo: 'Planejada',
         descricao_atividade: 'Montagem de forma e concretagem de laje (exemplo pendente).',
@@ -400,59 +393,52 @@ você  }
         epcs_requeridos: ['Guarda-corpo', 'Rede de proteção'],
         o_que_devo_fazer: OQDEVO.map((t, i) => ({ texto: t, ordem: i + 1 })),
         autorizados: [],
-        status: 'Pendente', valida_ate: '', risco_maximo: 15,
+        status: 'Pendente', risco_maximo: 15,
         criado_por: SEED,
       })
-    }
 
-    // OS por função + OS operacional -----------------------------------------
-    if (obra1) {
-      const encFuncao = app.findFirstRecordByFilter('sst_funcao', "nome = 'Encarregado'")
-      seedUm(existente('sst_os_funcao'), 'id', 'x', {}) // noop guard
-      const osFun = existente('sst_os_funcao')
+      // OS por função (Encarregado) + OS operacional --------------------------
+      let encFuncao = null
+      try {
+        encFuncao = app.findFirstRecordByFilter('sst_funcao', "nome = 'Encarregado'")
+      } catch (_) {}
       if (encFuncao) {
-        const ja = (() => {
-          try {
-            return app.findFirstRecordByFilter('sst_os_funcao', 'funcao = {:f} && versao = {:v}', { f: encFuncao.id, v: 1 })
-          } catch (_) { return null }
-        })()
-        if (!ja) {
-          const r = new Record(osFun)
-          r.set('funcao', encFuncao.id)
-          r.set('obra', obra1.id)
-          r.set('versao', 1)
-          r.set('revisao', 'rev.00')
-          r.set('riscos', [{ risco: 'queda de materiais', medida: 'usar capacete e não permanecer sob carga suspensa' }, { risco: 'esforço físico intenso', medida: 'usar carrinho e transporte manual adequado' }])
-          r.set('medidas_prevencao', [{ medida: 'Participar do DDS diário' }, { medida: 'Usar EPI obrigatório da função' }])
-          r.set('epis_obrigatorios', [{ descricao: 'Capacete de segurança' }, { descricao: 'Botina de segurança' }, { descricao: 'Luva de raspa' }, { descricao: 'Óculos de proteção' }])
-          r.set('procedimentos', [{ p: 'Seguir APR da atividade' }, { p: 'Reportar imediatamente qualquer incidente' }])
-          r.set('proibicoes', [{ p: 'Não operar máquinas sem treinamento' }, { p: 'Não retirar proteções coletivas' }])
-          r.set('emergencia', 'Telefones de emergência: validar com responsável técnico.')
-          r.set('consequencias', 'Descumprir esta OS sujeita o colaborador às medidas disciplinares previstas em lei.')
-          r.set('criado_por', SEED)
-          app.save(r)
-        }
+        seedUm(existente('sst_os_funcao'), 'funcao', encFuncao.id, {
+          funcao: encFuncao.id,
+          obra: obra1.id,
+          versao: 1,
+          revisao: 'rev.00',
+          riscos: [
+            { risco: 'queda de materiais', medida: 'usar capacete e não permanecer sob carga suspensa' },
+            { risco: 'esforço físico intenso', medida: 'usar carrinho e transporte manual adequado' },
+          ],
+          medidas_prevencao: [{ medida: 'Participar do DDS diário' }, { medida: 'Usar EPI obrigatório da função' }],
+          epis_obrigatorios: [{ descricao: 'Capacete de segurança' }, { descricao: 'Botina de segurança' }, { descricao: 'Luva de raspa' }, { descricao: 'Óculos de proteção' }],
+          procedimentos: [{ p: 'Seguir APR da atividade' }, { p: 'Reportar imediatamente qualquer incidente' }],
+          proibicoes: [{ p: 'Não operar máquinas sem treinamento' }, { p: 'Não retirar proteções coletivas' }],
+          emergencia: 'Telefones de emergência: validar com responsável técnico.',
+          consequencias: 'Descumprir esta OS sujeita o colaborador às medidas disciplinares previstas em lei.',
+          criado_por: SEED,
+        })
       }
-      seedUm(existente('sst_os_operacional'), 'codigo', 'OS-0001', {
+      const osOp = seedUm(existente('sst_os_operacional'), 'codigo', 'OS-0001', {
         obra: obra1.id, numero: 1, codigo: 'OS-0001', revisao: 'rev.00',
         solicitante: 'Produção', local_frente: 'Frente 1 — vala',
         descricao_servico: 'Escavação de vala para drenagem (exemplo).',
         data_prevista: dias(0), hora_inicio: '07:30', hora_fim: '17:00',
         equipe: [], equipamentos: [{ descricao: 'Retroescavadeira' }], materiais: 'Tubos, brita (exemplo)',
-        apr: app.findFirstRecordByFilter('sst_apr', "codigo = 'APR-0001'").id,
+        apr: apr1 ? apr1.id : '',
         status: 'Aberta', criado_por: SEED,
       })
 
-      // PT de altura com executantes aptos --------------------------------
-      const apr1 = app.findFirstRecordByFilter('sst_apr', "codigo = 'APR-0001'")
-      const ptCol = existente('sst_pt')
-      const r = new Record(ptCol)
+      // PT de altura (executantes só entram se estiverem APTOS agora) ---------
+      const r = new Record(existente('sst_pt'))
       r.set('obra', obra1.id)
       r.set('numero', 1)
       r.set('codigo', 'PT-0001')
       r.set('revisao', 'rev.00')
       r.set('tipo', 'Altura (NR-35)')
-      r.set('apr', apr1.id)
+      r.set('apr', apr1 ? apr1.id : '')
       r.set('data', dias(0))
       r.set('hora_inicio', '08:00')
       r.set('hora_fim', '17:00')
@@ -463,48 +449,71 @@ você  }
       r.set('responsavel_equipe', 'Encarregado')
       r.set('telefones_emergencia', 'validar com responsável técnico')
       r.set('executantes', [])
-      r.set('versos', [{ area: 'geral', itens: [{ texto: 'EPIs/EPCs conferidos', ok: true }, { texto: 'Equipe treinada para a atividade', ok: true }] }, { area: 'altura', itens: [{ texto: 'Ancoragem verificada', ok: true }, { texto: 'Linha de vida instalada', ok: true }, { texto: 'Isolamento da área sob a atividade', ok: true }] }])
+      r.set('versos', [
+        { area: 'geral', itens: [{ texto: 'EPIs/EPCs conferidos', ok: true }, { texto: 'Equipe treinada para a atividade', ok: true }] },
+        { area: 'altura', itens: [{ texto: 'Ancoragem verificada', ok: true }, { texto: 'Linha de vida instalada', ok: true }, { texto: 'Isolamento da área sob a atividade', ok: true }] },
+      ])
       r.set('status', 'Aberta')
       r.set('criado_por', SEED)
-      app.save(r)
-      // executantes aptos: colaboradores Ativo, ASO/treinamento futuros
+      let ptSeed = null
+      try {
+        ptSeed = app.findFirstRecordByFilter('sst_pt', "codigo = 'PT-0001'")
+      } catch (_) {}
+      if (!ptSeed) {
+        app.save(r)
+        ptSeed = r
+      }
+      // executantes aptos AGORA: colaboradores Ativo, ASO/treinamento futuros e OS assinada
       const hoje = new Date().toISOString().slice(0, 10)
       app.findRecordsByFilter('sst_colaborador', 'situacao = "Ativo"', 'nome', 3, 0).forEach((c) => {
-        const aso = c.getString('aso_validade').slice(0, 10)
-        const tre = c.getString('treinamento_validade').slice(0, 10)
+        const aso = (c.getString('aso_validade') || '').slice(0, 10)
+        const tre = (c.getString('treinamento_validade') || '').slice(0, 10)
         if (aso && tre && aso >= hoje && tre >= hoje && c.getBool('os_assinada')) {
           const ex = new Record(existente('sst_pt_executante'))
-          ex.set('pt', r.id)
+          ex.set('pt', ptSeed.id)
           ex.set('colaborador', c.id)
           ex.set('aptidao_esp', 'Treinamento de altura válido')
           ex.set('criado_por', SEED)
-          app.save(ex)
+          try {
+            app.save(ex)
+          } catch (err) {
+            console.log('[0024] executante seed pulado: ' + err)
+          }
         }
       })
+      void osOp
     }
 
-    // Inspeção de canteiro com 2 NCs ----------------------------------------
+    // Inspeção de canteiro com 2 NCs ------------------------------------------
     if (obra1) {
-      seedUm(existente('sst_inspecao_canteiro'), 'id', 'y', {}) // noop guard
-      const r = new Record(existente('sst_inspecao_canteiro'))
-      r.set('obra', obra1.id)
-      r.set('data', dias(0))
-      r.set('area', 'Áreas de vivência (NR-24)')
-      r.set('inspetor', 'Segurança do Trabalho')
-      r.set('itens', [
-        { texto: 'Vestiários limpos e arejados', ok: true, nc_prazo: '', nc_resp: '', nc_verificado: false },
-        { texto: 'Refeitório adequado', ok: false, nc: 'Pia do refeitório obstruída', nc_prazo: dias(7), nc_resp: 'Encarregado', nc_verificado: false },
-        { texto: 'Ambulatório com materiais de primeiros socorros', ok: false, nc: 'Reposição de curativos', nc_prazo: dias(3), nc_resp: 'Segurança do Trabalho', nc_verificado: false },
-      ])
-      r.set('conforme', false)
-      r.set('criado_por', SEED)
-      app.save(r)
+      const temInsp = (() => {
+        try {
+          return app.findRecordsByFilter('sst_inspecao_canteiro', 'obra = {:o}', '', 1, 0, { o: obra1.id }).length > 0
+        } catch (_) {
+          return false
+        }
+      })()
+      if (!temInsp) {
+        const ir = new Record(existente('sst_inspecao_canteiro'))
+        ir.set('obra', obra1.id)
+        ir.set('data', dias(0))
+        ir.set('area', 'Áreas de vivência (NR-24)')
+        ir.set('inspetor', 'Segurança do Trabalho')
+        ir.set('itens', [
+          { texto: 'Vestiários limpos e arejados', ok: true, nc: '', nc_prazo: '', nc_resp: '', nc_verificado: false },
+          { texto: 'Refeitório adequado', ok: false, nc: 'Pia do refeitório obstruída', nc_prazo: dias(7), nc_resp: 'Encarregado', nc_verificado: false },
+          { texto: 'Ambulatório com materiais de primeiros socorros', ok: false, nc: 'Reposição de curativos', nc_prazo: dias(3), nc_resp: 'Segurança do Trabalho', nc_verificado: false },
+        ])
+        ir.set('conforme', false)
+        ir.set('criado_por', SEED)
+        app.save(ir)
+      }
     }
 
     console.log('[0024] SST Fase 2: schema e seed idempotente aplicados.')
   },
   (app) => {
-    // down: apenas remove coleções criadas nesta fase (seed sai junto)
+    // down: apenas remove as coleções criadas nesta fase (seed sai junto)
     ;['sst_inspecao_canteiro', 'sst_pt_executante', 'sst_pt', 'sst_os_operacional', 'sst_os_funcao', 'sst_apr', 'sst_apr_modelo'].forEach((n) => {
       try {
         app.delete(app.findCollectionByNameOrId(n))
