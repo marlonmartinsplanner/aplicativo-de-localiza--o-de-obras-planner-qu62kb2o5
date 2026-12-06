@@ -297,6 +297,7 @@ migrate(
             'Baixa',
             'Inspeção',
             'Abastecimento',
+            'Locação',
           ],
           required: true,
           maxSelect: 1,

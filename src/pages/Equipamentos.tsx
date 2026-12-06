@@ -1,6 +1,6 @@
 // Aba "Gestão de Ferramentas e Equipamentos" — EAM/CMMS Fase 1 (MVP de campo).
 // Sub-abas: Ativos, Cautelas, Inspeções, Manutenção, Locação, Parte diária, Medição.
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
 import { Navbar } from '@/components/Navbar'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -26,8 +26,6 @@ type SubAba = (typeof SUB_ABAS)[number]['id']
 
 export default function Equipamentos() {
   const [subAba, setSubAba] = useState<SubAba>('ativos')
-  const [chave, setChave] = useState(0)
-  const aoMudar = useCallback(() => setChave((k) => k + 1), [])
 
   return (
     <div className="relative min-h-dvh">
@@ -55,13 +53,13 @@ export default function Equipamentos() {
           </TabsList>
         </Tabs>
 
-        {subAba === 'ativos' && <AbaAtivos key={`a${chave}`} aoMudarExterno={aoMudar} />}
-        {subAba === 'cautelas' && <AbaCautelas key={`c${chave}`} />}
-        {subAba === 'inspecoes' && <AbaInspecoes key={`i${chave}`} aoMudar={aoMudar} />}
-        {subAba === 'manutencao' && <AbaManutencao key={`m${chave}`} aoMudar={aoMudar} />}
-        {subAba === 'locacao' && <AbaLocacao key={`l${chave}`} />}
-        {subAba === 'partes' && <AbaPartes key={`p${chave}`} />}
-        {subAba === 'medicao' && <AbaMedicao key={`b${chave}`} />}
+        {subAba === 'ativos' && <AbaAtivos />}
+        {subAba === 'cautelas' && <AbaCautelas />}
+        {subAba === 'inspecoes' && <AbaInspecoes />}
+        {subAba === 'manutencao' && <AbaManutencao />}
+        {subAba === 'locacao' && <AbaLocacao />}
+        {subAba === 'partes' && <AbaPartes />}
+        {subAba === 'medicao' && <AbaMedicao />}
       </main>
     </div>
   )

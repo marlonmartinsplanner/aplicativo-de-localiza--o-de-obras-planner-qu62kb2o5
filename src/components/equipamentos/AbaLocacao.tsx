@@ -1,5 +1,6 @@
-// Sub-aba Locação — contratos com tarifa/franquia/regras de parada,
-// recebimento com checklist + horímetro inicial, devolução.
+// Sub-aba Locação — contrato → recebimento → parte diária → devolução.
+// Alinhada ao schema real: locador, tarifa+unidade, data_inicio/data_fim,
+// status Ativo|Encerrado. Tarifas/franquias nunca fixas: campos parametrizáveis.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -28,6 +29,8 @@ import { listarObras } from '@/services/obras'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 
+const UNIDADES_TARIFA = ['hora', 'dia', 'semana', 'mês'] as const
+
 export function AbaLocacao() {
   const { usuario } = useAuth()
   const { toast } = useToast()
@@ -41,11 +44,18 @@ export function AbaLocacao() {
   // form novo contrato
   const [ativoId, setAtivoId] = useState('')
   const [obraId, setObraId] = useState('')
-  const [fornecedor, setFornecedor] = useState('')
-  const [tarifaHora, setTarifaHora] = useState('')
-  const [tarifaMes, setTarifaMes] = useState('')
+  const [locador, setLocador] = useState('')
+  const [descricaoEquip, setDescricaoEquip] = useState('')
+  const [unidade, setUnidade] = useState<(typeof UNIDADES_TARIFA)[number]>('hora')
+  const [tarifa, setTarifa] = useState('')
   const [franquiaHoras, setFranquiaHoras] = useState('')
-  const [inicio, setInicio] = useState(hojeISO())
+  const [proRata, setProRata] = useState(true)
+  const [valorMobilizacao, setValorMobilizacao] = useState('')
+  const [valorDesmobilizacao, setValorDesmobilizacao] = useState('')
+  const [comOperador, setComOperador] = useState(false)
+  const [comCombustivel, setComCombustivel] = useState(false)
+  const [dataInicio, setDataInicio] = useState(hojeISO())
+  const [dataFim, setDataFim] = useState('')
 
   // recebimento
   const [contratoReceb, setContratoReceb] = useState('')
@@ -79,12 +89,13 @@ export function AbaLocacao() {
   )
 
   async function salvarContrato() {
-    if (!ativoId || !obraId || !fornecedor.trim()) {
-      toast({ title: 'Informe ativo, obra e fornecedor.', variant: 'destructive' })
+    if (!ativoId || !obraId || !locador.trim()) {
+      toast({ title: 'Informe ativo, obra e locador.', variant: 'destructive' })
       return
     }
-    if (!tarifaHora && !tarifaMes) {
-      toast({ title: 'Informe tarifa por hora ou por mês.', variant: 'destructive' })
+    const t = Number(tarifa.replace(',', '.'))
+    if (!tarifa || isNaN(t) || t <= 0) {
+      toast({ title: 'Informe a tarifa (R$).', variant: 'destructive' })
       return
     }
     setProcessando(true)
@@ -92,21 +103,26 @@ export function AbaLocacao() {
       await criarContratoLocacao({
         ativo: ativoId,
         obra: obraId,
-        fornecedor,
-        tarifa_hora: tarifaHora ? Number(tarifaHora.replace(',', '.')) : null,
-        tarifa_mes: tarifaMes ? Number(tarifaMes.replace(',', '.')) : null,
-        franquia_horas_mes: franquiaHoras ? Number(franquiaHoras.replace(',', '.')) : null,
-        inicio,
-        status: 'Aguardando recebimento',
+        locador,
+        descricao_equipamento: descricaoEquip,
+        unidade,
+        tarifa: t,
+        franquia_horas_mes:
+          unidade === 'hora' && franquiaHoras ? Number(franquiaHoras.replace(',', '.')) : null,
+        pro_rata: proRata,
+        valor_mobilizacao: valorMobilizacao ? Number(valorMobilizacao.replace(',', '.')) : 0,
+        valor_desmobilizacao: valorDesmobilizacao
+          ? Number(valorDesmobilizacao.replace(',', '.'))
+          : 0,
+        com_operador: comOperador,
+        com_combustivel: comCombustivel,
+        data_inicio: dataInicio,
+        data_fim: dataFim || '',
+        status: 'Ativo',
         criado_por: usuario?.id || '',
       })
       toast({ title: 'Contrato criado. Registre o recebimento com horímetro inicial.' })
-      setAtivoId('')
-      setObraId('')
-      setFornecedor('')
-      setTarifaHora('')
-      setTarifaMes('')
-      setFranquiaHoras('')
+      limparForm()
       recarregar()
     } catch (e) {
       toast({
@@ -117,6 +133,21 @@ export function AbaLocacao() {
     } finally {
       setProcessando(false)
     }
+  }
+
+  function limparForm() {
+    setAtivoId('')
+    setObraId('')
+    setLocador('')
+    setDescricaoEquip('')
+    setTarifa('')
+    setFranquiaHoras('')
+    setValorMobilizacao('')
+    setValorDesmobilizacao('')
+    setComOperador(false)
+    setComCombustivel(false)
+    setDataInicio(hojeISO())
+    setDataFim('')
   }
 
   async function confirmarRecebimento() {
@@ -132,18 +163,14 @@ export function AbaLocacao() {
     }
     setProcessando(true)
     try {
-      await atualizarContratoLocacao(c.id, {
-        status: 'Em vigor',
-        horimetro_inicial: h,
-        data_recebimento: hojeISO(),
-      })
+      await atualizarContratoLocacao(c.id, { horimetro_inicial: h })
       await atualizarAtivo(c.ativo, { status: 'Locado', obra: c.obra })
       await registrarEvento({
         ativo: c.ativo,
         tipo: 'Locação',
         de: '',
         para: 'Locado',
-        detalhe: `Recebimento na obra (contrato com ${c.fornecedor}) — horímetro inicial ${numeroBR(h)} h`,
+        detalhe: `Recebimento na obra (contrato com ${c.locador}) — horímetro inicial ${numeroBR(h)} h`,
         usuario: usuario?.name || '—',
       })
       toast({ title: 'Recebimento confirmado — ativo locado.' })
@@ -162,17 +189,17 @@ export function AbaLocacao() {
   }
 
   async function devolver(c: ContratoLocacao) {
-    if (!confirm('Confirmar devolução do ativo ao fornecedor? O contrato será encerrado.')) return
+    if (!confirm('Confirmar devolução do ativo ao locador? O contrato será encerrado.')) return
     setProcessando(true)
     try {
-      await atualizarContratoLocacao(c.id, { status: 'Encerrado', fim: hojeISO() })
+      await atualizarContratoLocacao(c.id, { status: 'Encerrado', data_fim: hojeISO() })
       await atualizarAtivo(c.ativo, { status: 'Disponível', obra: '' })
       await registrarEvento({
         ativo: c.ativo,
         tipo: 'Locação',
         de: 'Locado',
         para: 'Disponível',
-        detalhe: `Devolução ao fornecedor ${c.fornecedor}`,
+        detalhe: `Devolução ao locador ${c.locador}`,
         usuario: usuario?.name || '—',
       })
       toast({ title: 'Devolução registrada — contrato encerrado.' })
@@ -189,6 +216,8 @@ export function AbaLocacao() {
   }
 
   if (carregando) return <Carregando />
+
+  const contratosAtivos = contratos.filter((c) => c.status === 'Ativo')
 
   return (
     <div className="space-y-6">
@@ -248,56 +277,136 @@ export function AbaLocacao() {
               </select>
             </div>
             <div>
-              <Rotulo htmlFor="loc-forn">Fornecedor</Rotulo>
+              <Rotulo htmlFor="loc-locador">Locador</Rotulo>
               <input
-                id="loc-forn"
+                id="loc-locador"
                 className={inputCls}
-                value={fornecedor}
-                onChange={(e) => setFornecedor(e.target.value)}
+                value={locador}
+                onChange={(e) => setLocador(e.target.value)}
                 autoComplete="off"
               />
             </div>
             <div>
-              <Rotulo htmlFor="loc-inicio">Início</Rotulo>
+              <Rotulo htmlFor="loc-desc-equip">Descrição do equipamento no contrato</Rotulo>
+              <input
+                id="loc-desc-equip"
+                className={inputCls}
+                value={descricaoEquip}
+                onChange={(e) => setDescricaoEquip(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            <div>
+              <Rotulo htmlFor="loc-unidade">Unidade da tarifa</Rotulo>
+              <select
+                id="loc-unidade"
+                className={inputCls}
+                value={unidade}
+                onChange={(e) => setUnidade(e.target.value as (typeof UNIDADES_TARIFA)[number])}
+              >
+                {UNIDADES_TARIFA.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Rotulo htmlFor="loc-tarifa">Tarifa (R$ por {unidade})</Rotulo>
+              <input
+                id="loc-tarifa"
+                inputMode="decimal"
+                className={inputCls}
+                value={tarifa}
+                onChange={(e) => setTarifa(e.target.value)}
+                placeholder={unidade === 'hora' ? '180,50' : '25000,00'}
+              />
+            </div>
+            {unidade === 'hora' && (
+              <>
+                <div>
+                  <Rotulo htmlFor="loc-franquia">Franquia mensal (horas)</Rotulo>
+                  <input
+                    id="loc-franquia"
+                    inputMode="decimal"
+                    className={inputCls}
+                    value={franquiaHoras}
+                    onChange={(e) => setFranquiaHoras(e.target.value)}
+                    placeholder="200"
+                  />
+                </div>
+                <div className="flex items-end pb-1">
+                  <label className="flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={proRata}
+                      onChange={(e) => setProRata(e.target.checked)}
+                    />
+                    Franquia proporcional aos dias do período (pro rata)
+                  </label>
+                </div>
+              </>
+            )}
+            <div>
+              <Rotulo htmlFor="loc-mobi">Mobilização (R$)</Rotulo>
+              <input
+                id="loc-mobi"
+                inputMode="decimal"
+                className={inputCls}
+                value={valorMobilizacao}
+                onChange={(e) => setValorMobilizacao(e.target.value)}
+                placeholder="0,00"
+              />
+            </div>
+            <div>
+              <Rotulo htmlFor="loc-desm">Desmobilização (R$)</Rotulo>
+              <input
+                id="loc-desm"
+                inputMode="decimal"
+                className={inputCls}
+                value={valorDesmobilizacao}
+                onChange={(e) => setValorDesmobilizacao(e.target.value)}
+                placeholder="0,00"
+              />
+            </div>
+            <div className="flex items-end pb-1">
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={comOperador}
+                  onChange={(e) => setComOperador(e.target.checked)}
+                />
+                Contrato inclui operador
+              </label>
+            </div>
+            <div className="flex items-end pb-1">
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={comCombustivel}
+                  onChange={(e) => setComCombustivel(e.target.checked)}
+                />
+                Contrato inclui combustível
+              </label>
+            </div>
+            <div>
+              <Rotulo htmlFor="loc-inicio">Data de início</Rotulo>
               <input
                 id="loc-inicio"
                 type="date"
                 className={inputCls}
-                value={inicio}
-                onChange={(e) => setInicio(e.target.value)}
+                value={dataInicio}
+                onChange={(e) => setDataInicio(e.target.value)}
               />
             </div>
             <div>
-              <Rotulo htmlFor="loc-tarifa-h">Tarifa por hora (R$)</Rotulo>
+              <Rotulo htmlFor="loc-fim">Data de fim (opcional)</Rotulo>
               <input
-                id="loc-tarifa-h"
-                inputMode="decimal"
+                id="loc-fim"
+                type="date"
                 className={inputCls}
-                value={tarifaHora}
-                onChange={(e) => setTarifaHora(e.target.value)}
-                placeholder="180,50"
-              />
-            </div>
-            <div>
-              <Rotulo htmlFor="loc-tarifa-m">Tarifa mensal (R$)</Rotulo>
-              <input
-                id="loc-tarifa-m"
-                inputMode="decimal"
-                className={inputCls}
-                value={tarifaMes}
-                onChange={(e) => setTarifaMes(e.target.value)}
-                placeholder="25000,00"
-              />
-            </div>
-            <div>
-              <Rotulo htmlFor="loc-franquia">Franquia mensal (horas)</Rotulo>
-              <input
-                id="loc-franquia"
-                inputMode="decimal"
-                className={inputCls}
-                value={franquiaHoras}
-                onChange={(e) => setFranquiaHoras(e.target.value)}
-                placeholder="200"
+                value={dataFim}
+                onChange={(e) => setDataFim(e.target.value)}
               />
             </div>
           </div>
@@ -324,13 +433,11 @@ export function AbaLocacao() {
                 onChange={(e) => setContratoReceb(e.target.value)}
               >
                 <option value="">Selecione…</option>
-                {contratos
-                  .filter((c) => c.status === 'Aguardando recebimento')
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.fornecedor} — {c.expand?.ativo?.descricao || ''}
-                    </option>
-                  ))}
+                {contratosAtivos.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.locador} — {c.expand?.ativo?.descricao || c.descricao_equipamento}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
@@ -368,40 +475,33 @@ export function AbaLocacao() {
               return (
                 <CartaoEquip key={c.id}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <BadgeStatusEquip
-                      status={
-                        c.status === 'Em vigor'
-                          ? 'Em uso'
-                          : c.status === 'Encerrado'
-                            ? 'Disponível'
-                            : 'Em trânsito'
-                      }
-                    />
+                    <BadgeStatusEquip status={c.status === 'Ativo' ? 'Em uso' : 'Disponível'} />
                     <span className="text-xs text-slate-500">{c.status}</span>
                   </div>
                   <p className="mt-2 font-medium text-slate-900">
-                    {ativo ? `${ativo.codigo_caf} — ${ativo.descricao}` : 'Ativo não encontrado'}
+                    {ativo ? `${ativo.codigo_caf} — ${ativo.descricao}` : c.descricao_equipamento}
                   </p>
                   <p className="text-sm text-slate-600">
-                    {c.fornecedor} · {c.expand?.obra?.nome || ''}
+                    {c.locador} · {c.expand?.obra?.nome || ''}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
                     {[
-                      c.tarifa_hora ? `${moedaBR(c.tarifa_hora)}/h` : '',
-                      c.tarifa_mes ? `${moedaBR(c.tarifa_mes)}/mês` : '',
+                      `${moedaBR(c.tarifa)}/${c.unidade}`,
                       c.franquia_horas_mes
-                        ? `franquia ${numeroBR(c.franquia_horas_mes)} h/mês`
+                        ? `franquia ${numeroBR(c.franquia_horas_mes)} h/mês${c.pro_rata ? ' (pro rata)' : ''}`
                         : '',
+                      c.valor_mobilizacao ? `mobil. ${moedaBR(c.valor_mobilizacao)}` : '',
+                      c.com_operador ? 'com operador' : '',
+                      c.com_combustivel ? 'com combustível' : '',
                     ]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
                   <p className="text-xs text-slate-500">
-                    {dataBR(c.inicio)}
-                    {c.data_recebimento ? ` · recebido ${dataBR(c.data_recebimento)}` : ''}
-                    {c.fim ? ` · encerrado ${dataBR(c.fim)}` : ''}
+                    {dataBR(c.data_inicio)}
+                    {c.data_fim ? ` · encerrado ${dataBR(c.data_fim)}` : ''}
                   </p>
-                  {c.status === 'Em vigor' && (
+                  {c.status === 'Ativo' && (
                     <div className="mt-2">
                       <Button
                         size="sm"
