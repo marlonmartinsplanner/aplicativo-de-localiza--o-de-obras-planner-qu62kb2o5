@@ -233,6 +233,38 @@ export async function criarMedicaoEquip(dados: Record<string, unknown>) {
   return pb.collection('equip_medicoes').create(dados)
 }
 
+// ---------- Fase 2 (Gestão) ----------
+export const listarParametrosCusto = () =>
+  listar<import('@/types/gestao').ParametroCustoRecord>(
+    'equip_param_custo',
+    '',
+    '-updated',
+    'ativo',
+  )
+
+export const criarParametroCusto = (dados: Record<string, unknown>) =>
+  pb.collection('equip_param_custo').create(dados)
+
+export const atualizarParametroCusto = (id: string, dados: Record<string, unknown>) =>
+  pb.collection('equip_param_custo').update(id, dados)
+
+export const removerParametroCusto = (id: string) => pb.collection('equip_param_custo').delete(id)
+
+export const listarDocumentosAtivos = () =>
+  listar<import('@/types/equipamentos').DocumentoAtivo>('equip_documentos_ativos', '', '-updated')
+
+export async function parametroConfigStr(nome: string, padrao: string): Promise<string> {
+  try {
+    const rec = await pb.collection('equip_config').getFirstListItem(`parametro = "${nome}"`)
+    return String(rec.valor ?? padrao) || padrao
+  } catch (_) {
+    return padrao
+  }
+}
+
+export const salvarParametroConfig = (nome: string, valor: string) =>
+  pb.collection('equip_config').create({ parametro: nome, valor })
+
 // ---------- Config ----------
 export async function parametroConfig(nome: string, padrao: number): Promise<number> {
   try {

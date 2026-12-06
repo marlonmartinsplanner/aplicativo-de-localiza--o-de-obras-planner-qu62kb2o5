@@ -330,6 +330,8 @@ export interface MedicaoEquip {
   observacao: string
   fechado: boolean
   criado_por: string
+  valor_faturado?: number | null
+  justificativa_divergencia?: string
 }
 
 // Classes — descrição de comportamento (UI)
