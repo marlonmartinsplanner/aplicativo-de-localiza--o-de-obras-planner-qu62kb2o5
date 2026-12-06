@@ -1,0 +1,68 @@
+// Aba "Gestão de Ferramentas e Equipamentos" — EAM/CMMS Fase 1 (MVP de campo).
+// Sub-abas: Ativos, Cautelas, Inspeções, Manutenção, Locação, Parte diária, Medição.
+import { useCallback, useState } from 'react'
+import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
+import { Navbar } from '@/components/Navbar'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { AbaAtivos } from '@/components/equipamentos/AbaAtivos'
+import { AbaCautelas } from '@/components/equipamentos/AbaCautelas'
+import { AbaInspecoes } from '@/components/equipamentos/AbaInspecoes'
+import { AbaManutencao } from '@/components/equipamentos/AbaManutencao'
+import { AbaLocacao } from '@/components/equipamentos/AbaLocacao'
+import { AbaPartes } from '@/components/equipamentos/AbaPartes'
+import { AbaMedicao } from '@/components/equipamentos/AbaMedicao'
+
+const SUB_ABAS = [
+  { id: 'ativos', rotulo: 'Ativos' },
+  { id: 'cautelas', rotulo: 'Cautelas' },
+  { id: 'inspecoes', rotulo: 'Inspeções' },
+  { id: 'manutencao', rotulo: 'Manutenção' },
+  { id: 'locacao', rotulo: 'Locação' },
+  { id: 'partes', rotulo: 'Parte diária' },
+  { id: 'medicao', rotulo: 'Medição' },
+] as const
+
+type SubAba = (typeof SUB_ABAS)[number]['id']
+
+export default function Equipamentos() {
+  const [subAba, setSubAba] = useState<SubAba>('ativos')
+  const [chave, setChave] = useState(0)
+  const aoMudar = useCallback(() => setChave((k) => k + 1), [])
+
+  return (
+    <div className="relative min-h-dvh">
+      <ArteFundoPlanner />
+      <Navbar />
+      <main className="relative mx-auto w-full max-w-7xl px-4 pb-10 pt-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-bold text-slate-900">Ferramentas e Equipamentos</h1>
+          <p className="text-sm text-slate-600">
+            EAM/CMMS de campo — ativos, cautelas, inspeções, manutenção, locação e boletins
+          </p>
+        </div>
+
+        <Tabs value={subAba} onValueChange={(v) => setSubAba(v as SubAba)} className="space-y-4">
+          <TabsList className="flex w-full flex-wrap gap-1 bg-white/90">
+            {SUB_ABAS.map((s) => (
+              <TabsTrigger
+                key={s.id}
+                value={s.id}
+                className="data-[state=active]:bg-[#2196d3] data-[state=active]:text-white"
+              >
+                {s.rotulo}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+
+        {subAba === 'ativos' && <AbaAtivos key={`a${chave}`} aoMudarExterno={aoMudar} />}
+        {subAba === 'cautelas' && <AbaCautelas key={`c${chave}`} />}
+        {subAba === 'inspecoes' && <AbaInspecoes key={`i${chave}`} aoMudar={aoMudar} />}
+        {subAba === 'manutencao' && <AbaManutencao key={`m${chave}`} aoMudar={aoMudar} />}
+        {subAba === 'locacao' && <AbaLocacao key={`l${chave}`} />}
+        {subAba === 'partes' && <AbaPartes key={`p${chave}`} />}
+        {subAba === 'medicao' && <AbaMedicao key={`b${chave}`} />}
+      </main>
+    </div>
+  )
+}
