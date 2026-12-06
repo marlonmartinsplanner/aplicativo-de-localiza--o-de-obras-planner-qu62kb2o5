@@ -1,0 +1,758 @@
+// Migração 0015 — EQUIPAMENTOS (Gestão de Ferramentas e Equipamentos) — FASE 1.
+//
+// Cria as coleções do módulo de ativos: categorias, ativos, ativos de lote
+// (classe A), documentos, eventos (log imutável), cautelas, modelos de
+// checklist (itens em JSON), inspeções, planos de manutenção, ordens de
+// serviço, contratos de locação, regras de parada, partes diárias,
+// abastecimentos, boletins de medição e configuração do módulo.
+// Todas com acesso a usuários logados (@request.auth.id != '').
+
+const AUTH = "@request.auth.id != ''"
+
+function criarColecao(app, def) {
+  try {
+    return app.findCollectionByNameOrId(def.name)
+  } catch (_) {
+    const col = new Collection(def)
+    app.save(col)
+    console.log('[0015] coleção ' + def.name + ' criada.')
+    return col
+  }
+}
+
+const AUTODATE = [
+  { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+  { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
+]
+
+const FOTOS = {
+  type: 'file',
+  maxSelect: 5,
+  maxSize: 8388608,
+  mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+}
+
+const STATUS_ATIVO = [
+  'Disponível',
+  'Reservado',
+  'Em uso',
+  'Em trânsito',
+  'Em manutenção',
+  'Bloqueado',
+  'Extraviado',
+  'Baixado',
+  'Devolvido ao locador',
+]
+
+migrate(
+  (app) => {
+    const idObras = app.findCollectionByNameOrId('obras').id
+
+    const colCategorias = criarColecao(app, {
+      name: 'equip_categorias',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        { name: 'nome', type: 'text', required: true, max: 200 },
+        {
+          name: 'classe',
+          type: 'select',
+          values: ['A', 'B', 'C', 'D'],
+          required: true,
+          maxSelect: 1,
+        },
+        {
+          name: 'modelo_checklist',
+          type: 'relation',
+          collectionId: '',
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE UNIQUE INDEX idx_equip_cat_nome ON equip_categorias (nome, classe)'],
+    })
+
+    const colAtivos = criarColecao(app, {
+      name: 'equip_ativos',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        { name: 'codigo_caf', type: 'text', required: true, max: 60 },
+        { name: 'descricao', type: 'text', required: true, max: 300 },
+        {
+          name: 'classe',
+          type: 'select',
+          values: ['A', 'B', 'C', 'D'],
+          required: true,
+          maxSelect: 1,
+        },
+        {
+          name: 'categoria',
+          type: 'relation',
+          collectionId: colCategorias.id,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        {
+          name: 'origem',
+          type: 'select',
+          values: ['Próprio', 'Locado', 'De subempreiteiro', 'Cedido pelo contratante'],
+          required: true,
+          maxSelect: 1,
+        },
+        { name: 'fabricante', type: 'text', max: 120 },
+        { name: 'modelo', type: 'text', max: 120 },
+        { name: 'numero_serie', type: 'text', max: 120 },
+        { name: 'placa', type: 'text', max: 12 },
+        { name: 'chassi', type: 'text', max: 40 },
+        { name: 'ano', type: 'number' },
+        // Ficha técnica (textos livres — nada de norma fixa no código)
+        { name: 'potencia', type: 'text', max: 60 },
+        { name: 'tensao', type: 'text', max: 60 },
+        { name: 'corrente', type: 'text', max: 60 },
+        { name: 'frequencia', type: 'text', max: 60 },
+        { name: 'rotacao', type: 'text', max: 60 },
+        { name: 'cilindrada', type: 'text', max: 60 },
+        { name: 'dispositivos_seguranca', type: 'text', max: 600 },
+        { name: 'fotos', FOTOS },
+        { name: 'valor_aquisicao', type: 'number' },
+        { name: 'data_aquisicao', type: 'date' },
+        { name: 'nota_fiscal', type: 'text', max: 60 },
+        {
+          name: 'criticidade',
+          type: 'select',
+          values: ['A', 'B', 'C'],
+          required: false,
+          maxSelect: 1,
+        },
+        { name: 'status', type: 'select', values: STATUS_ATIVO, required: true, maxSelect: 1 },
+        {
+          name: 'obra',
+          type: 'relation',
+          collectionId: idObras,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        { name: 'responsavel', type: 'text', max: 200 },
+        { name: 'locador', type: 'text', max: 200 },
+        { name: 'bloqueado', type: 'bool', required: false },
+        { name: 'motivo_bloqueio', type: 'text', max: 400 },
+        // horímetro com 1 casa decimal; odômetro inteiro (km)
+        { name: 'horimetro', type: 'number' },
+        { name: 'odometro', type: 'number' },
+        { name: 'deletado', type: 'bool', required: false },
+        { name: 'criado_por', type: 'text', max: 200 },
+        { name: 'alterado_por', type: 'text', max: 200 },
+        ...AUTODATE,
+      ],
+      indexes: [
+        'CREATE UNIQUE INDEX idx_equip_ativo_caf ON equip_ativos (codigo_caf)',
+        'CREATE INDEX idx_equip_ativo_obra ON equip_ativos (obra)',
+      ],
+    })
+
+    // rel circular: categoria → modelo_checklist (criado depois)
+    const colModelos = criarColecao(app, {
+      name: 'equip_modelos_checklist',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        { name: 'nome', type: 'text', required: true, max: 200 },
+        {
+          name: 'tipo',
+          type: 'select',
+          values: ['Pré-uso', 'Recebimento', 'Periódico', 'Devolução', 'Lote'],
+          required: true,
+          maxSelect: 1,
+        },
+        { name: 'aplicavel_classe', type: 'select', values: ['A', 'B', 'C', 'D'], maxSelect: 1 },
+        // Itens: JSON [{ordem, texto, grupo, critico}]
+        { name: 'itens', type: 'json', maxSize: 400000 },
+        { name: 'ativo', type: 'bool', required: false },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE UNIQUE INDEX idx_equip_modelo_nome ON equip_modelos_checklist (nome)'],
+    })
+
+    // completa a relação circular categoria → modelo
+    colCategorias.fields.getByName('modelo_checklist').collectionId = colModelos.id
+    app.save(colCategorias)
+
+    const colLotes = criarColecao(app, {
+      name: 'equip_ativos_lote',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        { name: 'nome', type: 'text', required: true, max: 200 },
+        {
+          name: 'obra',
+          type: 'relation',
+          collectionId: idObras,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        { name: 'quantidade', type: 'number', required: true },
+        { name: 'unidade', type: 'text', max: 20 },
+        { name: 'criado_por', type: 'text', max: 200 },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE INDEX idx_equip_lote_obra ON equip_ativos_lote (obra)'],
+    })
+
+    const colDocumentos = criarColecao(app, {
+      name: 'equip_documentos',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        {
+          name: 'ativo',
+          type: 'relation',
+          collectionId: colAtivos.id,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        { name: 'tipo', type: 'text', required: true, max: 80 },
+        { name: 'numero', type: 'text', max: 80 },
+        { name: 'validade', type: 'date' },
+        { name: 'arquivo', FOTOS },
+        { name: 'observacao', type: 'text', max: 400 },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE INDEX idx_equip_doc_ativo ON equip_documentos (ativo)'],
+    })
+
+    // Log imutável: sem update/delete
+    criarColecao(app, {
+      name: 'equip_eventos',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: null,
+      deleteRule: null,
+      fields: [
+        {
+          name: 'ativo',
+          type: 'relation',
+          collectionId: colAtivos.id,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        {
+          name: 'lote',
+          type: 'relation',
+          collectionId: colLotes.id,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        {
+          name: 'tipo',
+          type: 'select',
+          values: [
+            'Cadastro',
+            'Status',
+            'Retirada',
+            'Devolução',
+            'Transferência',
+            'Manutenção',
+            'Bloqueio',
+            'Desbloqueio',
+            'Ajuste',
+            'Baixa',
+            'Inspeção',
+            'Abastecimento',
+          ],
+          required: true,
+          maxSelect: 1,
+        },
+        { name: 'de', type: 'text', max: 200 },
+        { name: 'para', type: 'text', max: 200 },
+        { name: 'detalhe', type: 'text', max: 1000 },
+        { name: 'data', type: 'date', required: true },
+        { name: 'usuario', type: 'text', required: true, max: 200 },
+        { name: 'foto', FOTOS },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE INDEX idx_equip_evento_ativo ON equip_eventos (ativo, data)'],
+    })
+
+    const colCautelas = criarColecao(app, {
+      name: 'equip_cautelas',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        {
+          name: 'ativo',
+          type: 'relation',
+          collectionId: colAtivos.id,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        {
+          name: 'obra',
+          type: 'relation',
+          collectionId: idObras,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        {
+          name: 'tipo',
+          type: 'select',
+          values: ['Retirada', 'Devolução', 'Transferência'],
+          required: true,
+          maxSelect: 1,
+        },
+        { name: 'pessoa', type: 'text', required: true, max: 200 },
+        { name: 'data', type: 'date', required: true },
+        // assinatura desenhada na tela (dataURL PNG)
+        { name: 'assinatura', type: 'text', maxSize: 2000000 },
+        { name: 'devolvida', type: 'bool', required: false },
+        { name: 'data_devolucao', type: 'date' },
+        { name: 'assinatura_devolucao', type: 'text', maxSize: 2000000 },
+        { name: 'criado_por', type: 'text', max: 200 },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE INDEX idx_equip_cautela_ativo ON equip_cautelas (ativo, data)'],
+    })
+
+    const colInspecoes = criarColecao(app, {
+      name: 'equip_inspecoes',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        {
+          name: 'ativo',
+          type: 'relation',
+          collectionId: colAtivos.id,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        {
+          name: 'lote',
+          type: 'relation',
+          collectionId: colLotes.id,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        {
+          name: 'obra',
+          type: 'relation',
+          collectionId: idObras,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        {
+          name: 'modelo',
+          type: 'relation',
+          collectionId: colModelos.id,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        { name: 'tipo', type: 'text', required: true, max: 60 },
+        { name: 'data', type: 'date', required: true },
+        // Respostas: JSON [{ordem, texto, grupo, critico, resposta, observacao, data_reparo}]
+        { name: 'respostas', type: 'json', maxSize: 1000000 },
+        {
+          name: 'resultado',
+          type: 'select',
+          values: ['Apto', 'Inapto'],
+          required: true,
+          maxSelect: 1,
+        },
+        { name: 'responsavel', type: 'text', required: true, max: 200 },
+        { name: 'assinatura', type: 'text', maxSize: 2000000 },
+        { name: 'criado_por', type: 'text', max: 200 },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE INDEX idx_equip_insp_ativo ON equip_inspecoes (ativo, data)'],
+    })
+
+    const colPlanos = criarColecao(app, {
+      name: 'equip_planos_manutencao',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        { name: 'nome', type: 'text', required: true, max: 200 },
+        {
+          name: 'ativo',
+          type: 'relation',
+          collectionId: colAtivos.id,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        {
+          name: 'categoria',
+          type: 'relation',
+          collectionId: colCategorias.id,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        { name: 'por_tempo_dias', type: 'number' },
+        { name: 'por_horas', type: 'number' },
+        { name: 'por_km', type: 'number' },
+        { name: 'referencia_manual', type: 'text', required: true, max: 300 },
+        { name: 'antecedencia_dias', type: 'number' },
+        { name: 'ativo_plano', type: 'bool', required: false },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE INDEX idx_equip_plano_ativo ON equip_planos_manutencao (ativo)'],
+    })
+
+    criarColecao(app, {
+      name: 'equip_os',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        { name: 'numero', type: 'text', required: true, max: 30 },
+        {
+          name: 'ativo',
+          type: 'relation',
+          collectionId: colAtivos.id,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        {
+          name: 'tipo',
+          type: 'select',
+          values: ['Preventiva', 'Corretiva'],
+          required: true,
+          maxSelect: 1,
+        },
+        {
+          name: 'status',
+          type: 'select',
+          values: ['Aberta', 'Em execução', 'Concluída', 'Cancelada'],
+          required: true,
+          maxSelect: 1,
+        },
+        { name: 'problema', type: 'text', max: 1000 },
+        { name: 'causa', type: 'text', max: 1000 },
+        { name: 'solucao', type: 'text', max: 1000 },
+        { name: 'executor', type: 'text', max: 200 },
+        { name: 'pecas', type: 'text', max: 600 },
+        { name: 'horas', type: 'number' },
+        { name: 'custo', type: 'number' },
+        { name: 'parado_de', type: 'date' },
+        { name: 'parado_ate', type: 'date' },
+        { name: 'aberta_em', type: 'date' },
+        { name: 'concluida_em', type: 'date' },
+        {
+          name: 'plano',
+          type: 'relation',
+          collectionId: colPlanos.id,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        { name: 'criado_por', type: 'text', max: 200 },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE UNIQUE INDEX idx_equip_os_numero ON equip_os (numero)'],
+    })
+
+    const colContratos = criarColecao(app, {
+      name: 'equip_contratos_locacao',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        { name: 'numero', type: 'text', required: true, max: 60 },
+        { name: 'locador', type: 'text', required: true, max: 200 },
+        {
+          name: 'ativo',
+          type: 'relation',
+          collectionId: colAtivos.id,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        { name: 'descricao_equipamento', type: 'text', required: true, max: 300 },
+        {
+          name: 'obra',
+          type: 'relation',
+          collectionId: idObras,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        {
+          name: 'unidade',
+          type: 'select',
+          values: ['hora', 'dia', 'semana', 'mês'],
+          required: true,
+          maxSelect: 1,
+        },
+        { name: 'tarifa', type: 'number', required: true },
+        { name: 'franquia_horas_mes', type: 'number' },
+        { name: 'pro_rata', type: 'bool', required: false },
+        { name: 'dias_uteis_apenas', type: 'bool', required: false },
+        { name: 'valor_mobilizacao', type: 'number' },
+        { name: 'valor_desmobilizacao', type: 'number' },
+        { name: 'com_operador', type: 'bool', required: false },
+        { name: 'com_combustivel', type: 'bool', required: false },
+        { name: 'seguro', type: 'text', max: 300 },
+        { name: 'caucao', type: 'number' },
+        { name: 'data_inicio', type: 'date', required: true },
+        { name: 'data_fim', type: 'date' },
+        {
+          name: 'status',
+          type: 'select',
+          values: ['Ativo', 'Encerrado'],
+          required: true,
+          maxSelect: 1,
+        },
+        { name: 'horimetro_inicial', type: 'number' },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE INDEX idx_equip_contrato_ativo ON equip_contratos_locacao (ativo)'],
+    })
+
+    const colRegras = criarColecao(app, {
+      name: 'equip_regras_parada',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        {
+          name: 'contrato',
+          type: 'relation',
+          collectionId: colContratos.id,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        { name: 'motivo', type: 'text', required: true, max: 120 },
+        { name: 'percentual_pago', type: 'number', required: true },
+        { name: 'conta_franquia', type: 'bool', required: false },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE INDEX idx_equip_regra_contrato ON equip_regras_parada (contrato)'],
+    })
+
+    const colPartes = criarColecao(app, {
+      name: 'equip_partes_diarias',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        {
+          name: 'ativo',
+          type: 'relation',
+          collectionId: colAtivos.id,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        {
+          name: 'obra',
+          type: 'relation',
+          collectionId: idObras,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        {
+          name: 'contrato',
+          type: 'relation',
+          collectionId: colContratos.id,
+          maxSelect: 1,
+          cascadeDelete: false,
+        },
+        { name: 'data', type: 'date', required: true },
+        { name: 'frente', type: 'text', max: 200 },
+        { name: 'operador', type: 'text', max: 200 },
+        { name: 'hora_inicio', type: 'text', max: 5 },
+        { name: 'hora_fim', type: 'text', max: 5 },
+        // horímetro com 1 casa decimal — SEMPRE arredondado antes de salvar
+        { name: 'horimetro_inicial', type: 'number', required: true },
+        { name: 'horimetro_final', type: 'number', required: true },
+        // tempo em MINUTOS INTEIROS
+        { name: 'minutos_produtivos', type: 'number', required: true },
+        // JSON [{motivo, minutos}]
+        { name: 'minutos_parados', type: 'json', maxSize: 100000 },
+        { name: 'descricao_servico', type: 'text', max: 1000 },
+        { name: 'justificativa_divergencia', type: 'text', max: 600 },
+        {
+          name: 'status',
+          type: 'select',
+          values: ['Lançada', 'Aprovada', 'Estornada'],
+          required: true,
+          maxSelect: 1,
+        },
+        { name: 'aprovada_por', type: 'text', max: 200 },
+        { name: 'aprovada_em', type: 'date' },
+        { name: 'estorno_justificativa', type: 'text', max: 600 },
+        { name: 'criado_por', type: 'text', max: 200 },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE INDEX idx_equip_pd_ativo_data ON equip_partes_diarias (ativo, data)'],
+    })
+
+    criarColecao(app, {
+      name: 'equip_abastecimentos',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        {
+          name: 'ativo',
+          type: 'relation',
+          collectionId: colAtivos.id,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        { name: 'data', type: 'date', required: true },
+        { name: 'litros', type: 'number', required: true },
+        { name: 'horimetro', type: 'number' },
+        { name: 'tanque_cheio', type: 'bool', required: false },
+        { name: 'fornecedor', type: 'text', max: 200 },
+        { name: 'preco_litro', type: 'number' },
+        { name: 'custo', type: 'number' },
+        { name: 'criado_por', type: 'text', max: 200 },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE INDEX idx_equip_abast_ativo ON equip_abastecimentos (ativo, data)'],
+    })
+
+    // Boletim de medição da locação — memória de cálculo em JSON
+    criarColecao(app, {
+      name: 'equip_medicoes',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: AUTH,
+      fields: [
+        {
+          name: 'contrato',
+          type: 'relation',
+          collectionId: colContratos.id,
+          required: true,
+          maxSelect: 1,
+          cascadeDelete: true,
+        },
+        { name: 'periodo_inicio', type: 'date', required: true },
+        { name: 'periodo_fim', type: 'date', required: true },
+        { name: 'memoria', type: 'json', maxSize: 1000000 },
+        { name: 'horas_faturaveis', type: 'number' },
+        { name: 'horas_franquia', type: 'number' },
+        { name: 'franquia_periodo', type: 'number' },
+        { name: 'extras', type: 'number' },
+        { name: 'descontos', type: 'number' },
+        { name: 'valor', type: 'number', required: true },
+        { name: 'observacao', type: 'text', max: 1000 },
+        { name: 'fechado', type: 'bool', required: false },
+        { name: 'criado_por', type: 'text', max: 200 },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE INDEX idx_equip_medicao_contrato ON equip_medicoes (contrato)'],
+    })
+
+    // Configuração do módulo (parâmetros editáveis — nada fixo no código)
+    criarColecao(app, {
+      name: 'equip_config',
+      type: 'base',
+      listRule: AUTH,
+      viewRule: AUTH,
+      createRule: AUTH,
+      updateRule: AUTH,
+      deleteRule: null,
+      fields: [
+        { name: 'parametro', type: 'text', required: true, max: 80 },
+        { name: 'valor', type: 'number', required: true },
+        { name: 'descricao', type: 'text', max: 300 },
+        ...AUTODATE,
+      ],
+      indexes: ['CREATE UNIQUE INDEX idx_equip_config_param ON equip_config (parametro)'],
+    })
+
+    // referências mantidas para clareza (sem uso adicional por ora)
+    void colLotes
+    void colDocumentos
+    void colInspecoes
+    void colPlanos
+    void colContratos
+    void colRegras
+    void colPartes
+  },
+  (app) => {
+    const nomes = [
+      'equip_config',
+      'equip_medicoes',
+      'equip_abastecimentos',
+      'equip_partes_diarias',
+      'equip_regras_parada',
+      'equip_contratos_locacao',
+      'equip_os',
+      'equip_planos_manutencao',
+      'equip_inspecoes',
+      'equip_cautelas',
+      'equip_eventos',
+      'equip_documentos',
+      'equip_ativos_lote',
+      'equip_modelos_checklist',
+      'equip_ativos',
+      'equip_categorias',
+    ]
+    for (const n of nomes) {
+      try {
+        app.delete(app.findCollectionByNameOrId(n))
+      } catch (_) {}
+    }
+  },
+)

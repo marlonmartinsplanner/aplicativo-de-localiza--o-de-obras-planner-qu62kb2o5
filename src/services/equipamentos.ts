@@ -1,0 +1,247 @@
+// Serviços do módulo Equipamentos — acesso PocketBase (coleções equip_*).
+
+import pb from '@/lib/pocketbase/client'
+import type {
+  Abastecimento,
+  Ativo,
+  AtivoLote,
+  Cautela,
+  ContratoLocacao,
+  EventoEquip,
+  Inspecao,
+  MedicaoEquip,
+  ModeloChecklist,
+  OrdemServico,
+  ParteDiaria,
+  PlanoManutencao,
+  RegraParada,
+  TipoEventoEquip,
+} from '@/types/equipamentos'
+import { STATUS_ATIVO } from '@/types/equipamentos'
+
+// PocketBase aceita data/hora em ISO com offset; gravamos com -03:00 (America/Sao_Paulo).
+export function agoraISO(): string {
+  const d = new Date()
+  const off = -3 * 60
+  const local = new Date(d.getTime() + (off + d.getTimezoneOffset()) * 60000)
+  return local.toISOString().replace('Z', '-03:00')
+}
+
+export function hojeISO(): string {
+  const d = new Date()
+  const off = -3 * 60
+  const local = new Date(d.getTime() + (off + d.getTimezoneOffset()) * 60000)
+  return local.toISOString().slice(0, 10)
+}
+
+async function listar<T>(
+  colecao: string,
+  filtro: string,
+  sort = '-created',
+  expand = '',
+): Promise<T[]> {
+  return pb.collection(colecao).getFullList<T>({
+    filter: filtro,
+    sort,
+    ...(expand ? { expand } : {}),
+  })
+}
+
+// URL de arquivo do PocketBase — recebe o registro (com collectionId/Name).
+export function urlArquivoDe(
+  rec: { id: string; collectionId?: string; collectionName?: string },
+  nome: string,
+): string {
+  if (!nome) return ''
+  return pb.files.getURL(rec as never, nome)
+}
+
+// ---------- Categorias ----------
+export const listarCategorias = () =>
+  listar<import('@/types/equipamentos').Categoria>('equip_categorias', '', 'nome')
+export const criarCategoria = (dados: Record<string, unknown>) =>
+  pb.collection('equip_categorias').create(dados)
+
+// ---------- Modelos de checklist ----------
+export const listarModelosChecklist = () =>
+  listar<ModeloChecklist>('equip_modelos_checklist', 'ativo = true', 'nome')
+
+export async function criarModeloChecklist(dados: {
+  nome: string
+  tipo: string
+  aplicavel_classe: string
+  itens: unknown[]
+}) {
+  return pb.collection('equip_modelos_checklist').create({ ...dados, ativo: true })
+}
+
+// ---------- Ativos ----------
+export const listarAtivos = () =>
+  listar<Ativo>('equip_ativos', 'deletado != true', '-updated', 'categoria,obra')
+
+export async function criarAtivo(dados: FormData | Record<string, unknown>) {
+  const rec = await pb.collection('equip_ativos').create(dados)
+  return rec as unknown as Ativo
+}
+
+export async function atualizarAtivo(id: string, dados: Record<string, unknown>) {
+  return pb.collection('equip_ativos').update(id, dados)
+}
+
+// ---------- Lotes (classe A) ----------
+export const listarLotes = () => listar<AtivoLote>('equip_ativos_lote', '', '-updated', 'obra')
+export const criarLote = (dados: Record<string, unknown>) =>
+  pb.collection('equip_ativos_lote').create(dados)
+export const atualizarLote = (id: string, dados: Record<string, unknown>) =>
+  pb.collection('equip_ativos_lote').update(id, dados)
+
+// ---------- Eventos (log imutável) ----------
+export const listarEventos = (filtro: string) =>
+  listar<EventoEquip>('equip_eventos', filtro, '-data,-created')
+
+export async function registrarEvento(ev: {
+  ativo?: string
+  lote?: string
+  tipo: TipoEventoEquip
+  de?: string
+  para?: string
+  detalhe?: string
+  usuario: string
+  data?: string
+  foto?: File | null
+}) {
+  const body: Record<string, unknown> = {
+    ativo: ev.ativo || '',
+    lote: ev.lote || '',
+    tipo: ev.tipo,
+    de: ev.de || '',
+    para: ev.para || '',
+    detalhe: ev.detalhe || '',
+    data: ev.data || agoraISO(),
+    usuario: ev.usuario,
+  }
+  if (ev.foto) {
+    const fd = new FormData()
+    Object.entries(body).forEach(([k, v]) => fd.append(k, String(v ?? '')))
+    fd.append('foto', ev.foto)
+    return pb.collection('equip_eventos').create(fd)
+  }
+  return pb.collection('equip_eventos').create(body)
+}
+
+// ---------- Cautelas ----------
+export const listarCautelas = (filtro = '') =>
+  listar<Cautela>('equip_cautelas', filtro, '-data,-created', 'ativo,obra')
+
+export async function criarCautela(dados: Record<string, unknown>) {
+  return pb.collection('equip_cautelas').create(dados)
+}
+
+export async function devolverCautela(id: string, dados: Record<string, unknown>) {
+  return pb.collection('equip_cautelas').update(id, dados)
+}
+
+// ---------- Inspeções ----------
+export const listarInspecoes = (filtro = '') =>
+  listar<Inspecao>('equip_inspecoes', filtro, '-data,-created', 'ativo,lote,modelo')
+
+export async function criarInspecao(dados: Record<string, unknown>) {
+  return pb.collection('equip_inspecoes').create(dados)
+}
+
+// ---------- Planos de manutenção ----------
+export const listarPlanos = () =>
+  listar<PlanoManutencao>(
+    'equip_planos_manutencao',
+    'ativo_plano = true',
+    '-updated',
+    'ativo,categoria',
+  )
+
+export const criarPlano = (dados: Record<string, unknown>) =>
+  pb.collection('equip_planos_manutencao').create(dados)
+export const atualizarPlano = (id: string, dados: Record<string, unknown>) =>
+  pb.collection('equip_planos_manutencao').update(id, dados)
+
+// ---------- OS ----------
+export const listarOS = (filtro = '') =>
+  listar<OrdemServico>('equip_os', filtro, '-aberta_em,-created', 'ativo,plano')
+
+export async function criarOS(dados: Record<string, unknown>) {
+  const ultima = await pb.collection('equip_os').getList(1, 1, { sort: '-created' })
+  const seq = ultima.items.length ? Number(ultima.items[0].numero.replace(/\D/g, '')) + 1 : 1
+  const numero = 'OS-' + String(seq).padStart(5, '0')
+  return pb
+    .collection('equip_os')
+    .create({ ...dados, numero, status: 'Aberta', aberta_em: agoraISO() })
+}
+
+export const atualizarOS = (id: string, dados: Record<string, unknown>) =>
+  pb.collection('equip_os').update(id, dados)
+
+// ---------- Contratos de locação ----------
+export const listarContratos = () =>
+  listar<ContratoLocacao>('equip_contratos_locacao', '', '-created', 'ativo,obra')
+
+export async function criarContrato(dados: Record<string, unknown>) {
+  return pb.collection('equip_contratos_locacao').create(dados)
+}
+
+export const atualizarContrato = (id: string, dados: Record<string, unknown>) =>
+  pb.collection('equip_contratos_locacao').update(id, dados)
+
+// ---------- Regras de parada ----------
+export const listarRegras = (contratoId?: string) =>
+  listar<RegraParada>(
+    'equip_regras_parada',
+    contratoId ? `contrato = "${contratoId}"` : '',
+    'motivo',
+  )
+
+export const criarRegra = (dados: Record<string, unknown>) =>
+  pb.collection('equip_regras_parada').create(dados)
+export const removerRegra = (id: string) => pb.collection('equip_regras_parada').delete(id)
+
+// ---------- Partes diárias ----------
+export const listarPartes = (filtro = '') =>
+  listar<ParteDiaria>('equip_partes_diarias', filtro, '-data,-created', 'ativo,obra,contrato')
+
+export async function criarParte(dados: Record<string, unknown>) {
+  return pb.collection('equip_partes_diarias').create(dados)
+}
+
+export const atualizarParte = (id: string, dados: Record<string, unknown>) =>
+  pb.collection('equip_partes_diarias').update(id, dados)
+
+// ---------- Abastecimentos ----------
+export const listarAbastecimentos = (filtro = '') =>
+  listar<Abastecimento>('equip_abastecimentos', filtro, '-data,-created')
+
+export async function criarAbastecimento(dados: Record<string, unknown>) {
+  return pb.collection('equip_abastecimentos').create(dados)
+}
+
+// ---------- Medições (boletins) ----------
+export const listarMedicoesEquip = (contratoId?: string) =>
+  listar<MedicaoEquip>(
+    'equip_medicoes',
+    contratoId ? `contrato = "${contratoId}"` : '',
+    '-periodo_fim',
+  )
+
+export async function criarMedicaoEquip(dados: Record<string, unknown>) {
+  return pb.collection('equip_medicoes').create(dados)
+}
+
+// ---------- Config ----------
+export async function parametroConfig(nome: string, padrao: number): Promise<number> {
+  try {
+    const rec = await pb.collection('equip_config').getFirstListItem(`parametro = "${nome}"`)
+    return Number(rec.valor) || padrao
+  } catch (_) {
+    return padrao
+  }
+}
+
+// ---------- status seguro ----------
+export const STATUS_VALIDOS = STATUS_ATIVO
