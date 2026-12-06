@@ -13,6 +13,76 @@
 //
 // Runtime goja do PocketBase: TODA a lógica fica inline dentro de cada callback.
 
+// ------------------------------------------------------------- helpers (puros)
+// Usados DENTRO dos callbacks. Restrição do JSVM: nada de efeitos no escopo do
+// arquivo — só declarações; sempre record.id (nunca .getId()).
+function audita(app, registroId, colecao, acao, quem, oQue, valorAnterior, valorNovo) {
+  try {
+    const r = new Record(app.findCollectionByNameOrId('sst_audit_log'))
+    r.set('colecao', colecao)
+    r.set('registro_id', registroId)
+    r.set('acao', acao)
+    r.set('quem', quem || 'sistema')
+    r.set('o_que', (oQue || '').toString().slice(0, 1000))
+    r.set('valor_anterior', (valorAnterior || '').toString().slice(0, 2000))
+    r.set('valor_novo', (valorNovo || '').toString().slice(0, 2000))
+    app.save(r)
+  } catch (_) {}
+}
+
+function motivosInaptidao(app, colab) {
+  const hoje = new Date().toISOString().slice(0, 10)
+  const motivos = []
+  const aso = (colab.getString('aso_validade') || '').slice(0, 10)
+  const tre = (colab.getString('treinamento_validade') || '').slice(0, 10)
+  if (!aso) motivos.push('ASO não registrado')
+  else if (aso < hoje) motivos.push('ASO vencido em ' + aso)
+  if (!tre) motivos.push('Treinamento não registrado')
+  else if (tre < hoje) motivos.push('Treinamento vencido em ' + tre)
+  if (!colab.getBool('os_assinada')) motivos.push('Ordem de Serviço não assinada')
+  return motivos
+}
+
+function inapto(app, colab) {
+  return motivosInaptidao(app, colab).length > 0
+}
+
+function usuarioDoRequest(e) {
+  try {
+    return e.requestInfo().auth?.name || e.requestInfo().auth?.email || 'sistema'
+  } catch (_) {
+    return 'sistema'
+  }
+}
+
+// APR válida para PT/OS: status Aprovada, não cancelada e dentro da validade.
+function aprInvalidaPor(app, aprId) {
+  let apr = null
+  try {
+    apr = app.findRecordById('sst_apr', aprId)
+  } catch (_) {
+    return 'APR vinculada não encontrada.'
+  }
+  if (apr.getString('status') !== 'Aprovada') {
+    return (
+      'APR ' +
+      apr.getString('codigo') +
+      ' não está aprovada (status: ' +
+      apr.getString('status') +
+      ').'
+    )
+  }
+  if (apr.getBool('cancelada')) {
+    return 'APR ' + apr.getString('codigo') + ' está cancelada.'
+  }
+  const validaAte = (apr.getString('valida_ate') || '').slice(0, 10)
+  const hoje = new Date().toISOString().slice(0, 10)
+  if (validaAte && validaAte < hoje) {
+    return 'APR ' + apr.getString('codigo') + ' venceu em ' + validaAte + '. Emita nova revisão.'
+  }
+  return ''
+}
+
 onRecordCreate(
   'sst_epi_entrega',
   (e) => {
