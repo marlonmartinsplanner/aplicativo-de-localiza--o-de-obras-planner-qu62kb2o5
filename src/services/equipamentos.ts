@@ -229,6 +229,9 @@ export const listarMedicoesEquip = (contratoId?: string) =>
     '-periodo_fim',
   )
 
+export const atualizarMedicaoEquip = (id: string, dados: Record<string, unknown>) =>
+  pb.collection('equip_medicoes').update(id, dados)
+
 export async function criarMedicaoEquip(dados: Record<string, unknown>) {
   return pb.collection('equip_medicoes').create(dados)
 }

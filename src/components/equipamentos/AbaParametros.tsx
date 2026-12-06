@@ -266,8 +266,9 @@ export default function AbaParametros() {
               ] as [keyof ParametroCustoForm, string][]
             ).map(([campo, rotulo]) => (
               <div key={campo} className="space-y-1">
-                <Rotulo>{rotulo}</Rotulo>
+                <Rotulo htmlFor={`param-${campo}`}>{rotulo}</Rotulo>
                 <input
+                  id={`param-${campo}`}
                   className={inputCls}
                   inputMode="decimal"
                   value={form[campo] as string}
@@ -322,5 +323,3 @@ export default function AbaParametros() {
     </div>
   )
 }
-
-export { numeroBR }

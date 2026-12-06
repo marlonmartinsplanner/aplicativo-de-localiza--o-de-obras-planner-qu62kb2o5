@@ -89,3 +89,16 @@ export function numeroBR(v: number | null, casas = 1): string {
   if (v == null || isNaN(v)) return '—'
   return v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })
 }
+
+/** Baixa um texto (ex.: CSV com BOM) como arquivo no navegador. */
+export function baixarCsv(nomeArquivo: string, conteudo: string) {
+  const blob = new Blob([conteudo], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nomeArquivo
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
