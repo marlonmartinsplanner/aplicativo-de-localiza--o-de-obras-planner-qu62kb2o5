@@ -56,6 +56,7 @@ import {
   relatorioEmTexto,
   type ResultadoImportacao,
 } from '@/components/terceirizados/importacaoContratos'
+import { DialogImportacaoServicos } from '@/components/terceirizados/importacaoServicos'
 
 interface LinhaItem {
   servicoId: string
@@ -116,6 +117,7 @@ export function AbaContratos() {
   const [resultado, setResultado] = useState<ResultadoImportacao | null>(null)
   const [copiado, setCopiado] = useState(false)
   const inputArquivoRef = useRef<HTMLInputElement>(null)
+  const [importServAberto, setImportServAberto] = useState(false)
 
   const [formAberto, setFormAberto] = useState(false)
   const [editando, setEditando] = useState<Contrato | null>(null)
@@ -423,6 +425,9 @@ export function AbaContratos() {
           >
             Importar planilha
           </Button>
+          <Button variant="outline" onClick={() => setImportServAberto(true)} className="bg-white">
+            Importar serviços
+          </Button>
           <Button variant="outline" onClick={exportarCSV} className="bg-white">
             Exportar CSV
           </Button>
@@ -454,6 +459,21 @@ export function AbaContratos() {
             </Button>
           </div>
         )}
+      />
+
+      {/* Importação de serviços do empreiteiro */}
+      <DialogImportacaoServicos
+        aberto={importServAberto}
+        onOpenChange={setImportServAberto}
+        contratos={contratos}
+        servicos={servicos}
+        onImportado={async () => {
+          await carregar()
+          toast({
+            title: 'Serviços importados.',
+            description: 'Valor total dos contratos atualizado.',
+          })
+        }}
       />
 
       {/* Importação XLSX */}
