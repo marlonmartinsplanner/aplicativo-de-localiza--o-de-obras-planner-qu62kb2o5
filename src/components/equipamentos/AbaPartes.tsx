@@ -12,9 +12,9 @@ import {
   dataBR,
   numeroBR,
 } from '@/components/equipamentos/uiEquip'
+import { listarObras as listarObrasSvc } from '@/services/obras'
 import {
   listarAtivos,
-  listarObras as listarObrasSvc,
   listarPartes,
   criarParte,
   atualizarParte,

@@ -15,7 +15,7 @@ import {
   numeroBR,
 } from '@/components/equipamentos/uiEquip'
 import {
-  listarContratos,
+  listarContratos as listarContratosLocacao,
   criarContrato as criarContratoLocacao,
   atualizarContrato as atualizarContratoLocacao,
   listarAtivos,

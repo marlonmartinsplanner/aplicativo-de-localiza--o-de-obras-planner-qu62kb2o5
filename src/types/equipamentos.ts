@@ -138,6 +138,7 @@ export interface Cautela {
   pessoa: string
   data: string
   assinatura: string
+  assinatura_aceite: string
   devolvida: boolean
   data_devolucao: string
   assinatura_devolucao: string
@@ -221,9 +222,10 @@ export interface ContratoLocacao {
   numero: string
   locador: string
   ativo: string | ''
-  ativo_expanded?: Ativo
+  expand?: { ativo?: Ativo; obra?: { id: string; nome: string } }
   descricao_equipamento: string
   obra: string | ''
+  obra_expanded?: { id: string; nome: string }
   unidade: 'hora' | 'dia' | 'semana' | 'mês'
   tarifa: number
   franquia_horas_mes: number | null

@@ -320,7 +320,7 @@ export function AbaInspecoes() {
           <ul className="space-y-1.5">
             {inspecoes.slice(0, 30).map((i) => {
               const alvoNome =
-                i.expand?.ativo?.descricao || i.lote_expanded?.nome || i.ativo || i.lote || '—'
+                i.expand?.ativo?.descricao || i.expand?.lote?.nome || i.ativo || i.lote || '—'
               return (
                 <li
                   key={i.id}
@@ -334,7 +334,7 @@ export function AbaInspecoes() {
                       status={i.resultado === 'Inapto' ? 'Bloqueado' : 'Disponível'}
                     />
                     <span className="font-medium text-slate-800">{alvoNome}</span>
-                    <span className="text-slate-600">{i.modelo_expanded?.nome || ''}</span>
+                    <span className="text-slate-600">{i.expand?.modelo?.nome || ''}</span>
                   </div>
                   <p className="mt-0.5 text-[11px] text-slate-500">
                     {dataHoraBR(i.data)} · por {i.responsavel}
