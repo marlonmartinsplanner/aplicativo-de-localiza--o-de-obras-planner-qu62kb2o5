@@ -40,6 +40,7 @@ import {
   criarItemMedicaoTerc,
   atualizarMedicaoTerc,
   removerMedicaoTerc,
+  listarServicos,
 } from '@/services/terceirizados'
 import type {
   Contrato,
@@ -47,6 +48,7 @@ import type {
   MedicaoTerceirizados,
   Empreiteiro,
   DocumentoEmpreiteiro,
+  ServicoCatalogo,
 } from '@/types/terceirizados'
 import { statusEfetivo } from '@/utils/regrasTerceirizados'
 import { baixarCSV, dataBR, hojeISO, moeda } from '@/utils/terceirizados'
@@ -61,6 +63,7 @@ interface LinhaMed {
   acumuladoAnterior: number
   qtdAprovadaFvs: number
   qtdMedida: string
+  servicoId: string
 }
 
 const STATUS_FLUXO = ['Rascunho', 'Aguardando aprovação', 'Aprovada', 'Pago'] as const
@@ -80,6 +83,8 @@ export function AbaMedicoes() {
   const [dataMedicao, setDataMedicao] = useState(hojeISO())
   const [dataVencimento, setDataVencimento] = useState('')
   const [linhas, setLinhas] = useState<LinhaMed[]>([])
+  const [servicos, setServicos] = useState<ServicoCatalogo[]>([])
+  const [servicoFiltro, setServicoFiltro] = useState('todos')
   const [salvando, setSalvando] = useState(false)
 
   const [detalhe, setDetalhe] = useState<MedicaoTerceirizados | null>(null)
@@ -98,6 +103,7 @@ export function AbaMedicoes() {
       setContratos(cs)
       setMedicoes(ms)
       setFvsLista(fs)
+      setServicos(await listarServicos())
       const em: Record<string, Empreiteiro> = {}
       const dm: Record<string, DocumentoEmpreiteiro[]> = {}
       for (const e of es) {
@@ -161,6 +167,7 @@ export function AbaMedicoes() {
             codigo: ic.codigo_servico || '',
             descricao: ic.descricao,
             unidade: ic.unidade,
+            servicoId: sid || '',
             qtdContratada: ic.quantidade || 0,
             precoUnit: ic.preco_unitario || 0,
             acumuladoAnterior: acumulado[ic.id] || 0,
@@ -226,6 +233,7 @@ export function AbaMedicoes() {
     setDataMedicao(hojeISO())
     setDataVencimento('')
     setLinhas([])
+    setServicoFiltro('todos')
     setFormAberto(true)
   }
 
@@ -514,77 +522,104 @@ export function AbaMedicoes() {
 
           {linhas.length > 0 && (
             <div className="space-y-2">
-              <p className="text-sm font-semibold">Itens da planilha contratual</p>
-              {linhas.map((l, idx) => {
-                const qtd = parseFloat(l.qtdMedida.replace(',', '.')) || 0
-                const disponivel = l.qtdAprovadaFvs - l.acumuladoAnterior
-                const semFvs = l.qtdAprovadaFvs <= 0
-                const excedeFvs = qtd > disponivel
-                const excedeContrato = l.acumuladoAnterior + qtd > l.qtdContratada
-                return (
-                  <div
-                    key={l.itemContratoId}
-                    className={`rounded-lg border p-2 ${excedeFvs || semFvs ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-slate-50'}`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-medium">
-                        <span className="font-mono text-xs">{l.codigo}</span> · {l.descricao}
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <p className="text-sm font-semibold">Itens da planilha contratual</p>
+                <div className="w-full sm:w-72">
+                  <label htmlFor="filtro-servico-medicao" className="text-xs text-slate-600">
+                    Selecionar serviço do catálogo
+                  </label>
+                  <Select value={servicoFiltro} onValueChange={setServicoFiltro}>
+                    <SelectTrigger id="filtro-servico-medicao" className="h-8 bg-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="todos">Todos os serviços</SelectItem>
+                      {servicos.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.codigo} — {s.descricao}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              {linhas
+                .filter((l) => servicoFiltro === 'todos' || l.servicoId === servicoFiltro)
+                .map((l) => {
+                  const idx = linhas.indexOf(l)
+                  const qtd = parseFloat(l.qtdMedida.replace(',', '.')) || 0
+                  const disponivel = l.qtdAprovadaFvs - l.acumuladoAnterior
+                  const semFvs = l.qtdAprovadaFvs <= 0
+                  const excedeFvs = qtd > disponivel
+                  const excedeContrato = l.acumuladoAnterior + qtd > l.qtdContratada
+                  return (
+                    <div
+                      key={l.itemContratoId}
+                      className={`rounded-lg border p-2 ${excedeFvs || semFvs ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-slate-50'}`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-medium">
+                          <span className="font-mono text-xs">{l.codigo}</span> · {l.descricao}
+                        </p>
+                        <div className="flex gap-1">
+                          {semFvs && (
+                            <Badge className="bg-red-100 text-red-800">Sem FVS aprovada</Badge>
+                          )}
+                          {excedeFvs && (
+                            <Badge className="bg-red-100 text-red-800">Excede FVS</Badge>
+                          )}
+                          {excedeContrato && (
+                            <Badge className="bg-red-100 text-red-800">Excede contrato</Badge>
+                          )}
+                        </div>
+                      </div>
+                      <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <div>
+                          <label className="text-xs text-slate-600">
+                            Qtd. medida ({l.unidade})
+                          </label>
+                          <Input
+                            value={l.qtdMedida}
+                            onChange={(ev) =>
+                              setLinhas((prev) =>
+                                prev.map((x, i) =>
+                                  i === idx ? { ...x, qtdMedida: ev.target.value } : x,
+                                ),
+                              )
+                            }
+                            inputMode="decimal"
+                            autoComplete="off"
+                            className="h-8 bg-white"
+                            aria-label={`Quantidade medida de ${l.descricao}`}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs text-slate-600">Preço unit. (travado)</label>
+                          <Input value={moeda(l.precoUnit)} disabled className="h-8 bg-slate-100" />
+                        </div>
+                        <div>
+                          <label className="text-xs text-slate-600">Aprovado em FVS</label>
+                          <Input
+                            value={l.qtdAprovadaFvs.toLocaleString('pt-BR')}
+                            disabled
+                            className="h-8 bg-slate-100"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs text-slate-600">Acumulado / Contratado</label>
+                          <Input
+                            value={`${(l.acumuladoAnterior + qtd).toLocaleString('pt-BR')} / ${l.qtdContratada.toLocaleString('pt-BR')}`}
+                            disabled
+                            className="h-8 bg-slate-100"
+                          />
+                        </div>
+                      </div>
+                      <p className="mt-1 text-right text-sm font-semibold">
+                        Total do item: {moeda(qtd * l.precoUnit)}
                       </p>
-                      <div className="flex gap-1">
-                        {semFvs && (
-                          <Badge className="bg-red-100 text-red-800">Sem FVS aprovada</Badge>
-                        )}
-                        {excedeFvs && <Badge className="bg-red-100 text-red-800">Excede FVS</Badge>}
-                        {excedeContrato && (
-                          <Badge className="bg-red-100 text-red-800">Excede contrato</Badge>
-                        )}
-                      </div>
                     </div>
-                    <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      <div>
-                        <label className="text-xs text-slate-600">Qtd. medida ({l.unidade})</label>
-                        <Input
-                          value={l.qtdMedida}
-                          onChange={(ev) =>
-                            setLinhas((prev) =>
-                              prev.map((x, i) =>
-                                i === idx ? { ...x, qtdMedida: ev.target.value } : x,
-                              ),
-                            )
-                          }
-                          inputMode="decimal"
-                          autoComplete="off"
-                          className="h-8 bg-white"
-                          aria-label={`Quantidade medida de ${l.descricao}`}
-                        />
-                      </div>
-                      <div>
-                        <label className="text-xs text-slate-600">Preço unit. (travado)</label>
-                        <Input value={moeda(l.precoUnit)} disabled className="h-8 bg-slate-100" />
-                      </div>
-                      <div>
-                        <label className="text-xs text-slate-600">Aprovado em FVS</label>
-                        <Input
-                          value={l.qtdAprovadaFvs.toLocaleString('pt-BR')}
-                          disabled
-                          className="h-8 bg-slate-100"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-xs text-slate-600">Acumulado / Contratado</label>
-                        <Input
-                          value={`${(l.acumuladoAnterior + qtd).toLocaleString('pt-BR')} / ${l.qtdContratada.toLocaleString('pt-BR')}`}
-                          disabled
-                          className="h-8 bg-slate-100"
-                        />
-                      </div>
-                    </div>
-                    <p className="mt-1 text-right text-sm font-semibold">
-                      Total do item: {moeda(qtd * l.precoUnit)}
-                    </p>
-                  </div>
-                )
-              })}
+                  )
+                })}
               <div className="flex flex-col items-end gap-0.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
                 <p>
                   Bruto: <strong>{moeda(totais.bruto)}</strong>

@@ -32,6 +32,10 @@ import {
 } from '@/services/terceirizados'
 import type { ServicoCatalogo, ItemFvsPadrao } from '@/types/terceirizados'
 import { METODOS_AFERICAO, UNIDADES, baixarCSV, moeda } from '@/utils/terceirizados'
+import {
+  baixarModeloCatalogo,
+  importarCatalogoPlanilha,
+} from '@/components/terceirizados/importacaoCatalogo'
 
 interface FormServ {
   codigo: string
@@ -221,6 +225,25 @@ export function AbaCatalogo() {
     }
   }
 
+  async function importarPlanilha(ev: React.ChangeEvent<HTMLInputElement>) {
+    const arquivo = ev.target.files?.[0]
+    ev.target.value = ''
+    if (!arquivo) return
+    try {
+      const r = await importarCatalogoPlanilha(arquivo)
+      const falhas = r.linhas.filter((l) => l.status === 'erro').slice(0, 3)
+      toast({
+        title: `Importação: ${r.ok} criado(s), ${r.puladas} pulado(s), ${r.erro} com erro.`,
+        description: falhas.map((l) => `Linha ${l.linha}: ${l.motivo}`).join(' '),
+        variant: r.erro > 0 ? 'destructive' : undefined,
+      })
+      await carregar()
+    } catch (err) {
+      console.error(err)
+      toast({ title: 'Não foi possível ler a planilha.', variant: 'destructive' })
+    }
+  }
+
   function exportarCSV() {
     baixarCSV(
       'catalogo-servicos.csv',
@@ -298,6 +321,21 @@ export function AbaCatalogo() {
           aria-label="Buscar serviços do catálogo"
         />
         <div className="flex gap-2">
+          <Button variant="outline" onClick={baixarModeloCatalogo} className="bg-white">
+            Modelo de planilha
+          </Button>
+          <Button variant="outline" asChild className="bg-white cursor-pointer">
+            <label>
+              Importar planilha
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="sr-only"
+                aria-label="Selecionar planilha de serviços (XLSX ou CSV)"
+                onChange={importarPlanilha}
+              />
+            </label>
+          </Button>
           <Button variant="outline" onClick={exportarCSV} className="bg-white">
             Exportar CSV
           </Button>

@@ -271,7 +271,7 @@ export function AbaFvs() {
         Local: f.local || '',
         Inspetor: f.inspetor || '',
         Resultado: f.resultado,
-        'Qtd inspecionada': f.qtd_inspecionada || 0,
+        'Servicos inspecionados': f.qtd_inspecionada || 0,
         'Qtd aprovada': f.qtd_aprovada || 0,
         Observacao: f.observacao || '',
       })),
@@ -301,7 +301,7 @@ export function AbaFvs() {
     },
     {
       chave: 'qtds',
-      titulo: 'Inspecionada / Aprovada',
+      titulo: 'Serviços inspecionados / aprovados',
       render: (f) => (
         <span className="text-xs">
           {(f.qtd_inspecionada || 0).toLocaleString('pt-BR')} /{' '}
@@ -433,7 +433,7 @@ export function AbaFvs() {
                 className="bg-white"
               />
             </Campo>
-            <Campo label="Quantidade inspecionada">
+            <Campo label="Serviços Inspecionados">
               <Input
                 value={qtdInspecionada}
                 onChange={(ev) => setQtdInspecionada(ev.target.value)}
@@ -576,7 +576,8 @@ export function AbaFvs() {
             ))}
             <div className="flex justify-between px-3 pt-2 text-sm">
               <span className="text-slate-700">
-                Inspecionada: {(detalheAberto?.qtd_inspecionada || 0).toLocaleString('pt-BR')}
+                Serviços inspecionados:{' '}
+                {(detalheAberto?.qtd_inspecionada || 0).toLocaleString('pt-BR')}
               </span>
               <span className="font-semibold text-slate-900">
                 Aprovada: {(detalheAberto?.qtd_aprovada || 0).toLocaleString('pt-BR')}

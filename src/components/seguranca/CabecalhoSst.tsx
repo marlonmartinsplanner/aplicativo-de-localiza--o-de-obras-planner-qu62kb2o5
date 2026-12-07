@@ -1,6 +1,8 @@
+import logoPlanner from '@/assets/construtora-planner-engenharia-60ea4.png'
+
 /**
  * CabecalhoSst — cabeçalho de PDF dos formulários do módulo SST.
- * Cabeçalho fiel: logo/azul à esquerda, bloco de código do formulário +
+ * Cabeçalho fiel: logo da Planner à esquerda, bloco de código do formulário +
  * revisão à direita (linha azul, faixa vermelha fina), título do documento.
  * Oculto na tela, visível na impressão (print:block).
  */
@@ -18,9 +20,13 @@ export function CabecalhoSst({
   return (
     <div className="hidden print:block">
       <div className="flex items-stretch gap-3 border-b-2 border-blue-800 pb-2">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded bg-blue-800 text-white">
-          <span className="text-xl font-black leading-none">P</span>
-        </div>
+        <img
+          src={logoPlanner}
+          alt=""
+          width={56}
+          height={56}
+          className="h-14 w-14 shrink-0 object-contain"
+        />
         <div className="flex-1">
           <div className="text-lg font-black uppercase tracking-wide text-blue-900">
             Planner Engenharia
