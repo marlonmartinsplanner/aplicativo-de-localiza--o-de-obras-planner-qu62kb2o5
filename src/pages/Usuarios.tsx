@@ -24,7 +24,7 @@ interface UsuarioLista {
   name: string
 }
 
-export function PaginaUsuarios() {
+export default function PaginaUsuarios() {
   const { usuario } = useAuth()
   const { recarregar } = useAlcadas()
   const { toast } = useToast()
