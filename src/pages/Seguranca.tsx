@@ -1,6 +1,6 @@
-// Página "Segurança do Trabalho (SST)" — FASE 1 (MVP de campo).
-// Sub-abas: Colaboradores, Efetivo, EPI, DDS, Parâmetros.
-// Substitui o módulo antigo "Rotina" (src/pages/seguranca/ permanece no disco, sem referência).
+// Página "Segurança do Trabalho (SST)" — FASES 1 + 2.
+// Fase 1: Colaboradores, Efetivo, EPI, DDS, Parâmetros.
+// Fase 2 (controle de risco): APR → OS → PT → Inspeções de canteiro, entre DDS e Parâmetros.
 import { useState } from 'react'
 import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
 import { Navbar } from '@/components/Navbar'
@@ -9,6 +9,10 @@ import AbaColaboradores from '@/components/seguranca/AbaColaboradores'
 import AbaEfetivo from '@/components/seguranca/AbaEfetivo'
 import AbaEpi from '@/components/seguranca/AbaEpi'
 import AbaDds from '@/components/seguranca/AbaDds'
+import AbaApr from '@/components/seguranca/AbaApr'
+import AbaOs from '@/components/seguranca/AbaOs'
+import AbaPt from '@/components/seguranca/AbaPt'
+import AbaInspecoes from '@/components/seguranca/AbaInspecoes'
 import AbaParametrosNormativos from '@/components/seguranca/AbaParametrosNormativos'
 
 const SUB_ABAS = [
@@ -16,6 +20,10 @@ const SUB_ABAS = [
   { id: 'efetivo', rotulo: 'Efetivo' },
   { id: 'epi', rotulo: 'EPI' },
   { id: 'dds', rotulo: 'DDS' },
+  { id: 'apr', rotulo: 'APR' },
+  { id: 'os', rotulo: 'OS' },
+  { id: 'pt', rotulo: 'PT' },
+  { id: 'inspecoes', rotulo: 'Inspeções' },
   { id: 'parametros', rotulo: 'Parâmetros' },
 ] as const
 
@@ -32,8 +40,8 @@ export default function Seguranca() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-bold text-slate-900">Segurança do Trabalho</h1>
           <p className="text-sm text-slate-600">
-            Prontuário de SST, efetivo diário, EPI com controle de CA, DDS diário e parâmetros
-            normativos
+            Prontuário de SST, efetivo diário, EPI com controle de CA, DDS diário, APR/OS/PT,
+            inspeções de canteiro e parâmetros normativos
           </p>
         </div>
 
@@ -55,6 +63,10 @@ export default function Seguranca() {
         {subAba === 'efetivo' && <AbaEfetivo />}
         {subAba === 'epi' && <AbaEpi />}
         {subAba === 'dds' && <AbaDds />}
+        {subAba === 'apr' && <AbaApr />}
+        {subAba === 'os' && <AbaOs />}
+        {subAba === 'pt' && <AbaPt />}
+        {subAba === 'inspecoes' && <AbaInspecoes />}
         {subAba === 'parametros' && <AbaParametrosNormativos />}
       </main>
     </div>

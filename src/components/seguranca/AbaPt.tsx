@@ -30,7 +30,7 @@ import {
 import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
 import { dataBR, dataHoraBR, statusAptidao } from '@/services/seguranca'
-import { listarColaboradoresSst } from '@/services/seguranca'
+import { listarColaboradoresSst, listarEntregas } from '@/services/seguranca'
 import {
   aprValida,
   criarPt,
@@ -44,7 +44,7 @@ import {
 } from '@/services/seguranca2'
 import type { Apr, ItemVersoPt, Pt, TipoPt } from '@/types/seguranca2'
 import { TIPOS_PT } from '@/types/seguranca2'
-import type { ColaboradorSst } from '@/types/seguranca'
+import type { ColaboradorSst, EntregaEpi } from '@/types/seguranca'
 import { CabecalhoSst } from './CabecalhoSst'
 import { CartaoEquip as CartaoSst, Rotulo as RotuloSst, inputCls as inputSst } from './uiSst'
 
@@ -73,6 +73,7 @@ export default function AbaPt({
   const [aprs, setAprs] = useState<Apr[]>([])
   const [pts, setPts] = useState<Pt[]>([])
   const [colabs, setColabs] = useState<ColaboradorSst[]>([])
+  const [entregas, setEntregas] = useState<EntregaEpi[]>([])
   const [carregando, setCarregando] = useState(true)
 
   const [filtroObra, setFiltroObra] = useState('all')
@@ -107,16 +108,18 @@ export default function AbaPt({
   const carregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const [o, a, p, c] = await Promise.all([
+      const [o, a, p, c, eg] = await Promise.all([
         listarObras(),
         listarAprs(),
         listarPts(),
         listarColaboradoresSst(),
+        listarEntregas(),
       ])
       setObras(o)
       setAprs(a)
       setPts(p)
       setColabs(c)
+      setEntregas(eg)
       if (idAbrir) {
         const alvo = p.find((x) => x.id === idAbrir)
         if (alvo) setPtExec(alvo)
@@ -258,11 +261,14 @@ export default function AbaPt({
     if (!ptExec || !execIncluir) return
     const col = colabs.find((c) => c.id === execIncluir)
     if (!col) return
-    const apt = statusAptidao(col)
-    if (!apt.apto) {
+    const apt = statusAptidao(col, { entregasAtivas: entregas })
+    if (apt.nivel !== 'apto') {
       toast({
         title: 'Colaborador inapto',
-        description: apt.motivo || 'Colaborador sem aptidão para inclusão na PT.',
+        description:
+          apt.motivos.join(' · ') ||
+          apt.faltando.join(' · ') ||
+          'Colaborador sem aptidão para inclusão na PT.',
         variant: 'destructive',
       })
       return
@@ -591,18 +597,19 @@ export default function AbaPt({
                   <p className="text-xs text-slate-400">Nenhum colaborador SST cadastrado.</p>
                 )}
                 {colabs.map((c) => {
-                  const apt = statusAptidao(c)
+                  const apt = statusAptidao(c, { entregasAtivas: entregas })
+                  const apto = apt.nivel === 'apto'
                   return (
                     <label
                       key={c.id}
                       className={cn(
                         'flex items-center gap-2 text-sm',
-                        apt.apto ? 'text-slate-200' : 'text-red-300',
+                        apto ? 'text-slate-200' : 'text-red-300',
                       )}
                     >
                       <Checkbox
                         checked={executantes.includes(c.id)}
-                        disabled={!apt.apto}
+                        disabled={!apto}
                         onCheckedChange={() =>
                           setExecutantes((x) =>
                             x.includes(c.id) ? x.filter((y) => y !== c.id) : [...x, c.id],
@@ -610,7 +617,7 @@ export default function AbaPt({
                         }
                       />
                       <span>{c.nome}</span>
-                      {!apt.apto && (
+                      {!apto && (
                         <Badge className="border-red-700 bg-red-900/60 text-red-200">Inapto</Badge>
                       )}
                     </label>
@@ -705,11 +712,12 @@ export default function AbaPt({
                       </SelectTrigger>
                       <SelectContent>
                         {colabs.map((c) => {
-                          const apt = statusAptidao(c)
+                          const apt = statusAptidao(c, { entregasAtivas: entregas })
+                          const apto = apt.nivel === 'apto'
                           return (
-                            <SelectItem key={c.id} value={c.id} disabled={!apt.apto}>
+                            <SelectItem key={c.id} value={c.id} disabled={!apto}>
                               {c.nome}
-                              {!apt.apto ? ' — inapto' : ''}
+                              {!apto ? ' — inapto' : ''}
                             </SelectItem>
                           )
                         })}
