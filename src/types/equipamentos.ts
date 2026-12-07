@@ -20,16 +20,24 @@ export type TipoModeloChecklist = 'Pré-uso' | 'Recebimento' | 'Periódico' | 'D
 export type ResultadoInspecao = 'Apto' | 'Inapto'
 
 export interface ItemModeloChecklist {
-  ordem: number
+  ordem?: number
   texto: string
-  grupo: string
-  critico: boolean
+  grupo?: string
+  critico?: boolean
 }
 
 export interface RespostaInspecao extends ItemModeloChecklist {
   resposta: 'Sim' | 'Não' | 'N.A.'
   observacao: string
   data_reparo: string // yyyy-mm-dd ou ''
+}
+
+/** Item usado em checklists de recebimento/devolução de locação e no
+ * checklist individual do ativo (equip_checklists_ativo). */
+export interface RespostaChecklistAtivo {
+  texto: string
+  ok: boolean
+  obs: string
 }
 
 export interface Categoria {
@@ -75,6 +83,9 @@ export interface Ativo {
   horimetro: number
   odometro: number
   deletado: boolean
+  baixa_motivo: string
+  baixa_data: string
+  baixa_por: string
   criado_por: string
   alterado_por: string
   created: string
@@ -183,6 +194,11 @@ export interface Inspecao {
   expand?: ExpandInspecao
 }
 
+export interface ItemPlanoManutencao {
+  ordem: number
+  texto: string
+}
+
 export interface PlanoManutencao {
   id: string
   nome: string
@@ -194,6 +210,11 @@ export interface PlanoManutencao {
   referencia_manual: string
   antecedencia_dias: number | null
   ativo_plano: boolean
+  responsavel: string
+  observacoes: string
+  itens_plano: ItemPlanoManutencao[] | null
+  criado_por: string
+  alterado_por: string
 }
 
 export interface OrdemServico {
@@ -215,6 +236,12 @@ export interface OrdemServico {
   concluida_em: string
   plano: string | ''
   criado_por: string
+  ativo_parado: boolean
+  orcamento_valor: number | null
+  orcamento_descricao: string
+  orcamento_status: 'Pendente' | 'Aprovado' | 'Reprovado' | ''
+  orcamento_aprovado_por: string
+  fotos: string[]
 }
 
 export interface ContratoLocacao {
@@ -241,6 +268,32 @@ export interface ContratoLocacao {
   data_fim: string
   status: 'Ativo' | 'Encerrado'
   horimetro_inicial: number | null
+  recebimento_foto_horimetro: string[]
+  recebimento_documento: string[]
+  recebimento_checklist: RespostaChecklistAtivo[] | null
+  recebimento_observacoes: string
+  recebimento_por: string
+  devolucao_foto_horimetro: string[]
+  devolucao_checklist: RespostaChecklistAtivo[] | null
+  devolucao_observacoes: string
+  devolucao_por: string
+  devolucao_data: string
+}
+
+/** Checklist individual de um ativo (coleção equip_checklists_ativo). */
+export interface ChecklistAtivo {
+  id: string
+  ativo: string
+  nome: string
+  norma: string
+  itens: RespostaChecklistAtivo[]
+  ativo_flag: boolean
+  criado_por: string
+  created: string
+  updated: string
+  collectionId?: string
+  collectionName?: string
+  expand?: { ativo?: Ativo }
 }
 
 export interface RegraParada {

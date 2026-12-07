@@ -25,6 +25,11 @@ import {
 } from '@/services/almoxarifado'
 import { useToast } from '@/hooks/use-toast'
 import { CartaoAlm, Carregando, Rotulo, Vazio, exportarCsvAlm, inputCls, numeroBR } from './uiAlm'
+import { DialogImportacaoMateriais } from './DialogImportacaoMateriais'
+import { baixarModeloMateriais } from './importacaoMateriais'
+import { DialogDetalheMaterial } from './DialogDetalheMaterial'
+import type { EntradaMaterial, SaidaMaterial } from '@/types/almoxarifado'
+import { listarEntradas, listarSaidas } from '@/services/almoxarifado'
 
 interface FormMaterial {
   codigo: string
@@ -52,6 +57,26 @@ export default function AbaMateriais() {
   const [form, setForm] = useState<FormMaterial>(FORM_VAZIO)
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [busca, setBusca] = useState('')
+  const [importar, setImportar] = useState(false)
+  const [detalhe, setDetalhe] = useState<Material | null>(null)
+  const [entradas, setEntradas] = useState<EntradaMaterial[]>([])
+  const [saidas, setSaidas] = useState<SaidaMaterial[]>([])
+
+  // carrega movimentos do material quando a janela de detalhe abre
+  useEffect(() => {
+    if (!detalhe) return
+    let vivo = true
+    Promise.all([listarEntradas(), listarSaidas()])
+      .then(([ent, sai]) => {
+        if (!vivo) return
+        setEntradas(ent.filter((e) => e.material === detalhe.id))
+        setSaidas(sai.filter((s) => s.material === detalhe.id))
+      })
+      .catch(() => {})
+    return () => {
+      vivo = false
+    }
+  }, [detalhe])
 
   async function recarregar() {
     setCarregando(true)
@@ -267,36 +292,54 @@ export default function AbaMateriais() {
             placeholder="Código ou descrição…"
           />
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 min-w-[44px]"
-          onClick={() =>
-            exportarCsvAlm(
-              'materiais_almoxarifado.csv',
-              [
-                'Código',
-                'Descrição',
-                'Categoria',
-                'Unidade',
-                'Estoque mínimo',
-                'Estoque atual',
-                'Ativo',
-              ],
-              filtrados.map((m) => [
-                m.codigo,
-                m.descricao,
-                m.categoria,
-                m.unidade,
-                numeroBR(m.estoque_minimo),
-                numeroBR(m.estoque_atual),
-                m.ativo ? 'Sim' : 'Não',
-              ]),
-            )
-          }
-        >
-          Exportar CSV
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 min-w-[44px]"
+            onClick={() => setImportar(true)}
+          >
+            Importar planilha
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 min-w-[44px]"
+            onClick={baixarModeloMateriais}
+          >
+            Modelo de planilha
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 min-w-[44px]"
+            onClick={() =>
+              exportarCsvAlm(
+                'materiais_almoxarifado.csv',
+                [
+                  'Código',
+                  'Descrição',
+                  'Categoria',
+                  'Unidade',
+                  'Estoque mínimo',
+                  'Estoque atual',
+                  'Ativo',
+                ],
+                filtrados.map((m) => [
+                  m.codigo,
+                  m.descricao,
+                  m.categoria,
+                  m.unidade,
+                  numeroBR(m.estoque_minimo),
+                  numeroBR(m.estoque_atual),
+                  m.ativo ? 'Sim' : 'Não',
+                ]),
+              )
+            }
+          >
+            Exportar CSV
+          </Button>
+        </div>
       </div>
 
       {carregando ? (
@@ -308,16 +351,31 @@ export default function AbaMateriais() {
           {filtrados.map((m) => (
             <CartaoAlm key={m.id} className={m.ativo ? '' : 'opacity-60'}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 cursor-pointer text-left"
+                  onClick={() => setDetalhe(m)}
+                  aria-label={`Abrir detalhes de ${m.descricao}`}
+                >
                   <p className="text-xs font-semibold text-slate-500">{m.codigo}</p>
-                  <p className="truncate font-semibold text-slate-900">{m.descricao}</p>
+                  <p className="truncate font-semibold text-slate-900 underline-offset-2 hover:underline">
+                    {m.descricao}
+                  </p>
                   <p className="text-xs text-slate-500">
                     {m.categoria} · {m.unidade} · mínimo {numeroBR(m.estoque_minimo)} · atual{' '}
                     <strong>{numeroBR(m.estoque_atual)}</strong>
                     {!m.ativo && ' · INATIVO'}
                   </p>
-                </div>
+                </button>
                 <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 min-w-[44px]"
+                    onClick={() => setDetalhe(m)}
+                  >
+                    Detalhes
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
@@ -342,6 +400,22 @@ export default function AbaMateriais() {
           ))}
         </div>
       )}
+
+      <DialogImportacaoMateriais
+        open={importar}
+        onOpenChange={setImportar}
+        onImportados={() => void recarregar()}
+      />
+      <DialogDetalheMaterial
+        material={detalhe}
+        onClose={() => setDetalhe(null)}
+        entradas={entradas}
+        saidas={saidas}
+        onEditar={(m) => {
+          setDetalhe(null)
+          iniciarEdicao(m)
+        }}
+      />
     </div>
   )
 }
