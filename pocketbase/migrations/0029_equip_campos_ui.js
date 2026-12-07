@@ -1,13 +1,14 @@
 // Migração 0029 — campos que faltam na live para a UI dos itens C e 3
 // (idempotente: adiciona somente o campo ausente; seeds só se não existirem).
 //
-// - equip_ativos: baixa_* e deletado (se ausentes)
 // - equip_os: ativo_parado, orcamento_*, fotos (se ausentes)
-// - equip_contratos_locacao: locador, descricao_equipamento, recebimento_*/devolucao_* (se ausentes)
-// - equip_modelos_checklist: tipo "Devolução" no select + seeds NR-18/NR-33
-// - seed do modelo "Devolução de locação" (se ausente)
+// - equip_modelos_checklist: valores de "tipo" usados pelos seeds (se ausentes)
+// - seeds NR-12/NR-35/NR-10/NR-11/NR-18/NR-33 e modelo "Devolução de locação"
+// - equip_contratos_locacao: recebimento_*/devolucao_* (se ausentes)
 //
-// Padrão do projeto: tudo DENTRO de migrate(), coleção em literal, seed idempotente.
+// Padrão do projeto: tudo DENTRO de migrate(), construtores tipados, seed idempotente.
+// Obs.: "new Field(...)" não existe no JSVM — usar os construtores tipados
+// (TextField, NumberField, BoolField, SelectField, FileField, JSONField, DateField).
 
 migrate(
   (app) => {
@@ -26,7 +27,7 @@ migrate(
         return f.name
       })
       if (nomes.indexOf(field.name) === -1) {
-        col.fields.add(new Field(field))
+        col.fields.add(field)
         return true
       }
       return false
@@ -41,166 +42,161 @@ migrate(
       }
     }
 
-    // ------------------- equip_ativos: baixa -------------------
-    ensureField('equip_ativos', { name: 'baixa_motivo', type: 'text', max: 500 }, 'baixa_motivo')
-    ensureField('equip_ativos', { name: 'baixa_data', type: 'date' }, 'baixa_data')
-    ensureField('equip_ativos', { name: 'baixa_por', type: 'text', max: 200 }, 'baixa_por')
-    ensureField('equip_ativos', { name: 'deletado', type: 'bool' }, 'deletado')
-
     // ------------------- equip_os: corretiva completa -------------------
-    ensureField('equip_os', { name: 'ativo_parado', type: 'bool' }, 'ativo_parado')
+    ensureField('equip_os', new BoolField({ name: 'ativo_parado' }), 'ativo_parado')
     ensureField(
       'equip_os',
-      { name: 'orcamento_valor', type: 'number', onlyInt: false, min: 0 },
+      new NumberField({ name: 'orcamento_valor', onlyInt: false, min: 0 }),
       'orcamento_valor',
     )
     ensureField(
       'equip_os',
-      { name: 'orcamento_descricao', type: 'text', max: 1000 },
+      new TextField({ name: 'orcamento_descricao', max: 1000 }),
       'orcamento_descricao',
     )
     ensureField(
       'equip_os',
-      {
+      new SelectField({
         name: 'orcamento_status',
-        type: 'select',
         values: ['Pendente', 'Aprovado', 'Reprovado'],
         maxSelect: 1,
-      },
+      }),
       'orcamento_status',
     )
     ensureField(
       'equip_os',
-      { name: 'orcamento_aprovado_por', type: 'text', max: 200 },
+      new TextField({ name: 'orcamento_aprovado_por', max: 200 }),
       'orcamento_aprovado_por',
     )
     ensureField(
       'equip_os',
-      {
+      new FileField({
         name: 'fotos',
-        type: 'file',
         maxSelect: 6,
         maxSize: 5242880,
         mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
-      },
+      }),
       'fotos',
     )
 
-    // ------------------- equip_contratos_locacao -------------------
-    ensureField('equip_contratos_locacao', { name: 'locador', type: 'text', max: 200 }, 'locador')
+    // ------------------- equip_contratos_locacao: recebimento/devolução -------------------
     ensureField(
       'equip_contratos_locacao',
-      { name: 'descricao_equipamento', type: 'text', max: 500 },
-      'descricao_equipamento',
-    )
-    ensureField(
-      'equip_contratos_locacao',
-      {
+      new FileField({
         name: 'recebimento_foto_horimetro',
-        type: 'file',
         maxSelect: 4,
         maxSize: 5242880,
         mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
-      },
+      }),
       'recebimento_foto_horimetro',
     )
     ensureField(
       'equip_contratos_locacao',
-      {
+      new FileField({
         name: 'recebimento_documento',
-        type: 'file',
         maxSelect: 4,
         maxSize: 10485760,
         mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
-      },
+      }),
       'recebimento_documento',
     )
     ensureField(
       'equip_contratos_locacao',
-      { name: 'recebimento_checklist', type: 'json' },
+      new JSONField({ name: 'recebimento_checklist' }),
       'recebimento_checklist',
     )
     ensureField(
       'equip_contratos_locacao',
-      { name: 'recebimento_observacoes', type: 'text', max: 1000 },
+      new TextField({ name: 'recebimento_observacoes', max: 1000 }),
       'recebimento_observacoes',
     )
     ensureField(
       'equip_contratos_locacao',
-      { name: 'recebimento_por', type: 'text', max: 200 },
+      new TextField({ name: 'recebimento_por', max: 200 }),
       'recebimento_por',
     )
     ensureField(
       'equip_contratos_locacao',
-      {
+      new FileField({
         name: 'devolucao_foto_horimetro',
-        type: 'file',
         maxSelect: 4,
         maxSize: 5242880,
         mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
-      },
+      }),
       'devolucao_foto_horimetro',
     )
     ensureField(
       'equip_contratos_locacao',
-      { name: 'devolucao_checklist', type: 'json' },
+      new JSONField({ name: 'devolucao_checklist' }),
       'devolucao_checklist',
     )
     ensureField(
       'equip_contratos_locacao',
-      { name: 'devolucao_observacoes', type: 'text', max: 1000 },
+      new TextField({ name: 'devolucao_observacoes', max: 1000 }),
       'devolucao_observacoes',
     )
     ensureField(
       'equip_contratos_locacao',
-      { name: 'devolucao_por', type: 'text', max: 200 },
+      new TextField({ name: 'devolucao_por', max: 200 }),
       'devolucao_por',
     )
     ensureField(
       'equip_contratos_locacao',
-      { name: 'devolucao_data', type: 'date' },
+      new DateField({ name: 'devolucao_data' }),
       'devolucao_data',
     )
 
-    // ------------------- equip_modelos_checklist: tipos e seeds NR -------------------
+    // ------------------- equip_modelos_checklist: valores de tipo usados pelos seeds -------------------
+    const TIPOS_SEEDS = [
+      'Pré-uso NR-10',
+      'Pré-uso NR-11',
+      'Pré-uso NR-12',
+      'Pré-uso NR-18',
+      'Pré-uso NR-33',
+      'Pré-uso NR-35',
+      'Devolução',
+    ]
     const colMod = existente('equip_modelos_checklist')
     if (colMod) {
       const fTipo = colMod.fields.filter(function (f) {
         return f.name === 'tipo'
       })[0]
-      if (fTipo && fTipo.values) {
-        const temDevol = fTipo.values.indexOf('Devolução') !== -1
-        if (!temDevol) {
-          fTipo.values.push('Devolução')
+      if (fTipo) {
+        const atuais = fTipo.values || []
+        const faltantes = []
+        for (const t of TIPOS_SEEDS) {
+          if (atuais.indexOf(t) === -1) faltantes.push(t)
+        }
+        if (faltantes.length > 0) {
+          // select: maxSelect deve continuar <= values.length
+          const novoMax = Math.max(fTipo.maxSelect || 1, 1)
+          fTipo.values = atuais.concat(faltantes)
+          if (novoMax > fTipo.values.length) fTipo.maxSelect = fTipo.values.length
           app.save(colMod)
-          console.log('[0029] equip_modelos_checklist.tipo ganhou "Devolução".')
+          console.log('[0029] equip_modelos_checklist.tipo ganhou: ' + faltantes.join(', '))
         }
       }
     }
 
-    function seedModelo(existe, nome, tipo, itens) {
-      if (existe) return
+    function seedModelo(nome, tipo, itens) {
       const col = existente('equip_modelos_checklist')
       if (!col) return
+      try {
+        app.findFirstRecordByFilter('equip_modelos_checklist', "nome = '" + nome + "'")
+        return // já existe
+      } catch (_) {}
       const rec = new Record(col)
       rec.set('nome', nome)
       rec.set('tipo', tipo)
-      rec.set('aplicavel_classe', '')
       rec.set('itens', JSON.stringify(itens))
       rec.set('ativo', true)
       app.save(rec)
       console.log('[0029] modelo semeado: ' + nome)
     }
 
-    const modelosExistentes = []
-    try {
-      const recs = app.findRecordsByFilter('equip_modelos_checklist', '', '-created', 0, 500)
-      for (const r of recs) modelosExistentes.push(r.getString('nome'))
-    } catch (_) {}
-
     const nr18 = [
       {
-        texto: 'Proteção contra quedas e queda de materiais ( plataformas, guarda-corpo )',
+        texto: 'Proteção contra quedas e queda de materiais (plataformas, guarda-corpo)',
         critico: true,
       },
       { texto: 'Escadas e rampas em bom estado, fixadas e com ângulo adequado', critico: true },
@@ -229,7 +225,7 @@ migrate(
       { texto: 'EPIs específicos (ar, macacão, luvas) disponíveis e válidos', critico: true },
       { texto: 'Comunicação com o vigia / supervisor de entrada funcionando', critico: true },
       { texto: 'Acessos e rotas de fuga desobstruídos', critico: true },
-      { texto: 'PET / Sistema de resgate acionável em caso de emergência', critico: true },
+      { texto: 'Sistema de resgate acionável em caso de emergência', critico: true },
     ]
     const devolucao = [
       { texto: 'Limpeza interna e externa realizada', critico: false },
@@ -242,24 +238,9 @@ migrate(
       { texto: 'Sem pendências de peças/reposição apontadas', critico: false },
     ]
 
-    seedModelo(
-      modelosExistentes.indexOf('Pré-uso canteiro — NR-18') !== -1,
-      'Pré-uso canteiro — NR-18',
-      'Pré-uso NR-18',
-      nr18,
-    )
-    seedModelo(
-      modelosExistentes.indexOf('Espaços confinados — NR-33') !== -1,
-      'Espaços confinados — NR-33',
-      'Pré-uso NR-33',
-      nr33,
-    )
-    seedModelo(
-      modelosExistentes.indexOf('Devolução de locação') !== -1,
-      'Devolução de locação',
-      'Devolução',
-      devolucao,
-    )
+    seedModelo('Pré-uso canteiro — NR-18', 'Pré-uso NR-18', nr18)
+    seedModelo('Espaços confinados — NR-33', 'Pré-uso NR-33', nr33)
+    seedModelo('Devolução de locação', 'Devolução', devolucao)
 
     // ------------------- regras das coleções existentes (idempotente) -------------------
     for (const nome of ['equip_os', 'equip_contratos_locacao', 'equip_planos_manutencao']) {

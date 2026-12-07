@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T23:19:56.216Z",
+  "generatedAt": "2026-12-07T23:48:14.393Z",
   "collections": [
     {
       "name": "users",
@@ -2771,7 +2771,9 @@
             "Pré-uso NR-10",
             "Pré-uso NR-12",
             "Pré-uso NR-35",
-            "Devolução locação"
+            "Devolução locação",
+            "Pré-uso NR-18",
+            "Pré-uso NR-33"
           ]
         },
         {
@@ -3437,6 +3439,43 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "ativo_parado",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "orcamento_valor",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "orcamento_descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "orcamento_status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Pendente", "Aprovado", "Reprovado"]
+        },
+        {
+          "name": "orcamento_aprovado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fotos",
+          "type": "file",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_equip_os_numero ON equip_os (numero)"]
@@ -3589,6 +3628,66 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "recebimento_foto_horimetro",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recebimento_documento",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recebimento_checklist",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recebimento_observacoes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recebimento_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "devolucao_foto_horimetro",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "devolucao_checklist",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "devolucao_observacoes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "devolucao_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "devolucao_data",
+          "type": "date",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_equip_contrato_ativo ON equip_contratos_locacao (ativo)"]
