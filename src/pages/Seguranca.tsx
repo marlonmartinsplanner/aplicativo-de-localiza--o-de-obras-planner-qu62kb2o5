@@ -1,4 +1,4 @@
-/** Módulo Segurança do Trabalho (SST) — 15 sub-abas (Fases 1 a 3). */
+/** Módulo Segurança do Trabalho (SST) — 16 sub-abas (Fases 1 a 3). */
 import { useState } from 'react'
 import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
 import { Navbar } from '@/components/Navbar'
@@ -13,6 +13,7 @@ import AbaPt from '@/components/seguranca/AbaPt'
 import AbaInspecoes from '@/components/seguranca/AbaInspecoes'
 import AbaTreinamentos from '@/components/seguranca/AbaTreinamentos'
 import AbaSaude from '@/components/seguranca/AbaSaude'
+import AbaAcompanhamentoAso from '@/components/seguranca/AbaAcompanhamentoAso'
 import AbaOcorrencias from '@/components/seguranca/AbaOcorrencias'
 import AbaCipa from '@/components/seguranca/AbaCipa'
 import AbaDocumentos from '@/components/seguranca/AbaDocumentos'
@@ -30,6 +31,7 @@ const ABAS = [
   { id: 'inspecoes', rotulo: 'Inspeções', componente: AbaInspecoes },
   { id: 'treinamentos', rotulo: 'Treinamentos', componente: AbaTreinamentos },
   { id: 'saude', rotulo: 'Saúde', componente: AbaSaude },
+  { id: 'asos', rotulo: 'ASOs', componente: AbaAcompanhamentoAso },
   { id: 'ocorrencias', rotulo: 'Ocorrências', componente: AbaOcorrencias },
   { id: 'cipa', rotulo: 'CIPA', componente: AbaCipa },
   { id: 'documentos', rotulo: 'Documentos', componente: AbaDocumentos },
