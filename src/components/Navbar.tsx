@@ -18,6 +18,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useRef, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { ROTA_PARA_ABA, podeAcessar } from '@/lib/alcadas'
 import { useToast } from '@/hooks/use-toast'
 import logoPlanner from '@/assets/construtora-planner-engenharia-60ea4.png'
 import arteHorizontalPlanner from '@/assets/imagemgerada1796348556913-d3dc6.png'
@@ -50,6 +52,10 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
     { label: 'Segurança', path: '/seguranca', icon: ShieldCheck },
     { label: 'Auditoria', path: '/auditoria', icon: ClipboardList },
   ]
+
+  const { nivel } = useAlcadas()
+  // Alçada NÃO ACESSAR esconde a aba da navegação (MASTER sempre vê tudo).
+  const visiveis = navItems.filter((i) => podeAcessar(nivel(ROTA_PARA_ABA[i.path] ?? 'Mapa')))
 
   const handleLogout = () => {
     logout()
@@ -132,7 +138,7 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
 
         {/* Navegação Desktop */}
         <nav className="hidden md:flex items-center gap-1">
-          {navItems.map((item) => {
+          {visiveis.map((item) => {
             const ativo = location.pathname === item.path
             return (
               <Link key={item.path} to={item.path}>
@@ -232,7 +238,7 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
       {/* Navegação Mobile */}
       {mobileOpen && (
         <nav className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-3 space-y-1">
-          {navItems.map((item) => {
+          {visiveis.map((item) => {
             const ativo = location.pathname === item.path
             return (
               <Link key={item.path} to={item.path} onClick={() => setMobileOpen(false)}>

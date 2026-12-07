@@ -1,11 +1,18 @@
 import { type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
-import { HardHat } from 'lucide-react'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { ROTA_PARA_ABA, podeAcessar } from '@/lib/alcadas'
+import { HardHat, ShieldAlert } from 'lucide-react'
 
 export function RotaProtegida({ children }: { children: ReactNode }) {
   const { estaAutenticado, carregando } = useAuth()
+  const { nivel, carregando: carregandoAlcadas } = useAlcadas()
   const location = useLocation()
+
+  const aba = ROTA_PARA_ABA[location.pathname]
+  const nivelAba = aba ? nivel(aba) : null
+  const bloqueada = aba ? !podeAcessar(nivelAba) : false
 
   if (carregando) {
     return (
@@ -20,6 +27,23 @@ export function RotaProtegida({ children }: { children: ReactNode }) {
 
   if (!estaAutenticado) {
     return <Navigate to="/login" state={{ from: location }} replace />
+  }
+
+  // Alçada NÃO ACESSAR / BLOQUEAR: a aba não abre (MASTER sempre abre).
+  if (!carregandoAlcadas && bloqueada) {
+    return (
+      <div className="relative flex min-h-dvh items-center justify-center">
+        <div className="mx-4 rounded-xl border border-slate-200 bg-white/95 p-8 text-center shadow-sm">
+          <ShieldAlert className="mx-auto h-10 w-10 text-amber-500" />
+          <h1 className="mt-3 text-lg font-bold text-slate-900">Acesso não permitido</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Sua alçada para a aba <strong>{aba}</strong> é “
+            {nivelAba === 'BLOQUEAR' ? 'BLOQUEAR' : 'NÃO ACESSAR'}”. Procure um usuário MASTER para
+            revisar o acesso.
+          </p>
+        </div>
+      </div>
+    )
   }
 
   return <>{children}</>
