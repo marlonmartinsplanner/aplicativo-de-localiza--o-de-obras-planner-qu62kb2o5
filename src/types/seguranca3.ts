@@ -100,6 +100,8 @@ export interface Ocorrencia {
   descricao: string
   parteCorpo?: string
   agenteCausador?: string
+  /** Dias perdidos declarados na investigação — fonte primária da TG. */
+  diasPerdidos?: number | null
   fotos?: string[] | null
   porques?: string
   cat?: string

@@ -96,6 +96,13 @@ function porquesDe(o: Ocorrencia): string[] {
 
 const ROTULOS_PORQUE = ['1º porquê', '2º porquê', '3º porquê', '4º porquê', '5º porquê']
 
+/** Tipos de ocorrência em que "dias perdidos" é relevante (acidentes e doença ocupacional). */
+const TEM_DIAS_PERDIDOS: TipoOcorrencia[] = [
+  'acidente_sem_afastamento',
+  'acidente_com_afastamento',
+  'doenca_ocupacional',
+]
+
 export default function AbaOcorrencias() {
   const [ocorrencias, setOcorrencias] = useState<Ocorrencia[]>([])
   const [colabs, setColabs] = useState<ColaboradorSst[]>([])
@@ -115,6 +122,7 @@ export default function AbaOcorrencias() {
   const [fDescricao, setFDescricao] = useState('')
   const [fParteCorpo, setFParteCorpo] = useState('')
   const [fAgente, setFAgente] = useState('')
+  const [fDiasPerdidos, setFDiasPerdidos] = useState('')
   const [fPorques, setFPorques] = useState<string[]>(['', '', '', '', ''])
   const [fAcoes, setFAcoes] = useState<AcaoFase3[]>([])
   const [fCat, setFCat] = useState('')
@@ -162,6 +170,7 @@ export default function AbaOcorrencias() {
     setFDescricao('')
     setFParteCorpo('')
     setFAgente('')
+    setFDiasPerdidos('')
     setFPorques(['', '', '', '', ''])
     setFAcoes([])
     setFCat('')
@@ -186,6 +195,7 @@ export default function AbaOcorrencias() {
     setFDescricao(o.descricao || '')
     setFParteCorpo(o.parteCorpo || '')
     setFAgente(o.agenteCausador || '')
+    setFDiasPerdidos(o.diasPerdidos == null ? '' : String(o.diasPerdidos))
     const ps = porquesDe(o)
     setFPorques([0, 1, 2, 3, 4].map((i) => ps[i] || ''))
     setFAcoes(
@@ -210,6 +220,14 @@ export default function AbaOcorrencias() {
       toast({ title: 'Informe obra, data/hora e descrição', variant: 'destructive' })
       return
     }
+    const diasPerdidos = fDiasPerdidos.trim() === '' ? null : Number(fDiasPerdidos)
+    if (diasPerdidos !== null && (!Number.isFinite(diasPerdidos) || diasPerdidos < 0)) {
+      toast({
+        title: 'Dias perdidos deve ser um número igual ou maior que zero',
+        variant: 'destructive',
+      })
+      return
+    }
     const prazo = catPrazo(fDataHora)
     const dados: Record<string, unknown> = {
       obra: fObra,
@@ -221,6 +239,7 @@ export default function AbaOcorrencias() {
       descricao: fDescricao.trim(),
       parteCorpo: fParteCorpo.trim(),
       agenteCausador: fAgente.trim(),
+      diasPerdidos,
       porques: JSON.stringify(fPorques.map((p) => p.trim()).filter(Boolean)),
       acoes: JSON.stringify(fAcoes),
       cat: fCat.trim(),
@@ -358,6 +377,11 @@ export default function AbaOcorrencias() {
                       {o.parteCorpo ? `Parte do corpo: ${o.parteCorpo}` : ''}
                       {o.parteCorpo && o.agenteCausador ? ' · ' : ''}
                       {o.agenteCausador ? `Agente causador: ${o.agenteCausador}` : ''}
+                    </p>
+                  )}
+                  {o.diasPerdidos != null && o.diasPerdidos !== 0 && (
+                    <p className="text-xs font-semibold text-red-700">
+                      Dias perdidos: {o.diasPerdidos}
                     </p>
                   )}
                   {o.envolvidos && (
@@ -590,6 +614,26 @@ export default function AbaOcorrencias() {
                 />
               </div>
             </div>
+            {TEM_DIAS_PERDIDOS.includes(fTipo) && (
+              <div>
+                <Rotulo htmlFor="oc-dias">Dias perdidos (afastamento)</Rotulo>
+                <Input
+                  id="oc-dias"
+                  type="number"
+                  min={0}
+                  step={1}
+                  inputMode="numeric"
+                  className={inputCls}
+                  value={fDiasPerdidos}
+                  onChange={(e) => setFDiasPerdidos(e.target.value)}
+                  placeholder="Ex.: 15"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Opcional — alimenta a Taxa de Gravidade dos Indicadores (fonte: ocorrências).
+                  Deixe vazio se ainda não houver dias perdidos apurados.
+                </p>
+              </div>
+            )}
 
             {/* 5 porquês */}
             <div className="rounded-lg border border-slate-200 p-3">

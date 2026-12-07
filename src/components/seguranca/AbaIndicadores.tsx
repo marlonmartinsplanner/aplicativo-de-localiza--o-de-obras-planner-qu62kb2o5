@@ -205,11 +205,24 @@ export default function AbaIndicadores() {
     const filtro = (o: Ocorrencia) => noPeriodo(o.dataHora) && naObra(o)
     const noMes = ocorrencias.filter(filtro)
     const porTipo = (t: string) => noMes.filter((o) => o.tipo === t).length
-    // dias perdidos: fonte = sst_fase3_atestados (tipo 'afastamento'), pois a
-    // coleção de ocorrências NÃO tem campo diasPerdidos no schema real.
-    const diasPerdidos = atestados
+    // Dias perdidos — fonte primária: campo diasPerdidos da própria ocorrência
+    // (investigação). Fallback: se NENHUMA ocorrência do período tiver o campo
+    // preenchido, soma os atestados de afastamento iniciados no período (como
+    // antes de o campo existir).
+    const diasDasOcorrencias = noMes.reduce(
+      (s, o) => s + (o.diasPerdidos == null ? 0 : o.diasPerdidos),
+      0,
+    )
+    const algumaOcorrenciaTemDias = noMes.some((o) => o.diasPerdidos != null)
+    const diasPerdidosAtestados = atestados
       .filter((a) => a.tipo === 'afastamento' && noPeriodo(a.inicio) && naObra(a))
       .reduce((s, a) => s + (a.diasPerdidos || 0), 0)
+    const fonteDiasPerdidos: 'ocorrencias' | 'atestados' | 'nenhuma' = algumaOcorrenciaTemDias
+      ? 'ocorrencias'
+      : diasPerdidosAtestados > 0
+        ? 'atestados'
+        : 'nenhuma'
+    const diasPerdidos = algumaOcorrenciaTemDias ? diasDasOcorrencias : diasPerdidosAtestados
     return {
       acidentesAfast: porTipo('acidente_com_afastamento'),
       acidentesSemAfast: porTipo('acidente_sem_afastamento'),
@@ -226,6 +239,7 @@ export default function AbaIndicadores() {
         0,
       ),
       diasPerdidos,
+      fonteDiasPerdidos,
       total: noMes.length,
     }
   }, [ocorrencias, atestados, noPeriodo, naObra])
@@ -316,7 +330,9 @@ export default function AbaIndicadores() {
     })
   }, [ocorrencias, ano, naObra])
 
-  // Tabela-resumo por obra
+  // Tabela-resumo por obra — dias perdidos com a mesma regra de fonte
+  // (prioriza ocorrências; só cai para atestados quando nenhuma ocorrência
+  // daquele período/obra tem o campo preenchido).
   const porObra = useMemo(() => {
     const linhas = new Map<
       string,
@@ -329,6 +345,7 @@ export default function AbaIndicadores() {
         doenca: number
         dias: number
         hh: number
+        fonteDias: 'ocorrencias' | 'atestados' | 'nenhuma'
       }
     >()
     const linhaDe = (id: string): typeof linhas extends Map<string, infer V> ? V : never => {
@@ -336,7 +353,17 @@ export default function AbaIndicadores() {
         const nome =
           obras.find((o) => o.id === id)?.nome ||
           nomeObraDe({ obra: ocorrencias.find((o) => idObra(o) === id)?.obra ?? null })
-        linhas.set(id, { nome, cA: 0, sA: 0, inc: 0, qa: 0, doenca: 0, dias: 0, hh: 0 })
+        linhas.set(id, {
+          nome,
+          cA: 0,
+          sA: 0,
+          inc: 0,
+          qa: 0,
+          doenca: 0,
+          dias: 0,
+          hh: 0,
+          fonteDias: 'nenhuma',
+        })
       }
       return linhas.get(id)!
     }
@@ -348,10 +375,15 @@ export default function AbaIndicadores() {
       else if (o.tipo === 'incidente') l.inc += 1
       else if (o.tipo === 'quase_acidente') l.qa += 1
       else if (o.tipo === 'doenca_ocupacional') l.doenca += 1
+      if (o.diasPerdidos != null) l.dias += o.diasPerdidos
+      if (o.diasPerdidos != null) l.fonteDias = 'ocorrencias'
     }
     for (const a of atestados) {
       if (a.tipo !== 'afastamento' || !noPeriodo(a.inicio)) continue
-      linhaDe(idObra(a)).dias += a.diasPerdidos || 0
+      const l = linhaDe(idObra(a))
+      if (l.fonteDias === 'ocorrencias') continue // fonte primária já cobre esta obra
+      l.dias += a.diasPerdidos || 0
+      l.fonteDias = 'atestados'
     }
     for (const r of efetivo) {
       if (!noPeriodo(r.data)) continue
@@ -374,10 +406,13 @@ export default function AbaIndicadores() {
       'Quase-acidentes',
       'Doença ocupacional',
       'Dias perdidos',
+      'Fonte dias perdidos',
       'Homem-hora',
       'TF',
       'TG',
     ]
+    const fonteTxt = (f: string) =>
+      f === 'ocorrencias' ? 'ocorrências' : f === 'atestados' ? 'atestados de afastamento' : ''
     const linhas = porObra.map((l) => {
       const tfL = l.hh > 0 ? ((l.cA * HH_FATOR) / l.hh).toFixed(2) : ''
       const tgL = l.hh > 0 ? ((l.dias * HH_FATOR) / l.hh).toFixed(2) : ''
@@ -389,6 +424,7 @@ export default function AbaIndicadores() {
         l.qa,
         l.doenca,
         l.dias,
+        fonteTxt(l.fonteDias),
         l.hh.toFixed(1).replace('.', ','),
         tfL.replace('.', ','),
         tgL.replace('.', ','),
@@ -414,6 +450,13 @@ export default function AbaIndicadores() {
       total.qa,
       total.doenca,
       total.dias,
+      fonteTxt(
+        porObra.some((l) => l.fonteDias === 'ocorrencias')
+          ? 'ocorrencias'
+          : porObra.some((l) => l.fonteDias === 'atestados')
+            ? 'atestados'
+            : 'nenhuma',
+      ),
       total.hh.toFixed(1).replace('.', ','),
       '',
       '',
@@ -528,9 +571,18 @@ export default function AbaIndicadores() {
         <Indicador
           titulo="Dias perdidos"
           valor={String(contagens.diasPerdidos)}
-          formula={`Soma de diasPerdidos dos afastamentos (sst_fase3_atestados) iniciados no período — a coleção de ocorrências não tem esse campo`}
-          validar
+          formula={
+            contagens.fonteDiasPerdidos === 'ocorrencias'
+              ? 'Soma do campo diasPerdidos das ocorrências do período — fonte: ocorrências (investigação)'
+              : contagens.fonteDiasPerdidos === 'atestados'
+                ? 'Nenhuma ocorrência do período tem diasPerdidos — soma dos atestados de afastamento (sst_fase3_atestados) iniciados no período'
+                : 'Sem dias perdidos apurados no período (nem em ocorrências, nem em atestados de afastamento)'
+          }
+          validar={contagens.fonteDiasPerdidos === 'atestados'}
         />
+        {contagens.fonteDiasPerdidos === 'ocorrencias' && (
+          <span className="sr-only">Fonte dos dias perdidos: ocorrências</span>
+        )}
         <Indicador
           titulo="Homem-hora (h.h)"
           valor={numeroBR(homemHora, 0)}
@@ -556,11 +608,15 @@ export default function AbaIndicadores() {
         <Indicador
           titulo="Taxa de Gravidade (TG)"
           valor={tg === null ? '—' : numeroBR(tg, 2)}
-          formula="TG = dias perdidos × 1.000.000 ÷ homem-hora"
+          formula={
+            contagens.fonteDiasPerdidos === 'ocorrencias'
+              ? 'TG = dias perdidos (fonte: ocorrências) × 1.000.000 ÷ homem-hora'
+              : 'TG = dias perdidos (atestados de afastamento) × 1.000.000 ÷ homem-hora'
+          }
           destaque={
             contagens.diasPerdidos === 0 ? 'verde' : tg !== null && tg > 100 ? 'vermelho' : 'ambar'
           }
-          validar
+          validar={contagens.fonteDiasPerdidos !== 'ocorrencias'}
         />
         <Indicador
           titulo="Dias sem acidente c/ afastamento"

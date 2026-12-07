@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T09:54:58.801Z",
+  "generatedAt": "2026-12-07T11:44:29.019Z",
   "collections": [
     {
       "name": "users",
@@ -7777,6 +7777,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "diasPerdidos",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_sst3_ocor_obra ON sst_fase3_ocorrencias (obra, dataHora)"]
