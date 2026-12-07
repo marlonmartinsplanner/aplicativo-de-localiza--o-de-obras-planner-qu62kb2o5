@@ -11,6 +11,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { toast } from '@/hooks/use-toast'
+import { usePerfis } from '@/hooks/usePerfis'
+import { listarAtestados } from '@/services/seguranca3'
+import type { Atestado } from '@/types/seguranca3'
 import {
   criarColaboradorSst,
   listarCatalogo,
@@ -38,6 +41,14 @@ import { CartaoEquip, Rotulo, inputCls, SeloAptidao, LinhaDados, Carregando } fr
 import { CabecalhoSst } from './CabecalhoSst'
 
 export default function AbaColaboradores() {
+  const { perfil } = usePerfis()
+  // Perfil Saúde Ocupacional: papel 'Segurança' OU 'RH' (mesma regra do hook sst3.pb.js),
+  // ou e-mail com marcação @saude / contendo "saúde" — igual à AbaSaude.
+  const ehSaude = useMemo(() => {
+    const email = perfil?.email || ''
+    return perfil?.papel === 'Segurança' || perfil?.papel === 'RH' || /saude|saúde/i.test(email)
+  }, [perfil])
+
   const [colaboradores, setColaboradores] = useState<ColaboradorSst[]>([])
   const [funcoes, setFuncoes] = useState<FuncaoSst[]>([])
   const [empresas, setEmpresas] = useState<EmpresaSst[]>([])
@@ -45,6 +56,7 @@ export default function AbaColaboradores() {
   const [entregas, setEntregas] = useState<EntregaEpi[]>([])
   const [termos, setTermos] = useState<TermoEpi[]>([])
   const [dds, setDds] = useState<DdsSst[]>([])
+  const [atestados, setAtestados] = useState<Atestado[]>([])
   const [catalogo, setCatalogo] = useState<CatalogoEpi[]>([])
   const [carregando, setCarregando] = useState(true)
   const [busca, setBusca] = useState('')
@@ -61,7 +73,7 @@ export default function AbaColaboradores() {
   async function carregar() {
     setCarregando(true)
     try {
-      const [cols, fns, emps, obs, ents, tms, ddss, cats] = await Promise.all([
+      const [cols, fns, emps, obs, ents, tms, ddss, cats, ats] = await Promise.all([
         listarColaboradoresSst(),
         listarFuncoes(),
         listarEmpresas(),
@@ -70,6 +82,7 @@ export default function AbaColaboradores() {
         listarTermos(),
         listarDdsSst(),
         listarCatalogo(),
+        listarAtestados(),
       ])
       setColaboradores(cols)
       setFuncoes(fns)
@@ -78,6 +91,7 @@ export default function AbaColaboradores() {
       setEntregas(ents)
       setTermos(tms)
       setDds(ddss)
+      setAtestados(ats)
       setCatalogo(cats)
     } catch (e) {
       toast({
@@ -195,6 +209,12 @@ export default function AbaColaboradores() {
           : d.presencas || []
       return presencas.some((p) => p.colaborador === colabId)
     })
+  const atestadosDe = (colabId: string) =>
+    atestados
+      .filter(
+        (a) => (typeof a.colaborador === 'object' ? a.colaborador?.id : a.colaborador) === colabId,
+      )
+      .sort((x, y) => (x.inicio < y.inicio ? 1 : -1))
   const epiObrigatorios = (c: ColaboradorSst): { descricao: string; ca: string }[] => {
     const f = typeof c.funcao === 'object' ? c.funcao : c.expand?.funcao
     const raw = f?.epis_obrigatorios
@@ -528,6 +548,70 @@ export default function AbaColaboradores() {
                   )}
                 </ul>
               </div>
+
+              {/* Atestados/afastamentos — histórico somente leitura; registro na aba Saúde */}
+              {(() => {
+                const ats = atestadosDe(ficha.id)
+                const hoje = new Date().toISOString().slice(0, 10)
+                const limite12m = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000)
+                  .toISOString()
+                  .slice(0, 10)
+                const ult12m = ats.filter(
+                  (a) => (a.fim || a.inicio) >= limite12m && a.inicio <= hoje,
+                )
+                return (
+                  <div className="mt-2">
+                    <Rotulo>Atestados e afastamentos</Rotulo>
+                    <p className="mt-1 text-xs text-slate-600">
+                      Últimos 12 meses: <strong>{ult12m.length}</strong> registro(s) ·{' '}
+                      <strong>{ult12m.reduce((s, a) => s + (a.diasPerdidos || 0), 0)}</strong>{' '}
+                      dia(s) perdidos · Total geral: {ats.length} registro(s)
+                    </p>
+                    {ats.length === 0 ? (
+                      <p className="mt-1 text-sm text-slate-500">Nenhum atestado registrado.</p>
+                    ) : (
+                      <div className="mt-1 overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="border-b text-left text-slate-500">
+                              <th className="py-1">Tipo</th>
+                              <th>Período</th>
+                              <th>Dias perdidos</th>
+                              {ehSaude && <th>CID</th>}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {ats.map((a) => (
+                              <tr key={a.id} className="border-b border-slate-100">
+                                <td className="py-1 font-medium">
+                                  {a.tipo === 'afastamento' ? 'Afastamento' : 'Atestado'}
+                                </td>
+                                <td>
+                                  {dataBR(a.inicio)}
+                                  {a.fim && a.fim !== a.inicio ? ` a ${dataBR(a.fim)}` : ''}
+                                </td>
+                                <td>{a.diasPerdidos ?? '—'}</td>
+                                {/* CID renderizado só com o perfil Saúde Ocupacional;
+                                    para os demais o servidor também não envia o campo. */}
+                                {ehSaude && <td>{a.cid || '—'}</td>}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {!ehSaude && (
+                          <p className="mt-2 text-[11px] text-slate-500">
+                            O CID fica visível somente para o perfil Saúde Ocupacional (ocultado
+                            também pelo servidor).
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Registro de novos atestados na aba <strong>Saúde</strong> (acesso restrito).
+                    </p>
+                  </div>
+                )
+              })()}
             </>
           )}
         </DialogContent>
