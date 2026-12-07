@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T19:39:57.892Z",
+  "generatedAt": "2026-12-07T20:04:42.282Z",
   "collections": [
     {
       "name": "users",
@@ -2761,7 +2761,18 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["Pré-uso", "Recebimento", "Periódico", "Devolução", "Lote"]
+          "selectValues": [
+            "Pré-uso",
+            "Recebimento",
+            "Periódico",
+            "Devolução",
+            "Lote",
+            "Pré-uso NR-11",
+            "Pré-uso NR-10",
+            "Pré-uso NR-12",
+            "Pré-uso NR-35",
+            "Devolução locação"
+          ]
         },
         {
           "name": "aplicavel_classe",
@@ -7946,6 +7957,111 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_sst3_doc_un ON sst_fase3_docs (obra, documento)"]
+    },
+    {
+      "name": "alcadas_abas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "usuario",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "alcadas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX `idx_alcadas_usuario` ON `alcadas_abas` (usuario)"]
+    },
+    {
+      "name": "equip_checklists_ativo",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "ativo",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "equip_ativos"
+        },
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "norma",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "itens",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo_flag",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX `idx_equip_chk_ativo` ON `equip_checklists_ativo` (ativo)"]
     }
   ]
 }

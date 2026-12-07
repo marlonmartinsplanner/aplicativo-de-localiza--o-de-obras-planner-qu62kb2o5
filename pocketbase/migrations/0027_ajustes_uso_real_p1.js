@@ -12,7 +12,13 @@
 migrate(
   (app) => {
     // ---------- A2: alcadas_abas ----------
-    if (!app.findCollectionByNameOrId('alcadas_abas')) {
+    let temAlcadas = false
+    try {
+      app.findCollectionByNameOrId('alcadas_abas')
+      temAlcadas = true
+    } catch (_) {}
+
+    if (!temAlcadas) {
       const c = new Collection({
         type: 'base',
         name: 'alcadas_abas',
@@ -21,10 +27,14 @@ migrate(
         createRule: '@request.auth.id != ""',
         updateRule: '@request.auth.id != ""',
         deleteRule: '@request.auth.id != ""',
+        fields: [
+          { name: 'usuario', type: 'text', required: true },
+          { name: 'alcadas', type: 'json', required: false },
+          { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+          { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
+        ],
       })
-      c.fields.add(new TextField({ name: 'usuario', required: true }))
-      c.fields.add(new JSONField({ name: 'alcadas', required: false }))
-      c.addIndex('idx_alcadas_usuario', 'usuario', { unique: true })
+      c.addIndex('idx_alcadas_usuario', true, 'usuario', '')
       app.save(c)
     }
 
@@ -43,7 +53,13 @@ migrate(
     app.save(ativos)
 
     // ---------- C1: checklist individual por ativo ----------
-    if (!app.findCollectionByNameOrId('equip_checklists_ativo')) {
+    let temChkAtivo = false
+    try {
+      app.findCollectionByNameOrId('equip_checklists_ativo')
+      temChkAtivo = true
+    } catch (_) {}
+
+    if (!temChkAtivo) {
       const c = new Collection({
         type: 'base',
         name: 'equip_checklists_ativo',
@@ -52,16 +68,24 @@ migrate(
         createRule: '@request.auth.id != ""',
         updateRule: '@request.auth.id != ""',
         deleteRule: '@request.auth.id != ""',
+        fields: [
+          {
+            name: 'ativo',
+            type: 'relation',
+            required: true,
+            collectionId: ativos.id,
+            maxSelect: 1,
+          },
+          { name: 'nome', type: 'text', required: true },
+          { name: 'norma', type: 'text', required: false },
+          { name: 'itens', type: 'json', required: false },
+          { name: 'ativo_flag', type: 'bool', required: false },
+          { name: 'criado_por', type: 'text', required: false },
+          { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+          { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
+        ],
       })
-      c.fields.add(
-        new RelationField({ name: 'ativo', required: true, collectionIdOrName: 'equip_ativos' }),
-      )
-      c.fields.add(new TextField({ name: 'nome', required: true }))
-      c.fields.add(new TextField({ name: 'norma', required: false }))
-      c.fields.add(new JSONField({ name: 'itens', required: false }))
-      c.fields.add(new BoolField({ name: 'ativo', required: false }))
-      c.fields.add(new TextField({ name: 'criado_por', required: false }))
-      c.addIndex('idx_equip_chk_ativo', 'ativo', { unique: false })
+      c.addIndex('idx_equip_chk_ativo', false, 'ativo', '')
       app.save(c)
     }
 
@@ -79,8 +103,13 @@ migrate(
     }
     app.save(modelos)
 
-    const jaTemModelo = (nome) =>
-      app.findFirstRecordByFilter('equip_modelos_checklist', `nome = "${nome}"`) !== null
+    const jaTemModelo = (nome) => {
+      try {
+        return app.findFirstRecordByFilter('equip_modelos_checklist', `nome = "${nome}"`) !== null
+      } catch (_) {
+        return false
+      }
+    }
 
     const itens = (arr) => JSON.stringify(arr)
     const novoModelo = (nome, tipo, itensArr) => {
@@ -259,8 +288,10 @@ migrate(
   (app) => {
     // rollback: remove só o que esta migração criou
     for (const nome of ['equip_checklists_ativo', 'alcadas_abas']) {
-      const c = app.findCollectionByNameOrId(nome)
-      if (c) app.delete(c)
+      try {
+        const c = app.findCollectionByNameOrId(nome)
+        if (c) app.delete(c)
+      } catch (_) {}
     }
   },
 )
