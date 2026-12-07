@@ -965,10 +965,7 @@ export default function AbaOs() {
                   ).map((e, i) => (
                     <li key={i}>
                       {e.descricao ||
-                        ativosNr12.find(
-                          (x) =>
-                            x.ativo.id === (typeof e.ativo === 'string' ? e.ativo : e.ativo?.id),
-                        )?.ativo.descricao ||
+                        ativosNr12.find((x) => x.ativo.id === e.ativo)?.ativo.descricao ||
                         '—'}
                     </li>
                   ))}

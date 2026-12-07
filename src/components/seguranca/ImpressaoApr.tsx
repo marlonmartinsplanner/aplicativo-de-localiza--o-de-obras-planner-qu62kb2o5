@@ -1,4 +1,4 @@
-// Folha imprimível da APR — FOR-SST-APR rev.00. Layout A4 claro dentro do modal
+// Folha imprimível da APR — FOR-SST-04 rev.00. Layout A4 claro dentro do modal
 // de impressão da AbaApr (o botão de window.print fica no modal).
 
 import type { Apr } from '@/types/seguranca2'
@@ -41,7 +41,7 @@ function LinhaCampo({ rotulo, valor }: { rotulo: string; valor: string }) {
   )
 }
 
-export default function TextoApr({ apr, nomeObra }: { apr: Apr; nomeObra?: string }) {
+export default function TextoApr({ apr, nomeObra }: { apr: Apr; nomeObra: string }) {
   const etapas = etapasDe(apr)
   const riscos = riscosDe(apr).filter((r) => r.resposta === 'S')
   const epis = parseLista(apr.epis_requeridos)
@@ -71,8 +71,8 @@ export default function TextoApr({ apr, nomeObra }: { apr: Apr; nomeObra?: strin
           <span className="text-[10px] text-slate-600">{apr.descricao_atividade}</span>
         </div>
         <div className="flex w-32 flex-col justify-center border-l-2 border-slate-800 px-3 py-2 text-[10px]">
-          <span className="font-bold">FOR-SST-APR</span>
-          <span>{apr.revisao || 'rev.00'}</span>
+          <span className="font-bold">FOR-SST-04</span>
+          <span>rev.00</span>
         </div>
       </div>
 
@@ -150,7 +150,7 @@ export default function TextoApr({ apr, nomeObra }: { apr: Apr; nomeObra?: strin
             riscos.map((r, i) => (
               <tr key={i}>
                 <td className="border border-slate-300 px-1 py-0.5">■ {r.pergunta}</td>
-                <td className="border border-slate-300 px-1 py-0.5">{r.controle || '—'}</td>
+                <td className="border border-slate-300 px-1 py-0.5">{r.resposta}</td>
               </tr>
             ))
           )}
@@ -253,7 +253,7 @@ export default function TextoApr({ apr, nomeObra }: { apr: Apr; nomeObra?: strin
       </div>
 
       <p className="mt-2 text-[8px] text-slate-400">
-        FOR-SST-APR rev.00 · Documento controlado pelo PGR da Construtora Planner Engenharia ·
+        FOR-SST-04 rev.00 · Documento controlado pelo PGR da Construtora Planner Engenharia ·
         Emitida em {dataHoraBR(apr.created)}
       </p>
     </div>

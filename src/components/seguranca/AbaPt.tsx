@@ -29,39 +29,26 @@ import {
 } from '@/components/ui/select'
 import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
-import { hojeISO, dataHoraBR } from '@/services/seguranca'
-import { statusAptidao } from '@/services/seguranca'
+import { dataBR, dataHoraBR, statusAptidao } from '@/services/seguranca'
+import { listarColaboradoresSst } from '@/services/seguranca'
 import {
   aprValida,
   criarPt,
   executantesDe,
   fecharPt,
+  hojeISO,
   incluirExecutantePt,
   listarAprs,
   listarPts,
   versoDaPt,
 } from '@/services/seguranca2'
 import type { Apr, ItemVersoPt, Pt, TipoPt } from '@/types/seguranca2'
-import { listarColaboradoresSst } from '@/services/seguranca'
+import { TIPOS_PT } from '@/types/seguranca2'
 import type { ColaboradorSst } from '@/types/seguranca'
 import { CabecalhoSst } from './CabecalhoSst'
 import { CartaoEquip as CartaoSst, Rotulo as RotuloSst, inputCls as inputSst } from './uiSst'
 
-const TIPOS_PT: { v: TipoPt; label: string }[] = [
-  { v: 'Altura (NR-35)', label: 'Altura (NR-35)' },
-  { v: 'Espaço confinado (NR-33)', label: 'Espaço confinado (NR-33)' },
-  { v: 'Escavação', label: 'Escavação' },
-  { v: 'Eletricidade (NR-10)', label: 'Eletricidade (NR-10)' },
-  { v: 'Trabalho a quente', label: 'Trabalho a quente' },
-  { v: 'Içamento de carga', label: 'Içamento de carga' },
-  { v: 'Outros', label: 'Outros' },
-]
-
-function dataBR(v?: string): string {
-  if (!v) return '—'
-  const [a, m, d] = v.slice(0, 10).split('-')
-  return d ? `${d}/${m}/${a}` : v
-}
+const idDe = (v: string | { id: string }): string => (typeof v === 'object' ? v.id : v)
 
 function SeloPt({ p }: { p: Pt }) {
   const cls =
@@ -88,23 +75,25 @@ export default function AbaPt({
   const [colabs, setColabs] = useState<ColaboradorSst[]>([])
   const [carregando, setCarregando] = useState(true)
 
-  const [filtroObra, setFiltroObra] = useState('')
+  const [filtroObra, setFiltroObra] = useState('all')
   const [filtroTexto, setFiltroTexto] = useState('')
 
   // ----- modal nova PT
   const [modalPt, setModalPt] = useState(false)
   const [obraId, setObraId] = useState('')
   const [tipo, setTipo] = useState<TipoPt>('Altura (NR-35)')
-  const [atividade, setAtividade] = useState('')
-  const [local, setLocal] = useState('')
+  const [descricao, setDescricao] = useState('')
+  const [setor, setSetor] = useState('')
   const [aprId, setAprId] = useState('')
   const [emitente, setEmitente] = useState('')
-  const [inicio, setInicio] = useState('')
-  const [fim, setFim] = useState('')
+  const [responsavelEquipe, setResponsavelEquipe] = useState('')
+  const [data, setData] = useState(hojeISO())
+  const [horaInicio, setHoraInicio] = useState('08:00')
+  const [horaFim, setHoraFim] = useState('17:00')
   const [executantes, setExecutantes] = useState<string[]>([])
   const [versos, setVersos] = useState<ItemVersoPt[]>([])
 
-  // ----- incluir executante na PT aberta
+  // ----- detalhes da PT (executantes + verso)
   const [ptExec, setPtExec] = useState<Pt | null>(null)
   const [execIncluir, setExecIncluir] = useState('')
 
@@ -153,9 +142,9 @@ export default function AbaPt({
     () =>
       pts.filter(
         (p) =>
-          (!filtroObra || filtroObra === 'all' || p.obra === filtroObra) &&
+          (filtroObra === 'all' || idDe(p.obra) === filtroObra) &&
           (!filtroTexto ||
-            p.atividade.toLowerCase().includes(filtroTexto.toLowerCase()) ||
+            p.descricao.toLowerCase().includes(filtroTexto.toLowerCase()) ||
             (p.emitente || '').toLowerCase().includes(filtroTexto.toLowerCase())),
       ),
     [pts, filtroObra, filtroTexto],
@@ -163,16 +152,20 @@ export default function AbaPt({
   const aprsAprovadas = useMemo(() => aprs.filter((a) => aprValida(a).ok), [aprs])
 
   const nomeObra = (id?: string) => obras.find((o) => o.id === id)?.nome || '—'
+  const codigoApr = (p: Pt) =>
+    typeof p.apr === 'object' ? p.apr?.codigo : (aprs.find((a) => a.id === p.apr)?.codigo ?? '—')
 
   function abrirModalPt() {
     setObraId('')
     setTipo('Altura (NR-35)')
-    setAtividade('')
-    setLocal('')
+    setDescricao('')
+    setSetor('')
     setAprId('')
     setEmitente('')
-    setInicio(hojeISO())
-    setFim(hojeISO())
+    setResponsavelEquipe('')
+    setData(hojeISO())
+    setHoraInicio('08:00')
+    setHoraFim('17:00')
     setExecutantes([])
     setVersos([])
     setModalPt(true)
@@ -182,16 +175,21 @@ export default function AbaPt({
     setAprId(id)
     const apr = aprs.find((a) => a.id === id)
     if (apr) {
-      setObraId(apr.obra)
-      setAtividade(apr.atividade)
-      setLocal(apr.local || '')
+      setObraId(idDe(apr.obra))
+      setDescricao(apr.descricao_atividade || '')
+      setSetor(apr.setor_frente || '')
+      if (apr.data_hora_inicio) {
+        setData((apr.data_hora_inicio || '').slice(0, 10))
+        setHoraInicio((apr.data_hora_inicio || '').slice(11, 16) || '08:00')
+      }
     }
     setVersos([...versoDaPt(tipo, 'Emitente'), ...versoDaPt(tipo, 'Executante')])
   }
 
-  function escolherTipo(t: TipoPt) {
-    setTipo(t)
-    setVersos([...versoDaPt(t, 'Emitente'), ...versoDaPt(t, 'Executante')])
+  function escolherTipo(t: string) {
+    const tt = t as TipoPt
+    setTipo(tt)
+    setVersos([...versoDaPt(tt, 'Emitente'), ...versoDaPt(tt, 'Executante')])
   }
 
   async function salvarPt() {
@@ -209,8 +207,15 @@ export default function AbaPt({
       toast({ title: 'APR não pode ser usada', description: v.motivo, variant: 'destructive' })
       return
     }
-    if (!obraId || !atividade.trim() || !emitente.trim()) {
-      toast({ title: 'Preencha obra, atividade e emitente', variant: 'destructive' })
+    if (!obraId || !descricao.trim() || !emitente.trim()) {
+      toast({ title: 'Preencha obra, descrição da atividade e emitente', variant: 'destructive' })
+      return
+    }
+    if (versos.length === 0) {
+      toast({
+        title: 'Escolha o tipo de PT para carregar o checklist do verso',
+        variant: 'destructive',
+      })
       return
     }
     if (!versos.every((x) => x.resposta === 'S')) {
@@ -226,16 +231,18 @@ export default function AbaPt({
         obra: obraId,
         apr: aprId,
         tipo,
-        atividade: atividade.trim(),
-        local: local.trim(),
+        descricao: descricao.trim(),
+        setor: setor.trim(),
+        data: data || hojeISO(),
+        hora_inicio: horaInicio || '08:00',
+        hora_fim: horaFim || '17:00',
         emitente: emitente.trim(),
-        inicio: inicio || hojeISO(),
-        fim: fim || hojeISO(),
-        executantes: JSON.stringify(executantes),
+        responsavel_equipe: responsavelEquipe.trim(),
+        executantes: JSON.stringify(executantes.map((c) => ({ colaborador: c }))),
         versos: JSON.stringify(versos),
         status: 'Aberta',
       })
-      toast({ title: 'PT emitida', description: `Expira em ${dataBR(fim || hojeISO())}.` })
+      toast({ title: 'PT emitida', description: `Válida para ${dataBR(data || hojeISO())}.` })
       setModalPt(false)
       void carregar()
     } catch (e) {
@@ -261,7 +268,7 @@ export default function AbaPt({
       return
     }
     try {
-      await incluirExecutantePt({ pt: ptExec.id, colaborador: execIncluir, ciencia_hash: '' })
+      await incluirExecutantePt({ pt: ptExec.id, colaborador: execIncluir })
       toast({ title: 'Executante incluído' })
       setExecIncluir('')
       void carregar()
@@ -283,7 +290,10 @@ export default function AbaPt({
     try {
       await fecharPt(ptFechar.id, {
         status: fechStatus,
-        fechamento_motivo: fechMotivo.trim(),
+        fechamento_motivo:
+          fechStatus === 'Fechada' && !fechMotivo.trim()
+            ? 'Conclusão'
+            : (fechMotivo.trim() as 'Conclusão'),
         fechamento_irregularidades: fechIrr.trim(),
         fechamento_responsavel: fechResp.trim(),
       })
@@ -318,32 +328,27 @@ export default function AbaPt({
           <p className="text-sm text-slate-400">Nenhuma PT aberta neste momento.</p>
         ) : (
           <div className="grid gap-2 md:grid-cols-2">
-            {abertas.map((p) => {
-              const expiraHoje = (p.fim || '').slice(0, 10) <= hojeISO()
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-left hover:border-sky-600"
-                  onClick={() => setPtExec(p)}
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm text-sky-300">
-                      {p.numero || p.id.slice(0, 6)}
-                    </span>
-                    <span className="font-medium text-slate-100">{p.tipo}</span>
-                    {expiraHoje && (
-                      <Badge className="border-red-700 bg-red-900/60 text-red-200">
-                        Expira hoje
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {p.atividade} · {nomeObra(p.obra)} · até {dataBR(p.fim)}
-                  </p>
-                </button>
-              )
-            })}
+            {abertas.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-left hover:border-sky-600"
+                onClick={() => setPtExec(p)}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-sm text-sky-300">
+                    {p.codigo || p.numero || p.id.slice(0, 6)}
+                  </span>
+                  <span className="font-medium text-slate-100">{p.tipo}</span>
+                  {p.data.slice(0, 10) <= hojeISO() && (
+                    <Badge className="border-red-700 bg-red-900/60 text-red-200">Expira hoje</Badge>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-slate-400">
+                  {p.descricao} · {nomeObra(idDe(p.obra))} · até {dataBR(p.data)}
+                </p>
+              </button>
+            ))}
           </div>
         )}
       </CartaoSst>
@@ -354,7 +359,7 @@ export default function AbaPt({
         </Button>
         <div className="ml-auto flex items-center gap-2">
           <Input
-            placeholder="Filtrar por atividade/emitente…"
+            placeholder="Filtrar por descrição/emitente…"
             className={cn(inputSst, 'w-56')}
             value={filtroTexto}
             onChange={(e) => setFiltroTexto(e.target.value)}
@@ -384,20 +389,19 @@ export default function AbaPt({
               <div key={p.id} className="rounded-lg border border-slate-700 bg-slate-900/60 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-sm text-sky-300">
-                    {p.numero || p.id.slice(0, 6)}
+                    {p.codigo || p.numero || p.id.slice(0, 6)}
                   </span>
                   <span className="font-medium text-slate-100">{p.tipo}</span>
                   <SeloPt p={p} />
-                  {(p.fim || '').slice(0, 10) <= hojeISO() && p.status === 'Aberta' && (
+                  {p.status === 'Aberta' && p.data.slice(0, 10) < hojeISO() && (
                     <Badge className="border-red-700 bg-red-900/60 text-red-200">Expirada</Badge>
                   )}
                   <span className="ml-auto text-xs text-slate-400">
-                    {nomeObra(p.obra)} · {dataHoraBR(p.created)}
+                    {nomeObra(idDe(p.obra))} · {dataHoraBR(p.created)}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-400">
-                  {p.atividade} · APR {aprs.find((a) => a.id === p.apr)?.codigo || '—'} · emitente{' '}
-                  {p.emitente || '—'}
+                  {p.descricao} · APR {codigoApr(p)} · emitente {p.emitente || '—'}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button
@@ -416,7 +420,7 @@ export default function AbaPt({
                         onClick={() => {
                           setPtFechar(p)
                           setFechStatus('Fechada')
-                          setFechMotivo('')
+                          setFechMotivo('Conclusão')
                           setFechIrr('')
                           setFechResp('')
                         }}
@@ -430,7 +434,7 @@ export default function AbaPt({
                         onClick={() => {
                           setPtFechar(p)
                           setFechStatus('Cancelada')
-                          setFechMotivo('')
+                          setFechMotivo('Cancelamento por condições adversas')
                           setFechIrr('')
                           setFechResp('')
                         }}
@@ -466,7 +470,7 @@ export default function AbaPt({
                   <SelectContent>
                     {aprsAprovadas.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
-                        {a.codigo} — {a.atividade}
+                        {a.codigo} — {a.descricao_atividade}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -481,14 +485,14 @@ export default function AbaPt({
               </div>
               <div>
                 <RotuloSst htmlFor="pt-tipo">Tipo de PT *</RotuloSst>
-                <Select value={tipo} onValueChange={(v) => escolherTipo(v as TipoPt)}>
+                <Select value={tipo} onValueChange={escolherTipo}>
                   <SelectTrigger id="pt-tipo" className={inputSst}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {TIPOS_PT.map((t) => (
-                      <SelectItem key={t.v} value={t.v}>
-                        {t.label}
+                      <SelectItem key={t} value={t}>
+                        {t}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -519,41 +523,62 @@ export default function AbaPt({
                 />
               </div>
               <div>
-                <RotuloSst htmlFor="pt-ativ">Atividade *</RotuloSst>
+                <RotuloSst htmlFor="pt-desc">Descrição da atividade *</RotuloSst>
                 <Input
-                  id="pt-ativ"
+                  id="pt-desc"
                   className={inputSst}
-                  value={atividade}
-                  onChange={(e) => setAtividade(e.target.value)}
+                  value={descricao}
+                  onChange={(e) => setDescricao(e.target.value)}
                 />
               </div>
               <div>
-                <RotuloSst htmlFor="pt-local">Local</RotuloSst>
+                <RotuloSst htmlFor="pt-setor">Setor / frente</RotuloSst>
                 <Input
-                  id="pt-local"
+                  id="pt-setor"
                   className={inputSst}
-                  value={local}
-                  onChange={(e) => setLocal(e.target.value)}
+                  value={setor}
+                  onChange={(e) => setSetor(e.target.value)}
                 />
               </div>
               <div>
-                <RotuloSst htmlFor="pt-inicio">Início</RotuloSst>
+                <RotuloSst htmlFor="pt-data">Data *</RotuloSst>
                 <Input
-                  id="pt-inicio"
+                  id="pt-data"
                   type="date"
                   className={inputSst}
-                  value={inicio}
-                  onChange={(e) => setInicio(e.target.value)}
+                  value={data}
+                  onChange={(e) => setData(e.target.value)}
                 />
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <RotuloSst htmlFor="pt-hi">Hora início</RotuloSst>
+                  <Input
+                    id="pt-hi"
+                    type="time"
+                    className={inputSst}
+                    value={horaInicio}
+                    onChange={(e) => setHoraInicio(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <RotuloSst htmlFor="pt-hf">Hora fim (expira)</RotuloSst>
+                  <Input
+                    id="pt-hf"
+                    type="time"
+                    className={inputSst}
+                    value={horaFim}
+                    onChange={(e) => setHoraFim(e.target.value)}
+                  />
+                </div>
+              </div>
               <div>
-                <RotuloSst htmlFor="pt-fim">Fim (expira)</RotuloSst>
+                <RotuloSst htmlFor="pt-resp">Responsável da equipe</RotuloSst>
                 <Input
-                  id="pt-fim"
-                  type="date"
+                  id="pt-resp"
                   className={inputSst}
-                  value={fim}
-                  onChange={(e) => setFim(e.target.value)}
+                  value={responsavelEquipe}
+                  onChange={(e) => setResponsavelEquipe(e.target.value)}
                 />
               </div>
             </div>
@@ -642,27 +667,33 @@ export default function AbaPt({
       <Dialog open={!!ptExec} onOpenChange={(v) => !v && setPtExec(null)}>
         <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto border-slate-700 bg-slate-950">
           <DialogHeader>
-            <DialogTitle>PT {ptExec?.numero || ptExec?.id.slice(0, 6)}</DialogTitle>
+            <DialogTitle>
+              PT {ptExec?.codigo || ptExec?.numero || ptExec?.id.slice(0, 6)}
+            </DialogTitle>
             <DialogDescription>
-              {ptExec?.tipo} · {ptExec?.atividade} · até {dataBR(ptExec?.fim)}
+              {ptExec?.tipo} · {ptExec?.descricao} · {dataBR(ptExec?.data)}{' '}
+              {ptExec?.hora_inicio ? `· ${ptExec.hora_inicio}–${ptExec.hora_fim}` : ''}
             </DialogDescription>
           </DialogHeader>
           {ptExec && (
             <div className="space-y-4">
               <div className="rounded-lg border border-slate-700 p-3 text-sm text-slate-300">
                 <p>
-                  <strong>APR:</strong> {aprs.find((a) => a.id === ptExec.apr)?.codigo || '—'}
+                  <strong>APR:</strong> {codigoApr(ptExec)}
                 </p>
                 <p>
-                  <strong>Emitente:</strong> {ptExec.emitente || '—'}
+                  <strong>Emitente:</strong> {ptExec.emitente || '—'} ·{' '}
+                  <strong>Resp. equipe:</strong> {ptExec.responsavel_equipe || '—'}
                 </p>
                 <p>
-                  <strong>Status:</strong> {ptExec.status} · <strong>Expira:</strong>{' '}
-                  {dataBR(ptExec.fim)}
+                  <strong>Status:</strong> {ptExec.status} · <strong>Data:</strong>{' '}
+                  {dataBR(ptExec.data)}
                 </p>
-                <p className="mt-2 whitespace-pre-line text-xs text-slate-400">
-                  {ptExec.observacoes || ''}
-                </p>
+                {ptExec.fechamento_irregularidades && (
+                  <p className="mt-2 whitespace-pre-line text-xs text-amber-300">
+                    Irregularidades: {ptExec.fechamento_irregularidades}
+                  </p>
+                )}
               </div>
               {ptExec.status === 'Aberta' && (
                 <div className="rounded-lg border border-slate-700 p-3">
@@ -704,6 +735,28 @@ export default function AbaPt({
                   )}
                 </ul>
               </div>
+              <div>
+                <RotuloSst>Checklist do verso</RotuloSst>
+                <ul className="space-y-1 text-sm">
+                  {(ptExec.versos instanceof Array ? ptExec.versos : []).length === 0 && (
+                    <li className="text-slate-400">Sem checklist gravado.</li>
+                  )}
+                  {(ptExec.versos instanceof Array ? ptExec.versos : []).map((v, i) => (
+                    <li key={i} className="text-slate-200">
+                      <span
+                        className={cn(
+                          'mr-2 font-mono',
+                          v.resposta === 'S' ? 'text-emerald-400' : 'text-red-400',
+                        )}
+                      >
+                        {v.resposta}
+                      </span>
+                      <span className="mr-2 text-xs uppercase text-slate-500">{v.grupo}</span>
+                      {v.pergunta}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           )}
           <DialogFooter>
@@ -719,20 +772,27 @@ export default function AbaPt({
         <DialogContent className="max-w-lg border-slate-700 bg-slate-950">
           <DialogHeader>
             <DialogTitle>
-              {fechStatus === 'Fechada' ? 'Fechar' : 'Cancelar'} PT {ptFechar?.numero}
+              {fechStatus === 'Fechada' ? 'Fechar' : 'Cancelar'} PT{' '}
+              {ptFechar?.codigo || ptFechar?.numero}
             </DialogTitle>
             <DialogDescription>Motivo obrigatório — fica na trilha de auditoria.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div>
               <RotuloSst htmlFor="fech-motivo">Motivo *</RotuloSst>
-              <Textarea
-                id="fech-motivo"
-                className={inputSst}
-                rows={2}
-                value={fechMotivo}
-                onChange={(e) => setFechMotivo(e.target.value)}
-              />
+              <Select value={fechMotivo} onValueChange={setFechMotivo}>
+                <SelectTrigger id="fech-motivo" className={inputSst}>
+                  <SelectValue placeholder="Selecione…" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Conclusão">Conclusão</SelectItem>
+                  <SelectItem value="Expiração">Expiração</SelectItem>
+                  <SelectItem value="Cancelamento por condições adversas">
+                    Cancelamento por condições adversas
+                  </SelectItem>
+                  <SelectItem value="Irregularidades">Irregularidades</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <RotuloSst htmlFor="fech-irr">Irregularidades observadas</RotuloSst>
