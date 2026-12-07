@@ -2,6 +2,7 @@ import pb from '@/lib/pocketbase/client'
 
 // Alçadas de acesso por aba do app — modeladas na coleção `alcadas_abas`
 // (um registro por usuário, campo `alcadas` JSON, criada pela migração 0027).
+// Consulte os níveis em NIVEIS_ALCADA e use nivelEfetivo() nas telas.
 // Definir alçadas é exclusividade dos usuários MASTER (Marlon e Carla Martins).
 
 export type NivelAlcada = 'LER' | 'EDITAR' | 'MODIFICAR' | 'NAO_ACESSAR' | 'BLOQUEAR'
