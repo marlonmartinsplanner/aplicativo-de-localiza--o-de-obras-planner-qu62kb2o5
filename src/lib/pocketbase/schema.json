@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T00:18:09.422Z",
+  "generatedAt": "2026-12-07T00:56:35.866Z",
   "collections": [
     {
       "name": "users",
@@ -7273,6 +7273,673 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_sst_inspc_obra ON sst_inspecao_canteiro (obra, data)"]
+    },
+    {
+      "name": "sst_fase3_treinamentos",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "nr",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "modalidade",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["presencial", "ead", "distancia"]
+        },
+        {
+          "name": "cargaHoraria",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "periodicidadeMeses",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst3_trein_nome ON sst_fase3_treinamentos (nome)"]
+    },
+    {
+      "name": "sst_fase3_turmas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "treinamento",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sst_fase3_treinamentos"
+        },
+        {
+          "name": "inicio",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "fim",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "instrutor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "qualificacaoInstrutor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "respTecnico",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conteudo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "itens",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "concluida",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst3_turma_obra ON sst_fase3_turmas (obra, inicio)"]
+    },
+    {
+      "name": "sst_fase3_aso",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "colaborador",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sst_colaborador"
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["admissional", "periodico", "retorno", "mudanca_risco", "demissional"]
+        },
+        {
+          "name": "medico",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "crm",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "dataEmissao",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "validade",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resultado",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["apto", "apto_com_restricao", "inapto"]
+        },
+        {
+          "name": "aptidoes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "obs",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst3_aso_colab ON sst_fase3_aso (colaborador, dataEmissao)"]
+    },
+    {
+      "name": "sst_fase3_atestados",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "colaborador",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sst_colaborador"
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["atestado", "afastamento"]
+        },
+        {
+          "name": "inicio",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "fim",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "diasPerdidos",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cid",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "consentimento",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "obs",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst3_atest_colab ON sst_fase3_atestados (colaborador, inicio)"]
+    },
+    {
+      "name": "sst_fase3_ocorrencias",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "quase_acidente",
+            "incidente",
+            "acidente_sem_afastamento",
+            "acidente_com_afastamento",
+            "doenca_ocupacional"
+          ]
+        },
+        {
+          "name": "dataHora",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "local",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "envolvidos",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "testemunhas",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "parteCorpo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "agenteCausador",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fotos",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "porques",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cat",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "catData",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "catPrazo",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "acoes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinaturaHash",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinaturaDataUrl",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_sst3_ocor_obra ON sst_fase3_ocorrencias (obra, dataHora)"]
+    },
+    {
+      "name": "sst_fase3_cipa",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "ano",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "efetivos",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "suplentes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "totalTabela",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "eleicaoData",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "posseData",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "treinamentoData",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "membros",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reunioes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_sst3_cipa_obra ON sst_fase3_cipa (obra, ano)"]
+    },
+    {
+      "name": "sst_fase3_docs",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "documento",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "vencimento",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "arquivo",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "obs",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_sst3_doc_un ON sst_fase3_docs (obra, documento)"]
     }
   ]
 }
