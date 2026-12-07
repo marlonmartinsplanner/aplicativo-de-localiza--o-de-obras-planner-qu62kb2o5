@@ -1,8 +1,9 @@
 /** AbaSaude — Fase 3 SST: ASO (admissional, periódico, retorno ao trabalho,
  *  mudança de risco, demissional) com aptidões específicas e validade conforme
- *  PCMSO; atestados/afastamentos com período e CID (CID/laudo só para o perfil
- *  Saúde Ocupacional — o servidor zera o campo para os demais). Dados de saúde
- *  NUNCA em exportações (CSV/PDF). */
+ *  PCMSO; atestados/afastamentos com período e CID. O CID fica visível somente
+ *  para o perfil Saúde Ocupacional (o servidor zera o campo para os demais);
+ *  nunca aparece em exportações (CSV/PDF). Shape real da 0025:
+ *  tipo lowercase, dataEmissao, resultado lowercase, aptidoes boolean, diasPerdidos. */
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,6 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { toast } from '@/hooks/use-toast'
+import { usePerfis } from '@/hooks/usePerfis'
 import { listarObras } from '@/services/obras'
 import { listarColaboradoresSst } from '@/services/seguranca'
 import {
@@ -28,23 +30,30 @@ import {
   atualizarAtestado,
   removerAtestado,
   dataBR,
-  dataHoraBR,
   diasRestantes,
 } from '@/services/seguranca3'
 import type { Aso, AsoItemAptidao, Atestado, TipoAso, TipoAtestado } from '@/types/seguranca3'
 import type { ColaboradorSst } from '@/types/seguranca'
-import { CartaoEquip, Rotulo, inputCls, Carregando, Vazio, dataHoraBR as dhSst } from './uiSst'
-import { CabecalhoSst } from './CabecalhoSst'
+import { CartaoEquip, Rotulo, inputCls, Carregando, Vazio } from './uiSst'
 
-const TIPOS_ASO: TipoAso[] = [
-  'Admissional',
-  'Periódico',
-  'Retorno ao trabalho',
-  'Mudança de risco',
-  'Demissional',
+const TIPOS_ASO: { valor: TipoAso; rotulo: string }[] = [
+  { valor: 'admissional', rotulo: 'Admissional' },
+  { valor: 'periodico', rotulo: 'Periódico' },
+  { valor: 'retorno', rotulo: 'Retorno ao trabalho' },
+  { valor: 'mudanca_risco', rotulo: 'Mudança de risco' },
+  { valor: 'demissional', rotulo: 'Demissional' },
 ]
 
-const TIPOS_ATESTADO: TipoAtestado[] = ['Atestado simples', 'Afastamento (CIDs)', 'CAT']
+const TIPOS_ATESTADO: { valor: TipoAtestado; rotulo: string }[] = [
+  { valor: 'atestado', rotulo: 'Atestado' },
+  { valor: 'afastamento', rotulo: 'Afastamento' },
+]
+
+const RESULTADOS: { valor: Aso['resultado']; rotulo: string }[] = [
+  { valor: 'apto', rotulo: 'Apto' },
+  { valor: 'apto_com_restricao', rotulo: 'Apto com restrição' },
+  { valor: 'inapto', rotulo: 'Inapto' },
+]
 
 const APTIDOES: { campo: keyof AsoItemAptidao; rotulo: string }[] = [
   { campo: 'altura', rotulo: 'Trabalho em altura' },
@@ -53,31 +62,41 @@ const APTIDOES: { campo: keyof AsoItemAptidao; rotulo: string }[] = [
   { campo: 'maquinas', rotulo: 'Operação de máquinas' },
 ]
 
+const rotuloAso = (t: string) => TIPOS_ASO.find((x) => x.valor === t)?.rotulo || t
+const rotuloResultado = (r: string) => RESULTADOS.find((x) => x.valor === r)?.rotulo || r
+
 export default function AbaSaude() {
+  const { perfil } = usePerfis()
+  // Perfil Saúde Ocupacional: papel 'Segurança' OU 'RH' (mesma regra do hook sst3.pb.js),
+  // ou e-mail com marcação @saude / contendo "saúde".
+  const ehSaude = useMemo(() => {
+    const email = perfil?.email || ''
+    return perfil?.papel === 'Segurança' || perfil?.papel === 'RH' || /saude|saúde/i.test(email)
+  }, [perfil])
+
   const [asos, setAsos] = useState<Aso[]>([])
   const [atestados, setAtestados] = useState<Atestado[]>([])
   const [colabs, setColabs] = useState<ColaboradorSst[]>([])
   const [obras, setObras] = useState<{ id: string; nome: string }[]>([])
   const [carregando, setCarregando] = useState(true)
   const [obraFiltro, setObraFiltro] = useState('')
-  const [ehSaude, setEhSaude] = useState(false)
 
   // ---- ASO
   const [dlgAso, setDlgAso] = useState(false)
   const [editAsoId, setEditAsoId] = useState<string | null>(null)
   const [aObra, setAObra] = useState('')
   const [aColab, setAColab] = useState('')
-  const [aTipo, setATipo] = useState<TipoAso>('Periódico')
-  const [aData, setAData] = useState('')
+  const [aTipo, setATipo] = useState<TipoAso>('periodico')
+  const [aDataEmissao, setADataEmissao] = useState('')
   const [aValidade, setAValidade] = useState('')
   const [aMedico, setAMedico] = useState('')
   const [aCrm, setACrm] = useState('')
-  const [aResultado, setAResultado] = useState<Aso['resultado']>('Apto')
+  const [aResultado, setAResultado] = useState<Aso['resultado']>('apto')
   const [aAptidoes, setAAptidoes] = useState<AsoItemAptidao>({
-    altura: 'apto',
-    confinado: 'apto',
-    eletricidade: 'apto',
-    maquinas: 'apto',
+    altura: true,
+    confinado: true,
+    eletricidade: true,
+    maquinas: true,
   })
   const [aObs, setAObs] = useState('')
 
@@ -86,12 +105,12 @@ export default function AbaSaude() {
   const [editAtestId, setEditAtestId] = useState<string | null>(null)
   const [atObra, setAtObra] = useState('')
   const [atColab, setAtColab] = useState('')
-  const [atTipo, setAtTipo] = useState<TipoAtestado>('Atestado simples')
+  const [atTipo, setAtTipo] = useState<TipoAtestado>('atestado')
   const [atInicio, setAtInicio] = useState('')
   const [atFim, setAtFim] = useState('')
   const [atDias, setAtDias] = useState(0)
   const [atCid, setAtCid] = useState('')
-  const [atLaudo, setAtLaudo] = useState('')
+  const [atConsentimento, setAtConsentimento] = useState(false)
 
   useEffect(() => {
     void (async () => {
@@ -121,16 +140,23 @@ export default function AbaSaude() {
 
   const nomeDe = (id: string) => colabs.find((c) => c.id === id)?.nome || '—'
 
+  const aptidoesVazias = (): AsoItemAptidao => ({
+    altura: true,
+    confinado: true,
+    eletricidade: true,
+    maquinas: true,
+  })
+
   async function salvarAso() {
-    if (!aObra || !aColab || !aData) {
-      toast({ title: 'Informe obra, colaborador e data do ASO', variant: 'destructive' })
+    if (!aObra || !aColab || !aDataEmissao) {
+      toast({ title: 'Informe obra, colaborador e data de emissão do ASO', variant: 'destructive' })
       return
     }
     const dados = {
       obra: aObra,
       colaborador: aColab,
       tipo: aTipo,
-      data: aData,
+      dataEmissao: aDataEmissao,
       validade: aValidade,
       medico: aMedico.trim(),
       crm: aCrm.trim(),
@@ -143,8 +169,7 @@ export default function AbaSaude() {
       else await criarAso(dados)
       toast({ title: editAsoId ? 'ASO atualizado' : 'ASO registrado' })
       setDlgAso(false)
-      const as = await listarAsos()
-      setAsos(as)
+      setAsos(await listarAsos())
     } catch (e) {
       toast({
         title: 'Erro ao salvar ASO',
@@ -159,27 +184,25 @@ export default function AbaSaude() {
       toast({ title: 'Informe obra, colaborador e data de início', variant: 'destructive' })
       return
     }
-    if (ehSaude && (atTipo === 'Afastamento (CIDs)' || atTipo === 'CAT') && !atCid.trim()) {
-      toast({ title: 'Informe o CID', variant: 'destructive' })
-      return
-    }
-    const dados = {
-      obra: atObra,
-      colaborador: atColab,
-      tipo: atTipo,
-      inicio: atInicio,
-      fim: atFim || atInicio,
-      diasAfastado: atDias,
-      cid: ehSaude ? atCid.trim() : '',
-      laudo: ehSaude ? atLaudo.trim() : '',
-    }
+    // CID só é enviado quando o usuário tem o perfil Saúde Ocupacional (o servidor
+    // também zera o campo para os demais — dupla barreira).
+    const cid = ehSaude ? atCid.trim() : ''
     try {
+      const dados = {
+        obra: atObra,
+        colaborador: atColab,
+        tipo: atTipo,
+        inicio: atInicio,
+        fim: atFim || atInicio,
+        diasPerdidos: atDias,
+        cid,
+        consentimento: ehSaude ? atConsentimento : false,
+      }
       if (editAtestId) await atualizarAtestado(editAtestId, dados)
       else await criarAtestado(dados)
       toast({ title: editAtestId ? 'Atestado atualizado' : 'Atestado registrado' })
       setDlgAtest(false)
-      const ats = await listarAtestados()
-      setAtestados(ats)
+      setAtestados(await listarAtestados())
     } catch (e) {
       toast({
         title: 'Erro ao salvar atestado',
@@ -193,30 +216,31 @@ export default function AbaSaude() {
     setEditAsoId(null)
     setAObra(obras[0]?.id || '')
     setAColab('')
-    setATipo('Periódico')
-    setAData('')
+    setATipo('periodico')
+    setADataEmissao('')
     setAValidade('')
     setAMedico('')
     setACrm('')
-    setAResultado('Apto')
-    setAAptidoes({ altura: 'apto', confinado: 'apto', eletricidade: 'apto', maquinas: 'apto' })
+    setAResultado('apto')
+    setAAptidoes(aptidoesVazias())
     setAObs('')
     setDlgAso(true)
   }
+
   function abrirEdicaoAso(a: Aso) {
     setEditAsoId(a.id)
-    setAObra(typeof a.obra === 'object' ? a.obra?.id || '' : a.obra)
+    setAObra(typeof a.obra === 'object' ? a.obra?.id || '' : a.obra || '')
     setAColab(typeof a.colaborador === 'object' ? a.colaborador?.id || '' : a.colaborador)
     setATipo(a.tipo)
-    setAData(a.data?.slice(0, 10) || '')
+    setADataEmissao(a.dataEmissao?.slice(0, 10) || '')
     setAValidade(a.validade?.slice(0, 10) || '')
     setAMedico(a.medico || '')
     setACrm(a.crm || '')
     setAResultado(a.resultado)
     setAAptidoes(
-      typeof a.aptidoes === 'object' && a.aptidoes
+      typeof a.aptidoes === 'object' && a.aptidoes !== null
         ? (a.aptidoes as AsoItemAptidao)
-        : { altura: 'apto', confinado: 'apto', eletricidade: 'apto', maquinas: 'apto' },
+        : aptidoesVazias(),
     )
     setAObs(a.obs || '')
     setDlgAso(true)
@@ -226,24 +250,25 @@ export default function AbaSaude() {
     setEditAtestId(null)
     setAtObra(obras[0]?.id || '')
     setAtColab('')
-    setAtTipo('Atestado simples')
+    setAtTipo('atestado')
     setAtInicio('')
     setAtFim('')
     setAtDias(0)
     setAtCid('')
-    setAtLaudo('')
+    setAtConsentimento(false)
     setDlgAtest(true)
   }
+
   function abrirEdicaoAtest(a: Atestado) {
     setEditAtestId(a.id)
-    setAtObra(typeof a.obra === 'object' ? a.obra?.id || '' : a.obra)
+    setAtObra(typeof a.obra === 'object' ? a.obra?.id || '' : a.obra || '')
     setAtColab(typeof a.colaborador === 'object' ? a.colaborador?.id || '' : a.colaborador)
     setAtTipo(a.tipo)
     setAtInicio(a.inicio?.slice(0, 10) || '')
     setAtFim(a.fim?.slice(0, 10) || '')
-    setAtDias(a.diasAfastado || 0)
+    setAtDias(a.diasPerdidos || 0)
     setAtCid(a.cid || '')
-    setAtLaudo(a.laudo || '')
+    setAtConsentimento(!!a.consentimento)
     setDlgAtest(true)
   }
 
@@ -293,7 +318,7 @@ export default function AbaSaude() {
                 <tr className="border-b text-left text-slate-600">
                   <th className="py-1.5">Colaborador</th>
                   <th>Tipo</th>
-                  <th>Data</th>
+                  <th>Emissão</th>
                   <th>Validade</th>
                   <th>Resultado</th>
                   <th>Aptidões</th>
@@ -313,8 +338,8 @@ export default function AbaSaude() {
                   return (
                     <tr key={a.id} className="border-b border-slate-100">
                       <td className="py-1.5 font-medium text-slate-800">{nomeDe(colabId || '')}</td>
-                      <td>{a.tipo}</td>
-                      <td>{dataBR(a.data)}</td>
+                      <td>{rotuloAso(a.tipo)}</td>
+                      <td>{dataBR(a.dataEmissao)}</td>
                       <td>
                         {valid ? dataBR(valid) : '—'}
                         {dias !== null && (
@@ -336,19 +361,19 @@ export default function AbaSaude() {
                         <span
                           className={
                             'rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
-                            (a.resultado === 'Apto'
+                            (a.resultado === 'apto'
                               ? 'bg-green-100 text-green-800'
-                              : a.resultado === 'Inapto'
+                              : a.resultado === 'inapto'
                                 ? 'bg-red-100 text-red-800'
                                 : 'bg-amber-100 text-amber-800')
                           }
                         >
-                          {a.resultado}
+                          {rotuloResultado(a.resultado)}
                         </span>
                       </td>
                       <td className="text-[11px] text-slate-600">
                         {APTIDOES.map(({ campo, rotulo }) =>
-                          ap[campo] && ap[campo] !== 'apto' ? `${rotulo}: ${ap[campo]}` : null,
+                          ap[campo] === false ? `${rotulo}: inapto` : null,
                         )
                           .filter(Boolean)
                           .join(' · ') || 'Todas aptas'}
@@ -405,9 +430,8 @@ export default function AbaSaude() {
                   <th className="py-1.5">Colaborador</th>
                   <th>Tipo</th>
                   <th>Período</th>
-                  <th>Dias</th>
+                  <th>Dias perdidos</th>
                   {ehSaude && <th>CID</th>}
-                  {ehSaude && <th>Laudo</th>}
                   <th></th>
                 </tr>
               </thead>
@@ -418,16 +442,15 @@ export default function AbaSaude() {
                   return (
                     <tr key={a.id} className="border-b border-slate-100">
                       <td className="py-1.5 font-medium text-slate-800">{nomeDe(colabId || '')}</td>
-                      <td>{a.tipo}</td>
+                      <td>{a.tipo === 'afastamento' ? 'Afastamento' : 'Atestado'}</td>
                       <td>
                         {dataBR(a.inicio)}
                         {a.fim && a.fim !== a.inicio ? ` a ${dataBR(a.fim)}` : ''}
                       </td>
-                      <td>{a.diasAfastado || '—'}</td>
+                      <td>{a.diasPerdidos ?? '—'}</td>
+                      {/* CID renderizado só com o perfil Saúde Ocupacional; para os demais
+                          o servidor também não envia o campo. */}
                       {ehSaude && <td>{a.cid || '—'}</td>}
-                      {ehSaude && (
-                        <td className="max-w-[220px] truncate text-slate-600">{a.laudo || '—'}</td>
-                      )}
                       <td className="text-right">
                         <Button size="sm" variant="ghost" onClick={() => abrirEdicaoAtest(a)}>
                           Editar
@@ -462,7 +485,7 @@ export default function AbaSaude() {
             </table>
             {!ehSaude && (
               <p className="mt-2 text-[11px] text-slate-500">
-                CID e laudo ficam visíveis somente para o perfil Saúde Ocupacional (ocultados pelo
+                O CID fica visível somente para o perfil Saúde Ocupacional (ocultado também pelo
                 servidor).
               </p>
             )}
@@ -526,20 +549,20 @@ export default function AbaSaude() {
                   onChange={(e) => setATipo(e.target.value as TipoAso)}
                 >
                   {TIPOS_ASO.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
+                    <option key={t.valor} value={t.valor}>
+                      {t.rotulo}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <Rotulo htmlFor="aso-data">Data</Rotulo>
+                <Rotulo htmlFor="aso-data">Data de emissão</Rotulo>
                 <Input
                   id="aso-data"
                   type="date"
                   className={inputCls}
-                  value={aData}
-                  onChange={(e) => setAData(e.target.value)}
+                  value={aDataEmissao}
+                  onChange={(e) => setADataEmissao(e.target.value)}
                 />
               </div>
             </div>
@@ -563,9 +586,11 @@ export default function AbaSaude() {
                   value={aResultado}
                   onChange={(e) => setAResultado(e.target.value as Aso['resultado'])}
                 >
-                  <option value="Apto">Apto</option>
-                  <option value="Apto com restrições">Apto com restrições</option>
-                  <option value="Inapto">Inapto</option>
+                  {RESULTADOS.map((r) => (
+                    <option key={r.valor} value={r.valor}>
+                      {r.rotulo}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -573,26 +598,24 @@ export default function AbaSaude() {
               <Rotulo>Aptidões específicas</Rotulo>
               <div className="grid grid-cols-2 gap-2">
                 {APTIDOES.map(({ campo, rotulo }) => (
-                  <div key={campo} className="flex items-center gap-1.5">
-                    <span className="min-w-[130px] text-xs text-slate-600">{rotulo}</span>
-                    <select
-                      aria-label={`Aptidão ${rotulo}`}
-                      className={inputCls + ' w-auto'}
-                      value={aAptidoes[campo]}
-                      onChange={(e) =>
-                        setAAptidoes((p) => ({
-                          ...p,
-                          [campo]: e.target.value as AsoItemAptidao[typeof campo],
-                        }))
-                      }
+                  <div key={campo} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`aso-ap-${campo}`}
+                      checked={aAptidoes[campo]}
+                      onCheckedChange={(v) => setAAptidoes((p) => ({ ...p, [campo]: v === true }))}
+                    />
+                    <label
+                      htmlFor={`aso-ap-${campo}`}
+                      className="cursor-pointer text-xs text-slate-700"
                     >
-                      <option value="apto">Apto</option>
-                      <option value="inapto">Inapto</option>
-                      <option value="nao_se_aplica">Não se aplica</option>
-                    </select>
+                      {rotulo}
+                    </label>
                   </div>
                 ))}
               </div>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Desmarque as atividades para as quais o colaborador está inapto neste ASO.
+              </p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -690,8 +713,8 @@ export default function AbaSaude() {
                   onChange={(e) => setAtTipo(e.target.value as TipoAtestado)}
                 >
                   {TIPOS_ATESTADO.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
+                    <option key={t.valor} value={t.valor}>
+                      {t.rotulo}
                     </option>
                   ))}
                 </select>
@@ -719,7 +742,7 @@ export default function AbaSaude() {
                 />
               </div>
               <div>
-                <Rotulo htmlFor="at-dias">Dias afastado</Rotulo>
+                <Rotulo htmlFor="at-dias">Dias perdidos</Rotulo>
                 <Input
                   id="at-dias"
                   type="number"
@@ -733,7 +756,7 @@ export default function AbaSaude() {
             {ehSaude && (
               <>
                 <div>
-                  <Rotulo htmlFor="at-cid">CID</Rotulo>
+                  <Rotulo htmlFor="at-cid">CID (só com o perfil Saúde Ocupacional)</Rotulo>
                   <Input
                     id="at-cid"
                     className={inputCls}
@@ -741,15 +764,15 @@ export default function AbaSaude() {
                     onChange={(e) => setAtCid(e.target.value)}
                   />
                 </div>
-                <div>
-                  <Rotulo htmlFor="at-laudo">Laudo</Rotulo>
-                  <Textarea
-                    id="at-laudo"
-                    className={inputCls}
-                    rows={3}
-                    value={atLaudo}
-                    onChange={(e) => setAtLaudo(e.target.value)}
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="at-consent"
+                    checked={atConsentimento}
+                    onCheckedChange={(v) => setAtConsentimento(v === true)}
                   />
+                  <label htmlFor="at-consent" className="cursor-pointer text-xs text-slate-700">
+                    Colaborador autoriza o registro do CID (consentimento)
+                  </label>
                 </div>
               </>
             )}

@@ -1,10 +1,8 @@
-// Página "Segurança do Trabalho (SST)" — FASES 1 + 2.
-// Fase 1: Colaboradores, Efetivo, EPI, DDS, Parâmetros.
-// Fase 2 (controle de risco): APR → OS → PT → Inspeções de canteiro, entre DDS e Parâmetros.
+/** Módulo Segurança do Trabalho (SST) — 15 sub-abas (Fases 1 a 3). */
 import { useState } from 'react'
 import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
 import { Navbar } from '@/components/Navbar'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { AZUL_SST } from '@/components/seguranca/uiSst'
 import AbaColaboradores from '@/components/seguranca/AbaColaboradores'
 import AbaEfetivo from '@/components/seguranca/AbaEfetivo'
 import AbaEpi from '@/components/seguranca/AbaEpi'
@@ -13,61 +11,66 @@ import AbaApr from '@/components/seguranca/AbaApr'
 import AbaOs from '@/components/seguranca/AbaOs'
 import AbaPt from '@/components/seguranca/AbaPt'
 import AbaInspecoes from '@/components/seguranca/AbaInspecoes'
+import AbaTreinamentos from '@/components/seguranca/AbaTreinamentos'
+import AbaSaude from '@/components/seguranca/AbaSaude'
+import AbaOcorrencias from '@/components/seguranca/AbaOcorrencias'
+import AbaCipa from '@/components/seguranca/AbaCipa'
+import AbaDocumentos from '@/components/seguranca/AbaDocumentos'
+import AbaPainelSst from '@/components/seguranca/AbaPainelSst'
 import AbaParametrosNormativos from '@/components/seguranca/AbaParametrosNormativos'
 
-const SUB_ABAS = [
-  { id: 'colaboradores', rotulo: 'Colaboradores' },
-  { id: 'efetivo', rotulo: 'Efetivo' },
-  { id: 'epi', rotulo: 'EPI' },
-  { id: 'dds', rotulo: 'DDS' },
-  { id: 'apr', rotulo: 'APR' },
-  { id: 'os', rotulo: 'OS' },
-  { id: 'pt', rotulo: 'PT' },
-  { id: 'inspecoes', rotulo: 'Inspeções' },
-  { id: 'parametros', rotulo: 'Parâmetros' },
+const ABAS = [
+  { id: 'colaboradores', rotulo: 'Colaboradores', componente: AbaColaboradores },
+  { id: 'efetivo', rotulo: 'Efetivo', componente: AbaEfetivo },
+  { id: 'epi', rotulo: 'EPI', componente: AbaEpi },
+  { id: 'dds', rotulo: 'DDS', componente: AbaDds },
+  { id: 'apr', rotulo: 'APR', componente: AbaApr },
+  { id: 'os', rotulo: 'OS', componente: AbaOs },
+  { id: 'pt', rotulo: 'PT', componente: AbaPt },
+  { id: 'inspecoes', rotulo: 'Inspeções', componente: AbaInspecoes },
+  { id: 'treinamentos', rotulo: 'Treinamentos', componente: AbaTreinamentos },
+  { id: 'saude', rotulo: 'Saúde', componente: AbaSaude },
+  { id: 'ocorrencias', rotulo: 'Ocorrências', componente: AbaOcorrencias },
+  { id: 'cipa', rotulo: 'CIPA', componente: AbaCipa },
+  { id: 'documentos', rotulo: 'Documentos', componente: AbaDocumentos },
+  { id: 'painel', rotulo: 'Painel', componente: AbaPainelSst },
+  { id: 'parametros', rotulo: 'Parâmetros', componente: AbaParametrosNormativos },
 ] as const
 
-type SubAba = (typeof SUB_ABAS)[number]['id']
+type IdAba = (typeof ABAS)[number]['id']
 
 export default function Seguranca() {
-  const [subAba, setSubAba] = useState<SubAba>('colaboradores')
+  const [aba, setAba] = useState<IdAba>('colaboradores')
+  const Ativa = ABAS.find((a) => a.id === aba)?.componente || AbaColaboradores
 
   return (
     <div className="relative min-h-dvh">
       <ArteFundoPlanner />
       <Navbar />
-      <main className="relative mx-auto w-full max-w-7xl px-4 pb-10 pt-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-bold text-slate-900">Segurança do Trabalho</h1>
-          <p className="text-sm text-slate-600">
-            Prontuário de SST, efetivo diário, EPI com controle de CA, DDS diário, APR/OS/PT,
-            inspeções de canteiro e parâmetros normativos
-          </p>
+      <main className="relative mx-auto w-full max-w-7xl px-4 pb-10 pt-6 space-y-3">
+        <h1 className="text-2xl font-bold text-slate-900">Segurança do Trabalho</h1>
+        <div
+          className="flex flex-wrap gap-1.5"
+          role="tablist"
+          aria-label="Seções da Segurança do Trabalho"
+        >
+          {ABAS.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => setAba(a.id)}
+              className={
+                'rounded-full px-3 py-1 text-sm font-medium transition-colors ' +
+                (aba === a.id ? 'text-white shadow' : 'bg-white/80 text-slate-700 hover:bg-white')
+              }
+              style={aba === a.id ? { backgroundColor: AZUL_SST } : undefined}
+              aria-current={aba === a.id ? 'page' : undefined}
+            >
+              {a.rotulo}
+            </button>
+          ))}
         </div>
-
-        <Tabs value={subAba} onValueChange={(v) => setSubAba(v as SubAba)} className="space-y-4">
-          <TabsList className="flex w-full flex-wrap gap-1 bg-white/90">
-            {SUB_ABAS.map((s) => (
-              <TabsTrigger
-                key={s.id}
-                value={s.id}
-                className="data-[state=active]:bg-[#2196d3] data-[state=active]:text-white"
-              >
-                {s.rotulo}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-
-        {subAba === 'colaboradores' && <AbaColaboradores />}
-        {subAba === 'efetivo' && <AbaEfetivo />}
-        {subAba === 'epi' && <AbaEpi />}
-        {subAba === 'dds' && <AbaDds />}
-        {subAba === 'apr' && <AbaApr />}
-        {subAba === 'os' && <AbaOs />}
-        {subAba === 'pt' && <AbaPt />}
-        {subAba === 'inspecoes' && <AbaInspecoes />}
-        {subAba === 'parametros' && <AbaParametrosNormativos />}
+        <Ativa />
       </main>
     </div>
   )
