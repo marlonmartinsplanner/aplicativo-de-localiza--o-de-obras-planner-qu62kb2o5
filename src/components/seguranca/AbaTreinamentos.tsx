@@ -248,7 +248,7 @@ export default function AbaTreinamentos() {
     [turmas, obraFiltro],
   )
 
-  if (carregando) return <Carregando rotulo="Carregando treinamentos…" />
+  if (carregando) return <Carregando />
 
   return (
     <div className="space-y-4">
