@@ -206,9 +206,7 @@ export default function AbaTreinamentos() {
       ...p,
       { colaborador: c.id, nome: c.nome, status: 'presente', resultado: '' },
     ])
-    é
   }
-
   async function salvarTurma() {
     if (!tObra || !tTreinId || !tInicio) {
       toast({ title: 'Informe obra, treinamento e data de início', variant: 'destructive' })
