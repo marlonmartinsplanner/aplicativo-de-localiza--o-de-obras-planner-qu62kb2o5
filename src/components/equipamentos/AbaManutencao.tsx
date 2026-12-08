@@ -1,5 +1,7 @@
 // Sub-aba Manutenção — planos preventivos (tempo/horas/km), ordens de serviço
 // preventivas/corretivas. Preventiva vencida bloqueia o ativo e gera OS.
+// Novo plano e execução/conclusão de OS usam os diálogos completos
+// (DialogPlanoManutencao e DialogOS).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -9,16 +11,12 @@ import {
   Carregando,
   Vazio,
   dataHoraBR,
-  moedaBR,
   numeroBR,
 } from '@/components/equipamentos/uiEquip'
 import {
   listarPlanos,
-  criarPlano,
-  atualizarPlano,
   listarOS,
   criarOS,
-  atualizarOS,
   listarAtivos,
   atualizarAtivo,
   registrarEvento,
@@ -26,6 +24,8 @@ import {
 } from '@/services/equipamentos'
 import { preventivaVencida } from '@/utils/regrasEquipamentos'
 import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
+import { DialogPlanoManutencao } from '@/components/equipamentos/DialogPlanoManutencao'
+import { DialogOS } from '@/components/equipamentos/DialogOS'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 
@@ -37,17 +37,12 @@ export function AbaManutencao() {
   const [ativos, setAtivos] = useState<Ativo[]>([])
   const [carregando, setCarregando] = useState(true)
   const [processando, setProcessando] = useState(false)
+  const [dialogPlano, setDialogPlano] = useState(false)
+  const [osSelecionada, setOsSelecionada] = useState<OrdemServico | null>(null)
+  const [filtroParado, setFiltroParado] = useState(false)
 
-  // form novo plano
-  const [planoAtivo, setPlanoAtivo] = useState('')
-  const [nomePlano, setNomePlano] = useState('')
-  const [porTempo, setPorTempo] = useState('')
-  const [porHoras, setPorHoras] = useState('')
-  const [porKm, setPorKm] = useState('')
-
-  // form nova OS
+  // form nova OS corretiva
   const [osAtivo, setOsAtivo] = useState('')
-  const [osTipo, setOsTipo] = useState<'Preventiva' | 'Corretiva'>('Corretiva')
   const [osProblema, setOsProblema] = useState('')
   const [osParado, setOsParado] = useState(false)
 
@@ -102,43 +97,6 @@ export function AbaManutencao() {
       }),
     [planos, os, ativos],
   )
-
-  async function criarPlanoNovo() {
-    if (!planoAtivo || !nomePlano.trim()) {
-      toast({ title: 'Informe o ativo e o nome do plano.', variant: 'destructive' })
-      return
-    }
-    if (!porTempo && !porHoras && !porKm) {
-      toast({ title: 'Informe ao menos um critério (dias, horas ou km).', variant: 'destructive' })
-      return
-    }
-    setProcessando(true)
-    try {
-      await criarPlano({
-        nome: nomePlano,
-        ativo: planoAtivo,
-        por_tempo_dias: porTempo ? Number(porTempo) : null,
-        por_horas: porHoras ? Number(porHoras) : null,
-        por_km: porKm ? Number(porKm) : null,
-        ativo_plano: true,
-        criado_por: usuario?.id || '',
-      })
-      toast({ title: 'Plano preventivo criado.' })
-      setNomePlano('')
-      setPorTempo('')
-      setPorHoras('')
-      setPorKm('')
-      recarregar()
-    } catch (e) {
-      toast({
-        title: 'Erro ao criar plano.',
-        description: (e as Error).message,
-        variant: 'destructive',
-      })
-    } finally {
-      setProcessando(false)
-    }
-  }
 
   async function gerarOSPreventiva(info: {
     plano: PlanoManutencao
@@ -227,48 +185,22 @@ export function AbaManutencao() {
     }
   }
 
-  async function concluirOS(o: OrdemServico) {
-    setProcessando(true)
-    try {
-      await atualizarOS(o.id, { status: 'Concluída', concluida_em: agoraISO() })
-      // Conclusão de preventiva reativa o ativo (se não houver outro bloqueio)
-      if (o.tipo === 'Preventiva') {
-        await atualizarAtivo(o.ativo, {
-          status: 'Disponível',
-          bloqueado: false,
-          motivo_bloqueio: '',
-        })
-        await registrarEvento({
-          ativo: o.ativo,
-          tipo: 'Desbloqueio',
-          de: 'Bloqueado',
-          para: 'Disponível',
-          detalhe: `Preventiva ${o.numero} concluída`,
-          usuario: usuario?.name || '—',
-        })
-      }
-      toast({ title: `OS ${o.numero} concluída.` })
-      recarregar()
-    } catch (e) {
-      toast({
-        title: 'Erro ao concluir OS.',
-        description: (e as Error).message,
-        variant: 'destructive',
-      })
-    } finally {
-      setProcessando(false)
-    }
-  }
-
   if (carregando) return <Carregando />
 
-  const osAbertas = os.filter((o) => o.status === 'Aberta' || o.status === 'Em execução')
+  const osAbertas = os
+    .filter((o) => o.status === 'Aberta' || o.status === 'Em execução')
+    .filter((o) => (filtroParado ? o.ativo_parado || !!o.parado_de : true))
 
   return (
     <div className="space-y-6">
       {/* Planos preventivos */}
       <section>
-        <h2 className="mb-2 font-semibold text-slate-800">Planos preventivos ({planos.length})</h2>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-slate-800">Planos preventivos ({planos.length})</h2>
+          <Button className="min-h-11" onClick={() => setDialogPlano(true)}>
+            Novo plano
+          </Button>
+        </div>
         {planos.length === 0 ? (
           <Vazio>Nenhum plano cadastrado.</Vazio>
         ) : (
@@ -324,9 +256,20 @@ export function AbaManutencao() {
 
       {/* Ordens de serviço */}
       <section>
-        <h2 className="mb-2 font-semibold text-slate-800">
-          Ordens de serviço abertas ({osAbertas.length})
-        </h2>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-slate-800">
+            Ordens de serviço abertas ({osAbertas.length})
+          </h2>
+          <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+            <input
+              type="checkbox"
+              checked={filtroParado}
+              onChange={(e) => setFiltroParado(e.target.checked)}
+              className="h-4 w-4"
+            />
+            Somente ativo parado
+          </label>
+        </div>
         {osAbertas.length === 0 ? (
           <Vazio>Nenhuma OS aberta.</Vazio>
         ) : (
@@ -356,17 +299,17 @@ export function AbaManutencao() {
                   <p className="text-slate-600">{o.problema}</p>
                   <p className="text-[11px] text-slate-500">
                     aberta em {dataHoraBR(o.aberta_em)}
-                    {o.parado_de ? ' · ativo PARADO' : ''}
+                    {o.parado_de || o.ativo_parado ? ' · ativo PARADO' : ''}
                   </p>
                   <div className="mt-1.5">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="min-h-9"
+                      className="min-h-11"
                       disabled={processando}
-                      onClick={() => concluirOS(o)}
+                      onClick={() => setOsSelecionada(o)}
                     >
-                      Concluir
+                      Abrir OS / Concluir
                     </Button>
                   </div>
                 </li>
@@ -376,135 +319,74 @@ export function AbaManutencao() {
         )}
       </section>
 
-      {/* Formulários */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <CartaoEquip>
-          <h3 className="mb-3 font-semibold text-slate-800">Novo plano preventivo</h3>
-          <div className="space-y-3">
-            <div>
-              <Rotulo htmlFor="plano-ativo">Ativo</Rotulo>
-              <select
-                id="plano-ativo"
-                className={inputCls}
-                value={planoAtivo}
-                onChange={(e) => setPlanoAtivo(e.target.value)}
-              >
-                <option value="">Selecione…</option>
-                {ativos
-                  .filter((a) => a.classe !== 'A')
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.codigo_caf} — {a.descricao}
-                    </option>
-                  ))}
-              </select>
-            </div>
-            <div>
-              <Rotulo htmlFor="plano-nome">Nome do plano</Rotulo>
-              <input
-                id="plano-nome"
-                className={inputCls}
-                value={nomePlano}
-                onChange={(e) => setNomePlano(e.target.value)}
-                placeholder="Ex.: Troca de óleo 250h"
-                autoComplete="off"
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <Rotulo htmlFor="plano-dias">Dias</Rotulo>
-                <input
-                  id="plano-dias"
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  className={inputCls}
-                  value={porTempo}
-                  onChange={(e) => setPorTempo(e.target.value)}
-                />
-              </div>
-              <div>
-                <Rotulo htmlFor="plano-horas">Horas</Rotulo>
-                <input
-                  id="plano-horas"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.1"
-                  className={inputCls}
-                  value={porHoras}
-                  onChange={(e) => setPorHoras(e.target.value)}
-                />
-              </div>
-              <div>
-                <Rotulo htmlFor="plano-km">Km</Rotulo>
-                <input
-                  id="plano-km"
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  className={inputCls}
-                  value={porKm}
-                  onChange={(e) => setPorKm(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="flex justify-end">
-              <Button className="min-h-11" disabled={processando} onClick={criarPlanoNovo}>
-                Criar plano
-              </Button>
-            </div>
+      {/* Abrir OS corretiva */}
+      <CartaoEquip>
+        <h3 className="mb-3 font-semibold text-slate-800">Abrir OS corretiva</h3>
+        <div className="grid gap-3 md:grid-cols-2">
+          <div>
+            <Rotulo htmlFor="os-ativo">Ativo</Rotulo>
+            <select
+              id="os-ativo"
+              className={inputCls}
+              value={osAtivo}
+              onChange={(e) => setOsAtivo(e.target.value)}
+            >
+              <option value="">Selecione…</option>
+              {ativos
+                .filter((a) => a.classe !== 'A')
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.codigo_caf} — {a.descricao}
+                  </option>
+                ))}
+            </select>
           </div>
-        </CartaoEquip>
+          <div>
+            <Rotulo htmlFor="os-problema">Problema relatado</Rotulo>
+            <textarea
+              id="os-problema"
+              className={inputCls}
+              rows={2}
+              value={osProblema}
+              onChange={(e) => setOsProblema(e.target.value)}
+            />
+          </div>
+        </div>
+        <label className="mt-2 flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={osParado}
+            onChange={(e) => setOsParado(e.target.checked)}
+            className="h-4 w-4"
+          />
+          Ativo parado (bloqueia o ativo até a conclusão)
+        </label>
+        <div className="mt-3 flex justify-end">
+          <Button className="min-h-11" disabled={processando} onClick={abrirOSCorretiva}>
+            Abrir OS
+          </Button>
+        </div>
+      </CartaoEquip>
 
-        <CartaoEquip>
-          <h3 className="mb-3 font-semibold text-slate-800">Abrir OS corretiva</h3>
-          <div className="space-y-3">
-            <div>
-              <Rotulo htmlFor="os-ativo">Ativo</Rotulo>
-              <select
-                id="os-ativo"
-                className={inputCls}
-                value={osAtivo}
-                onChange={(e) => setOsAtivo(e.target.value)}
-              >
-                <option value="">Selecione…</option>
-                {ativos
-                  .filter((a) => a.classe !== 'A')
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.codigo_caf} — {a.descricao}
-                    </option>
-                  ))}
-              </select>
-            </div>
-            <div>
-              <Rotulo htmlFor="os-problema">Problema relatado</Rotulo>
-              <textarea
-                id="os-problema"
-                className={inputCls}
-                rows={2}
-                value={osProblema}
-                onChange={(e) => setOsProblema(e.target.value)}
-              />
-            </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={osParado}
-                onChange={(e) => setOsParado(e.target.checked)}
-                className="h-4 w-4"
-              />
-              Ativo parado (bloqueia o ativo até a conclusão)
-            </label>
-            <div className="flex justify-end">
-              <Button className="min-h-11" disabled={processando} onClick={abrirOSCorretiva}>
-                Abrir OS
-              </Button>
-            </div>
-          </div>
-        </CartaoEquip>
-      </div>
+      {/* Diálogo completo do plano de manutenção */}
+      <DialogPlanoManutencao
+        aberto={dialogPlano}
+        onFechar={() => setDialogPlano(false)}
+        aoGravar={recarregar}
+        ativos={ativos}
+      />
+
+      {/* Diálogo completo da OS (execução, fotos, histórico, orçamento) */}
+      {osSelecionada && (
+        <DialogOS
+          os={osSelecionada}
+          ativo={ativos.find((a) => a.id === osSelecionada.ativo)}
+          historico={os.filter((x) => x.ativo === osSelecionada.ativo)}
+          aberto={!!osSelecionada}
+          onFechar={() => setOsSelecionada(null)}
+          aoGravar={recarregar}
+        />
+      )}
     </div>
   )
 }

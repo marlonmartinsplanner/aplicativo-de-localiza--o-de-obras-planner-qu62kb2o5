@@ -100,7 +100,7 @@ export function DialogContratoLocacao({
   inicial: FormContrato
   ativos: Ativo[]
   obras: { id: string; nome: string }[]
-  aoSalvar: () => void
+  aoSalvar: (dados: FormContrato) => void
   salvando?: boolean
   erro?: string | null
 }) {
@@ -155,8 +155,7 @@ export function DialogContratoLocacao({
                 <option value="">— Não vinculado —</option>
                 {ativos.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.codigo ? `${a.codigo} — ` : ''}
-                    {a.nome}
+                    {a.codigo_caf} — {a.descricao}
                   </option>
                 ))}
               </select>
@@ -348,7 +347,7 @@ export function DialogContratoLocacao({
             Cancelar
           </Button>
           <Button
-            onClick={aoSalvar}
+            onClick={() => aoSalvar(f)}
             disabled={salvando}
             className="bg-[#2196d3] text-white hover:bg-[#1b83bb]"
           >
