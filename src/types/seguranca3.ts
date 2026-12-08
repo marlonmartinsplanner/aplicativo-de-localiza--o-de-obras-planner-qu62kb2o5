@@ -6,7 +6,7 @@ export interface Treinamento {
   obra: string | { id: string; nome: string } | null
   nome: string
   nr?: string
-  modalidade: 'presencial' | 'ead' | 'distancia'
+  modalidade: 'presencial' | 'ead' | 'distancia' | 'palestra'
   cargaHoraria: number
   periodicidadeMeses: number
   ativo: boolean

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T23:44:21.729Z",
+  "generatedAt": "2026-12-08T23:58:47.158Z",
   "collections": [
     {
       "name": "users",
@@ -7464,7 +7464,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["presencial", "ead", "distancia"]
+          "selectValues": ["presencial", "ead", "distancia", "palestra"]
         },
         {
           "name": "cargaHoraria",

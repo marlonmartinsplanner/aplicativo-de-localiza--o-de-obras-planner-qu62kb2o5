@@ -49,6 +49,7 @@ const MODALIDADES = [
   { v: 'presencial', t: 'Presencial' },
   { v: 'ead', t: 'EAD' },
   { v: 'distancia', t: 'Semipresencial' },
+  { v: 'palestra', t: 'Palestra' },
 ] as const
 
 export default function AbaTreinamentos() {
@@ -64,7 +65,7 @@ export default function AbaTreinamentos() {
   const [editTreinId, setEditTreinId] = useState<string | null>(null)
   const [fNome, setFNome] = useState('')
   const [fNr, setFNr] = useState('')
-  const [fModalidade, setFModalidade] = useState<'presencial' | 'ead' | 'distancia'>('presencial')
+  const [fModalidade, setFModalidade] = useState<(typeof MODALIDADES)[number]['v']>('presencial')
   const [fCarga, setFCarga] = useState(0)
   const [fPeriodicidade, setFPeriodicidade] = useState(12)
 
@@ -745,7 +746,9 @@ function CertificadoPdf({ turma, treins }: { turma: TurmaTreinamento; treins: Tr
               ? 'EAD'
               : per?.modalidade === 'distancia'
                 ? 'Semipresencial'
-                : 'Presencial'}
+                : per?.modalidade === 'palestra'
+                  ? 'Palestra'
+                  : 'Presencial'}
           </li>
         </ul>
         <div className="grid grid-cols-2 gap-3 text-sm">
