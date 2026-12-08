@@ -31,6 +31,10 @@ import {
   devolverCautela,
   agoraISO,
 } from '@/services/equipamentos'
+import { DialogBaixaExclusao, type TipoBaixaExclusao } from './DialogBaixaExclusao'
+import { ChecklistsAtivo } from './ChecklistsAtivo'
+import { podeBaixaExclusao } from '@/lib/setores'
+import { usePerfis } from '@/hooks/usePerfis'
 import { listarObras as listarObrasSvc } from '@/services/obras'
 import type { Ativo, Cautela, EventoEquip } from '@/types/equipamentos'
 import type { Obra } from '@/types'
@@ -56,6 +60,9 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
   const [assinatura, setAssinatura] = useState('')
   const [obras, setObras] = useState<Obra[]>([])
   const [processando, setProcessando] = useState(false)
+  const { papel } = usePerfis()
+  const podeBaixa = podeBaixaExclusao(papel, usuario?.email)
+  const [baixaTipo, setBaixaTipo] = useState<TipoBaixaExclusao | null>(null)
 
   const cautelaAberta = useMemo(() => cautelas.find((c) => !c.devolvida), [cautelas])
 
@@ -329,6 +336,36 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
               </CartaoEquip>
             )}
 
+            {/* Baixa / Exclusão — restrito a Diretoria/Logística/Gerência/Compras + master */}
+            {podeBaixa && ativo.status !== 'Baixado' && !ativo.deletado && (
+              <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() => setBaixaTipo('baixa')}
+                >
+                  Baixa do ativo
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="min-h-11"
+                  onClick={() => setBaixaTipo('exclusao')}
+                >
+                  Exclusão (soft delete)
+                </Button>
+              </div>
+            )}
+            {ativo.status === 'Baixado' && (
+              <p className="rounded-md bg-slate-100 p-2 text-sm text-slate-600">
+                Ativo baixado em{' '}
+                {ativo.baixa_data ? ativo.baixa_data.split('-').reverse().join('/') : '—'}
+                {ativo.baixa_motivo ? ` — motivo: ${ativo.baixa_motivo}` : ''} por{' '}
+                {ativo.baixa_por || '—'}.
+              </p>
+            )}
+
             {/* Dados + QR */}
             <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
               <div className="flex items-start justify-center">
@@ -397,8 +434,22 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
               )}
             </div>
           </div>
+
+          {/* Checklists do ativo (NR) */}
+          <ChecklistsAtivo ativo={ativo} />
         </DialogContent>
       </Dialog>
+      {baixaTipo && (
+        <DialogBaixaExclusao
+          ativo={ativo}
+          tipo={baixaTipo}
+          onFechar={() => setBaixaTipo(null)}
+          aoConcluir={() => {
+            setBaixaTipo(null)
+            aoMudar()
+          }}
+        />
+      )}
     </>
   )
 }

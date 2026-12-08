@@ -20,6 +20,12 @@ import {
 } from '@/components/equipamentos/uiEquip'
 import { FichaAtivo } from '@/components/equipamentos/FichaAtivo'
 import {
+  DialogBaixaExclusao,
+  type TipoBaixaExclusao,
+} from '@/components/equipamentos/DialogBaixaExclusao'
+import { podeBaixaExclusao } from '@/lib/setores'
+import { usePerfis } from '@/hooks/usePerfis'
+import {
   baixarModeloAtivos,
   importarAtivosPlanilha,
   relatorioAtivosTexto,
@@ -57,6 +63,10 @@ const CLASSES: ClasseAtivo[] = ['A', 'B', 'C', 'D']
 export function AbaAtivos() {
   const { usuario } = useAuth()
   const { toast } = useToast()
+  const { papel } = usePerfis()
+  const podeBaixa = podeBaixaExclusao(papel, usuario?.email)
+  const [baixaAlvo, setBaixaAlvo] = useState<Ativo | null>(null)
+  const [baixaTipo, setBaixaTipo] = useState<TipoBaixaExclusao>('baixa')
   const [ativos, setAtivos] = useState<Ativo[]>([])
   const [lotes, setLotes] = useState<import('@/types/equipamentos').AtivoLote[]>([])
   const [categorias, setCategorias] = useState<Categoria[]>([])
@@ -105,6 +115,8 @@ export function AbaAtivos() {
   const filtrados = useMemo(() => {
     const q = busca.trim().toLowerCase()
     return ativos.filter((a) => {
+      // Baixados/excluídos saem da lista (o histórico permanece na ficha/auditoria)
+      if (a.deletado || a.status === 'Baixado') return false
       if (filtroClasse && a.classe !== filtroClasse) return false
       if (!q) return true
       return [
@@ -425,6 +437,34 @@ export function AbaAtivos() {
                 >
                   Abrir ficha
                 </Button>
+                {podeBaixa && a.status !== 'Baixado' && !a.deletado && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="min-h-11"
+                      aria-label={'Baixar ativo: ' + a.descricao}
+                      onClick={() => {
+                        setBaixaAlvo(a)
+                        setBaixaTipo('baixa')
+                      }}
+                    >
+                      Baixa
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="min-h-11"
+                      aria-label={'Excluir ativo: ' + a.descricao}
+                      onClick={() => {
+                        setBaixaAlvo(a)
+                        setBaixaTipo('exclusao')
+                      }}
+                    >
+                      Excluir
+                    </Button>
+                  </>
+                )}
               </div>
             </CartaoEquip>
           ))}
@@ -502,6 +542,17 @@ export function AbaAtivos() {
           onFechar={() => setFicha(null)}
           aoMudar={recarregar}
           urlFicha={urlFicha}
+        />
+      )}
+      {baixaAlvo && (
+        <DialogBaixaExclusao
+          ativo={baixaAlvo}
+          tipo={baixaTipo}
+          onFechar={() => setBaixaAlvo(null)}
+          aoConcluir={() => {
+            setBaixaAlvo(null)
+            recarregar()
+          }}
         />
       )}
 
