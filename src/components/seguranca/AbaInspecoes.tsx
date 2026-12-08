@@ -209,6 +209,12 @@ export default function AbaInspecoes({
       ? v?.nome || '—'
       : (v && obras.find((o) => o.id === v)?.nome) || (v && v === filtroObra ? '—' : '') || '—'
 
+  // Agrupamento por área memoizado no TOPO do componente (rules-of-hooks):
+  // agruparPorArea é função pura e nunca é chamada dentro de JSX condicional.
+  const itensAgrupadosPorArea = useMemo(
+    () => agruparPorArea(itens.map((x) => ({ itemCatalogo: x.cat, atende: x.atende }))),
+    [itens],
+  )
   const itemPorId = useMemo(() => new Map(itensCatalogo.map((i) => [i.id, i])), [itensCatalogo])
   const origemPorId = useMemo(
     () => new Map(origensCatalogo.map((o) => [o.id, o])),
@@ -549,9 +555,7 @@ export default function AbaInspecoes({
                 </p>
               ) : (
                 <div className="space-y-4">
-                  {agruparPorArea(
-                    itens.map((x) => ({ itemCatalogo: x.cat, atende: x.atende })),
-                  ).map(([area, grupo]) => (
+                  {itensAgrupadosPorArea.map(([area, grupo]) => (
                     <div key={area} className="overflow-hidden rounded-lg border border-slate-200">
                       <CabecaArea area={area} total={grupo.length} />
                       <div className="space-y-2 p-2">

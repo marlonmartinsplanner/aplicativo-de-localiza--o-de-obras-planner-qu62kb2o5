@@ -298,7 +298,9 @@ export interface InspecaoCanteiro {
   id: string
   obra: string | { id: string; nome: string }
   data: string
-  area: AreaCanteiro
+  /** Rótulo da área: as 7 áreas nomeadas do formulário antigo OU um resumo
+   * calculado da inspeção nova (ex.: "3 áreas (01–07)"). */
+  area: AreaCanteiro | string
   inspetor: string
   itens: ItemInspecaoCanteiro[] | string
   conforme: boolean

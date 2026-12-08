@@ -20,18 +20,18 @@ export function areaNormalizada(area?: string): string {
   return m ? String(Number(m[0])).padStart(2, '0') : '—'
 }
 
-/** Agrupa itens marcados por área (01..24), na ordem numérica. */
+/** Agrupa itens marcados por área (01..24), na ordem numérica. Função PURA:
+ * nunca chamar hooks aqui — quem precisar de memoização usa useMemo no próprio
+ * componente (rules-of-hooks: era chamada dentro de JSX condicional). */
 export function agruparPorArea(itens: ItemChecklistArea[]) {
-  return useMemo(() => {
-    const mapa = new Map<string, ItemChecklistArea[]>()
-    for (const it of itens) {
-      const area = areaNormalizada(it.itemCatalogo.area)
-      const lista = mapa.get(area) || []
-      lista.push(it)
-      mapa.set(area, lista)
-    }
-    return [...mapa.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-  }, [itens])
+  const mapa = new Map<string, ItemChecklistArea[]>()
+  for (const it of itens) {
+    const area = areaNormalizada(it.itemCatalogo.area)
+    const lista = mapa.get(area) || []
+    lista.push(it)
+    mapa.set(area, lista)
+  }
+  return [...mapa.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
 }
 
 export function CabecaArea({ area, total }: { area: string; total: number }) {
