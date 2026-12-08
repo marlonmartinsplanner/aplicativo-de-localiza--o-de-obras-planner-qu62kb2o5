@@ -28,7 +28,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { listarObras } from '@/services/obras'
-import type { Obra } from '@/types'
+import type { Obra, Usuario } from '@/types'
+import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { podeGravar, ehMaster } from '@/lib/alcadas'
 import { dataBR, dataHoraBR, statusAptidao } from '@/services/seguranca'
 import { listarColaboradoresSst, listarEntregas } from '@/services/seguranca'
 import {
@@ -69,6 +72,20 @@ export default function AbaPt({
   idAbrir?: string
   aoConsumirAbrir?: () => void
 }) {
+  const { usuario } = useAuth() as { usuario?: (Usuario & { papel?: string }) | null }
+  const { nivel } = useAlcadas()
+  // Alçadas (mesma regra da AbaApr): gravar exige EDITAR/MODIFICAR na aba
+  // Segurança (podeGravar); alterar registro existente — fechar, cancelar ou
+  // incluir executante — só pelo criador, papel Segurança/RH ou master
+  // (Marlon/Carla via ehMaster). Regra permanente do projeto.
+  const podeSalvarAba = podeGravar(nivel('Segurança'))
+  const podeEditarRegistro = (criadoPor?: string) => {
+    if (!usuario || !podeSalvarAba) return false
+    if (ehMaster(usuario.email)) return true
+    if (usuario.papel === 'Segurança' || usuario.papel === 'RH') return true
+    const eu = usuario.name || ''
+    return !!criadoPor && (criadoPor === eu || criadoPor === usuario.email)
+  }
   const [obras, setObras] = useState<Obra[]>([])
   const [aprs, setAprs] = useState<Apr[]>([])
   const [pts, setPts] = useState<Pt[]>([])
@@ -196,6 +213,15 @@ export default function AbaPt({
   }
 
   async function salvarPt() {
+    if (!podeSalvarAba) {
+      toast({
+        title: 'Sem alçada para gravar na aba Segurança',
+        description:
+          'Emitir PT exige nível EDITAR ou MODIFICAR na aba Segurança — procure o administrador.',
+        variant: 'destructive',
+      })
+      return
+    }
     if (!aprId) {
       toast({
         title: 'APR vinculada é obrigatória',
@@ -231,6 +257,7 @@ export default function AbaPt({
     }
     try {
       await criarPt({
+        criado_por: usuario?.name || usuario?.email || '',
         obra: obraId,
         apr: aprId,
         tipo,
@@ -259,6 +286,15 @@ export default function AbaPt({
 
   async function incluirExecutante() {
     if (!ptExec || !execIncluir) return
+    if (!podeEditarRegistro(ptExec.criado_por)) {
+      toast({
+        title: 'Sem permissão para alterar esta PT',
+        description:
+          'Só quem emitiu a PT, o papel Segurança/RH ou o master pode incluir executantes.',
+        variant: 'destructive',
+      })
+      return
+    }
     const col = colabs.find((c) => c.id === execIncluir)
     if (!col) return
     const apt = statusAptidao(col, { entregasAtivas: entregas })
@@ -289,6 +325,16 @@ export default function AbaPt({
 
   async function fechar() {
     if (!ptFechar) return
+    if (!podeEditarRegistro(ptFechar.criado_por)) {
+      toast({
+        title: 'Sem permissão para fechar/cancelar esta PT',
+        description:
+          'Só quem emitiu a PT, o papel Segurança/RH ou o master pode fechar ou cancelar.',
+        variant: 'destructive',
+      })
+      setPtFechar(null)
+      return
+    }
     if (!fechMotivo.trim() || !fechResp.trim()) {
       toast({ title: 'Motivo e responsável são obrigatórios', variant: 'destructive' })
       return
@@ -360,9 +406,19 @@ export default function AbaPt({
       </CartaoSst>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button className="bg-emerald-700 hover:bg-emerald-600" onClick={abrirModalPt}>
+        <Button
+          className="bg-emerald-700 hover:bg-emerald-600"
+          onClick={abrirModalPt}
+          disabled={!podeSalvarAba}
+          title={podeSalvarAba ? undefined : 'Sem alçada para gravar na aba Segurança'}
+        >
           Emitir PT
         </Button>
+        {!podeSalvarAba && (
+          <span className="text-xs text-amber-300">
+            Alçada LER na aba Segurança — emissão, fechamento e alterações de PT bloqueados.
+          </span>
+        )}
         <div className="ml-auto flex items-center gap-2">
           <Input
             placeholder="Filtrar por descrição/emitente…"
@@ -418,7 +474,7 @@ export default function AbaPt({
                   >
                     Detalhes
                   </Button>
-                  {p.status === 'Aberta' && (
+                  {p.status === 'Aberta' && podeEditarRegistro(p.criado_por) && (
                     <>
                       <Button
                         size="sm"
@@ -448,6 +504,11 @@ export default function AbaPt({
                         Cancelar
                       </Button>
                     </>
+                  )}
+                  {p.status === 'Aberta' && !podeEditarRegistro(p.criado_por) && (
+                    <span className="self-center text-xs text-slate-500">
+                      Fechamento/alteração restrito ao emitente, Segurança/RH ou master
+                    </span>
                   )}
                 </div>
               </div>

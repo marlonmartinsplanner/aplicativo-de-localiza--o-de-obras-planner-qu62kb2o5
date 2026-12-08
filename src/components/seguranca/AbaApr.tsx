@@ -1012,12 +1012,20 @@ export default function AbaApr() {
 
       {/* -------- impressão -------- */}
       <Dialog open={!!aprImprimir} onOpenChange={(v) => !v && setAprImprimir(null)}>
+        {/* Na impressão o modal some e só a folha clara da APR (TextoApr) vai
+            para a página — o texto escuro sobre fundo branco vem do CSS
+            @media print dentro de ImpressaoApr.tsx. Na tela, o tema escuro
+            do diálogo é mantido. */}
         <DialogContent className="max-w-3xl border-slate-700 bg-slate-950">
           <DialogHeader>
             <DialogTitle>Imprimir APR {aprImprimir?.codigo}</DialogTitle>
-            <DialogDescription>FOR-SST-04 rev.00</DialogDescription>
+            <DialogDescription>
+              FOR-SST-04 rev.00 — sai em folha branca, texto escuro
+            </DialogDescription>
           </DialogHeader>
-          {aprImprimir && <TextoApr apr={aprImprimir} nomeObra={nomeObra(aprImprimir.obra)} />}
+          {aprImprimir && (
+            <TextoApr apr={aprImprimir} nomeObra={nomeObra(aprImprimir.obra)} preview />
+          )}
           <DialogFooter>
             <Button className="bg-sky-700 hover:bg-sky-600" onClick={() => window.print()}>
               Imprimir
@@ -1025,6 +1033,15 @@ export default function AbaApr() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Folha de impressão — fora do dialog para não sofrer corte de
+          overflow/max-width: na tela fica oculta e, no @media print, o CSS de
+          ImpressaoApr esconde tudo e imprime só ela em fundo branco. */}
+      {aprImprimir && (
+        <div id="folha-apr" className="hidden print:block">
+          <TextoApr apr={aprImprimir} nomeObra={nomeObra(aprImprimir.obra)} />
+        </div>
+      )}
     </div>
   )
 }

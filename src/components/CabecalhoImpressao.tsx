@@ -14,7 +14,7 @@ interface CabecalhoImpressaoProps {
 export function CabecalhoImpressao({ titulo, subtitulo }: CabecalhoImpressaoProps) {
   return (
     <div
-      className="hidden print:block relative overflow-hidden rounded-md border border-slate-300"
+      className="hidden print:block relative overflow-hidden rounded-md border border-slate-300 print:border-slate-300 print:bg-white print:text-slate-900"
       aria-hidden="true"
     >
       {/* Versão clara/delgada da arte: dominante branca, econômica em tinta */}
