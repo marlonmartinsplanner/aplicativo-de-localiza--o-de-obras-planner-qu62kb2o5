@@ -45,8 +45,12 @@ import {
   type StatusNr12Ativo,
 } from '@/services/seguranca2'
 import type { Apr, EquipOs, OsFuncao, OsOperacional, Pt, StatusOs } from '@/types/seguranca2'
-import { listarColaboradoresSst } from '@/services/seguranca'
-import type { ColaboradorSst } from '@/types/seguranca'
+import { listarColaboradoresSst, listarFuncoes } from '@/services/seguranca'
+import type { ColaboradorSst, EpiObrigatorio, FuncaoSst } from '@/types/seguranca'
+import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { podeGravar, ehMaster } from '@/lib/alcadas'
+import type { Usuario } from '@/types'
 import { CabecalhoSst } from './CabecalhoSst'
 import { CartaoEquip as CartaoSst, Rotulo as RotuloSst, inputCls as inputSst } from './uiSst'
 import { AssinaturaSst } from './AssinaturaSst'
@@ -67,34 +71,63 @@ function SeloOs({ s }: { s: StatusOs }) {
   return <Badge className={cls}>{s}</Badge>
 }
 
-function riscosDeTexto(r: OsFuncao['riscos']): string[] {
-  if (!r) return []
-  if (Array.isArray(r)) return r
+/** Lista JSON gravada na coleção (array cru ou texto serializado). */
+function listaDe<T>(v: T[] | string | undefined | null): T[] {
+  if (!v) return []
+  if (Array.isArray(v)) return v
   try {
-    const p = JSON.parse(r)
+    const p = JSON.parse(v)
     return Array.isArray(p) ? p : []
   } catch {
     return []
   }
 }
 
+/** Riscos/medidas/procedimentos podem conter objetos {descricao}. */
+function textosDe(v: string[] | string | undefined | null): string[] {
+  return listaDe<string | { descricao?: string }>(v)
+    .map((x) => (typeof x === 'string' ? x : x?.descricao || ''))
+    .filter(Boolean)
+}
+
+/** EPIs da função cadastrada (strings ou {descricao, ca} ou JSON serializado). */
+function episDaFuncao(fn: FuncaoSst): string[] {
+  return listaDe<string | EpiObrigatorio>(fn.epis_obrigatorios)
+    .map((x) => (typeof x === 'string' ? x : x?.descricao || ''))
+    .filter(Boolean)
+}
+
+const linhasDe = (t: string) =>
+  t
+    .split('\n')
+    .map((x) => x.trim())
+    .filter(Boolean)
+
+const funcaoIdDe = (f: Pick<OsFuncao, 'funcao'>): string =>
+  typeof f.funcao === 'string' ? f.funcao : f.funcao?.id || ''
+
 export default function AbaOs() {
+  const { usuario } = useAuth() as { usuario?: (Usuario & { papel?: string }) | null }
+  const { nivel } = useAlcadas()
+  const podeSalvarAba = podeGravar(nivel('Segurança'))
   const [obras, setObras] = useState<Obra[]>([])
   const [osFuncao, setOsFuncao] = useState<OsFuncao[]>([])
   const [osOp, setOsOp] = useState<OsOperacional[]>([])
   const [aprs, setAprs] = useState<Apr[]>([])
   const [pts, setPts] = useState<Pt[]>([])
   const [colabs, setColabs] = useState<ColaboradorSst[]>([])
+  const [funcoes, setFuncoes] = useState<FuncaoSst[]>([])
   const [ativosNr12, setAtivosNr12] = useState<StatusNr12Ativo[]>([])
   const [carregando, setCarregando] = useState(true)
 
   const [filtroObra, setFiltroObra] = useState('')
   const [filtroTexto, setFiltroTexto] = useState('')
+  const [filtroFuncao, setFiltroFuncao] = useState('all')
 
   // ----- modal OS por função
   const [modalFuncao, setModalFuncao] = useState(false)
   const [funObra, setFunObra] = useState('')
-  const [funNome, setFunNome] = useState('')
+  const [funFuncaoId, setFunFuncaoId] = useState('')
   const [funRiscos, setFunRiscos] = useState('')
   const [funMedidas, setFunMedidas] = useState('')
   const [funEpis, setFunEpis] = useState('')
@@ -124,13 +157,14 @@ export default function AbaOs() {
   const carregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const [o, of, oo, a, p, c, at] = await Promise.all([
+      const [o, of, oo, a, p, c, fn, at] = await Promise.all([
         listarObras(),
         listarOsFuncao(),
         listarOsOperacional(),
         listarAprs(),
         listarPts(),
         listarColaboradoresSst(),
+        listarFuncoes(),
         ativosComStatusNr12(),
       ])
       setObras(o)
@@ -139,6 +173,7 @@ export default function AbaOs() {
       setAprs(a)
       setPts(p)
       setColabs(c)
+      setFuncoes(fn)
       setAtivosNr12(at)
     } catch (e) {
       toast({
@@ -157,6 +192,18 @@ export default function AbaOs() {
 
   const nomeObra = (id?: string) => obras.find((o) => o.id === id)?.nome || '—'
 
+  /** Nome da função gravada na OS: expand.funcao, objeto ou id → catálogo. */
+  const nomeFuncao = (f: Pick<OsFuncao, 'funcao'>): string => {
+    const id = funcaoIdDe(f)
+    return (
+      (typeof f.funcao === 'object' && f.funcao?.nome) ||
+      (typeof f.funcao === 'string' ? f.funcao : '') ||
+      funcoes.find((x) => x.id === id)?.nome ||
+      id ||
+      '—'
+    )
+  }
+
   const osFuncaoFiltradas = useMemo(
     () =>
       osFuncao.filter(
@@ -164,12 +211,10 @@ export default function AbaOs() {
           (!filtroObra ||
             filtroObra === 'all' ||
             (typeof f.obra === 'string' ? f.obra : f.obra?.id) === filtroObra) &&
-          (!filtroTexto ||
-            (typeof f.funcao === 'string' ? f.funcao : f.funcao?.nome || '')
-              .toLowerCase()
-              .includes(filtroTexto.toLowerCase())),
+          (filtroFuncao === 'all' || funcaoIdDe(f) === filtroFuncao) &&
+          (!filtroTexto || nomeFuncao(f).toLowerCase().includes(filtroTexto.toLowerCase())),
       ),
-    [osFuncao, filtroObra, filtroTexto],
+    [osFuncao, filtroObra, filtroFuncao, filtroTexto, funcoes],
   )
 
   const osOpFiltradas = useMemo(() => {
@@ -191,7 +236,7 @@ export default function AbaOs() {
 
   function abrirModalFuncao() {
     setFunObra('')
-    setFunNome('')
+    setFunFuncaoId('')
     setFunRiscos('')
     setFunMedidas('')
     setFunEpis('')
@@ -200,14 +245,16 @@ export default function AbaOs() {
   }
 
   async function salvarOsFuncao() {
-    if (!funObra || !funNome.trim() || !funRiscos.trim() || !funEpis.trim()) {
+    const funcaoSel = funcoes.find((f) => f.id === funFuncaoId)
+    if (!funObra || !funcaoSel || !funRiscos.trim() || !funEpis.trim()) {
       toast({ title: 'Preencha obra, função, riscos e EPIs obrigatórios', variant: 'destructive' })
       return
     }
     try {
       await criarOsFuncao({
         obra: funObra,
-        funcao: funNome.trim(),
+        // vínculo com o catálogo de funções (relation sst_funcao), não texto livre
+        funcao: funcaoSel.id,
         versao: 1,
         revisao: 'rev.00',
         riscos: JSON.stringify(
@@ -239,7 +286,7 @@ export default function AbaOs() {
         emergencia: '',
         consequencias: '',
         assinada: false,
-        criado_por: '',
+        criado_por: usuario?.name || usuario?.email || '',
       })
       toast({ title: 'OS por função criada', description: 'Ficará pendente de assinatura.' })
       setModalFuncao(false)
@@ -300,6 +347,7 @@ export default function AbaOs() {
         status: 'Aberta',
         fotos_antes: [],
         fotos_depois: [],
+        criado_por: usuario?.name || usuario?.email || '',
       })
       toast({ title: 'OS operacional aberta' })
       setModalOp(false)
@@ -328,6 +376,13 @@ export default function AbaOs() {
     } else {
       setOpEquip((x) => x.filter((y) => y !== id))
     }
+  }
+
+  function podeAlterar(criadoPor?: string): boolean {
+    if (!usuario || !podeSalvarAba) return false
+    if (ehMaster(usuario.email)) return true
+    if (usuario.papel === 'Segurança' || usuario.papel === 'RH') return true
+    return !!criadoPor && (criadoPor === (usuario.name || '') || criadoPor === usuario.email)
   }
 
   async function confirmarAssinaturaOsFuncao(hash: string, quandoISO: string) {
@@ -390,21 +445,38 @@ export default function AbaOs() {
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button className="bg-sky-700 hover:bg-sky-600" onClick={abrirModalFuncao}>
-          OS por função
-        </Button>
-        <Button className="bg-emerald-700 hover:bg-emerald-600" onClick={abrirModalOp}>
-          OS operacional
-        </Button>
-        <div className="ml-auto flex items-center gap-2">
+        {podeSalvarAba && (
+          <>
+            <Button className="bg-sky-700 hover:bg-sky-600" onClick={abrirModalFuncao}>
+              OS por função
+            </Button>
+            <Button className="bg-emerald-700 hover:bg-emerald-600" onClick={abrirModalOp}>
+              OS operacional
+            </Button>
+          </>
+        )}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <Input
             placeholder="Filtrar por função/serviço/código…"
             className={cn(inputSst, 'w-56')}
             value={filtroTexto}
             onChange={(e) => setFiltroTexto(e.target.value)}
           />
+          <Select value={filtroFuncao} onValueChange={setFiltroFuncao}>
+            <SelectTrigger className={cn(inputSst, 'w-56')} aria-label="Filtrar por função">
+              <SelectValue placeholder="Todas as funções" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as funções</SelectItem>
+              {funcoes.map((f) => (
+                <SelectItem key={f.id} value={f.id}>
+                  {f.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={filtroObra} onValueChange={setFiltroObra}>
-            <SelectTrigger className={cn(inputSst, 'w-56')}>
+            <SelectTrigger className={cn(inputSst, 'w-56')} aria-label="Filtrar por obra">
               <SelectValue placeholder="Todas as obras" />
             </SelectTrigger>
             <SelectContent>
@@ -419,6 +491,12 @@ export default function AbaOs() {
         </div>
       </div>
 
+      {!podeSalvarAba && (
+        <p className="text-xs text-slate-400">
+          Seu nível de acesso à aba Segurança é somente leitura — visualização sem gravação.
+        </p>
+      )}
+
       {/* -------- OS por função -------- */}
       <CartaoSst titulo={`OS por função (${osFuncaoFiltradas.length})`}>
         {osFuncaoFiltradas.length === 0 ? (
@@ -430,9 +508,7 @@ export default function AbaOs() {
             {osFuncaoFiltradas.map((f) => (
               <div key={f.id} className="rounded-lg border border-slate-700 bg-slate-900/60 p-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-slate-100">
-                    {typeof f.funcao === 'string' ? f.funcao : f.funcao?.nome || '—'}
-                  </span>
+                  <span className="font-medium text-slate-100">{nomeFuncao(f)}</span>
                   <Badge
                     className={
                       f.assinada
@@ -448,13 +524,13 @@ export default function AbaOs() {
                   </span>
                 </div>
                 <ul className="mt-1 list-disc pl-5 text-xs text-slate-400">
-                  {riscosDeTexto(f.riscos)
+                  {textosDe(f.riscos)
                     .slice(0, 4)
                     .map((r) => (
                       <li key={r}>{r}</li>
                     ))}
                 </ul>
-                {!f.assinada && (
+                {!f.assinada && podeAlterar(f.criado_por) && (
                   <Button
                     size="sm"
                     className="mt-2 bg-sky-700 hover:bg-sky-600"
@@ -568,14 +644,33 @@ export default function AbaOs() {
                 </Select>
               </div>
               <div>
-                <RotuloSst htmlFor="osf-nome">Função *</RotuloSst>
-                <Input
-                  id="osf-nome"
-                  className={inputSst}
-                  value={funNome}
-                  onChange={(e) => setFunNome(e.target.value)}
-                  placeholder="Ex.: Eletricista de obra"
-                />
+                <RotuloSst htmlFor="osf-funcao">Função *</RotuloSst>
+                <Select
+                  value={funFuncaoId}
+                  onValueChange={(id) => {
+                    setFunFuncaoId(id)
+                    // EPIs da função cadastrada pré-preenchem o campo (editável)
+                    const fn = funcoes.find((x) => x.id === id)
+                    if (fn) setFunEpis(episDaFuncao(fn).join('\n'))
+                  }}
+                >
+                  <SelectTrigger id="osf-funcao" className={inputSst}>
+                    <SelectValue placeholder="Selecione a função cadastrada…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {funcoes.map((f) => (
+                      <SelectItem key={f.id} value={f.id}>
+                        {f.nome}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {funcoes.length === 0 && (
+                  <p className="mt-1 text-xs text-amber-300">
+                    Nenhuma função cadastrada — cadastre em Segurança → Colaboradores (aba
+                    Funções/Empresas).
+                  </p>
+                )}
               </div>
             </div>
             <div>
@@ -862,14 +957,7 @@ export default function AbaOs() {
       <Dialog open={!!osAssinar} onOpenChange={(v) => !v && setOsAssinar(null)}>
         <DialogContent className="max-w-xl border-slate-700 bg-slate-950">
           <DialogHeader>
-            <DialogTitle>
-              Assinar OS —{' '}
-              {osAssinar
-                ? typeof osAssinar.funcao === 'string'
-                  ? osAssinar.funcao
-                  : osAssinar.funcao?.nome
-                : ''}
-            </DialogTitle>
+            <DialogTitle>Assinar OS — {osAssinar ? nomeFuncao(osAssinar) : ''}</DialogTitle>
             <DialogDescription>
               O colaborador assina a OS da sua função (hash do documento registrado).
             </DialogDescription>
@@ -877,12 +965,8 @@ export default function AbaOs() {
           {osAssinar && (
             <AssinaturaSst
               rotulo="Assinatura da OS"
-              dono={
-                typeof osAssinar.funcao === 'string'
-                  ? osAssinar.funcao
-                  : osAssinar.funcao?.nome || ''
-              }
-              resumoDocumento={`OS-FUNCAO|${osAssinar.id}|${osAssinar.funcao}|${osAssinar.versao}|${osAssinar.revisao}`}
+              dono={nomeFuncao(osAssinar)}
+              resumoDocumento={`OS-FUNCAO|${osAssinar.id}|${funcaoIdDe(osAssinar)}|${osAssinar.versao}|${osAssinar.revisao}`}
               onAssinar={(r) => void confirmarAssinaturaOsFuncao(r.hash, r.quandoISO)}
             />
           )}
