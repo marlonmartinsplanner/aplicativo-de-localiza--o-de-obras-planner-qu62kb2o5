@@ -26,9 +26,14 @@ import {
   criarRnc,
   atualizarRnc,
   encerrarRnc,
+  reabrirRnc,
   listarObrasQual,
+  listarHistorico,
   gutDe,
 } from '@/services/qualidade'
+import { ehMaster } from '@/lib/alcadas'
+import { DialogReabrirRnc } from '@/components/qualidade/DialogReabrirRnc'
+import type { ReaberturaRnc, HistoricoQual } from '@/types/qualidade'
 import { podeEncerrarRnc, motivoBloqueioEncerramento } from '@/utils/regrasQualidade'
 import type { Causa6M, Rnc } from '@/types/qualidade'
 import pb from '@/lib/pocketbase/client'
@@ -88,6 +93,9 @@ export default function AbaRnc({
   const [busca, setBusca] = useState('')
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
+  const [dialogoReabrir, setDialogoReabrir] = useState(false)
+  const [reaberturas, setReaberturas] = useState<ReaberturaRnc[]>([])
+  const [historico, setHistorico] = useState<HistoricoQual[]>([])
 
   // Abre a RNC pedida por outra aba (Painel/FVS) assim que a lista carrega.
   useEffect(() => {
@@ -122,6 +130,39 @@ export default function AbaRnc({
     else setRascunho(null)
     setEtapa(0)
   }, [selecionada])
+
+  // Histórico de reaberturas (campo reaberturas, gravado no servidor) + log qual_historico.
+  useEffect(() => {
+    if (!selecionada) {
+      setReaberturas([])
+      setHistorico([])
+      return
+    }
+    setReaberturas((selecionada.reaberturas as ReaberturaRnc[] | null) || [])
+    let vivo = true
+    listarHistorico('RNC', selecionada.id)
+      .then((h) => {
+        if (vivo) setHistorico(h)
+      })
+      .catch(() => {
+        /* histórico é acessório — falha silenciosa */
+      })
+    return () => {
+      vivo = false
+    }
+  }, [selecionada])
+
+  // Regra do projeto: alterações de registro só pelo criador, superior do setor ou master.
+  // Em Qualidade, criado_por grava name||email como STRING.
+  const podeReabrir = useMemo(() => {
+    if (!selecionada || !usuario) return false
+    const eu = usuario.name || usuario.email || ''
+    return (
+      selecionada.criado_por === eu ||
+      selecionada.criado_por === usuario.email ||
+      ehMaster(usuario.email || '')
+    )
+  }, [selecionada, usuario])
 
   const novaRnc = () => {
     setSelecionada(null)
@@ -206,6 +247,26 @@ export default function AbaRnc({
     } catch (err) {
       toast({
         title: 'Servidor recusou o encerramento',
+        description: String((err as Error).message),
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const confirmarReabrir = async (justificativa: string) => {
+    if (!selecionada) return
+    try {
+      const atualizada = (await reabrirRnc(selecionada.id, justificativa)) as unknown as Rnc
+      setSelecionada(atualizada)
+      await recarregar()
+      setReaberturas((atualizada.reaberturas as ReaberturaRnc[] | null) || [])
+      listarHistorico('RNC', atualizada.id)
+        .then(setHistorico)
+        .catch(() => {})
+      toast({ title: 'RNC ' + atualizada.numero + ' reaberta — status “Em tratamento”.' })
+    } catch (err) {
+      toast({
+        title: 'Erro ao reabrir RNC',
         description: String((err as Error).message),
         variant: 'destructive',
       })
@@ -378,6 +439,16 @@ export default function AbaRnc({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {selecionada.reincidente && <SeloReincidente />}
+                    {selecionada.status === 'Encerrada' && podeReabrir && (
+                      <button
+                        type="button"
+                        onClick={() => setDialogoReabrir(true)}
+                        className="min-h-9 rounded-md px-3 text-xs font-bold text-white"
+                        style={{ backgroundColor: VERMELHO_NC }}
+                      >
+                        Reabrir RNC
+                      </button>
+                    )}
                     <span
                       className="rounded-md px-3 py-1.5 text-xs font-bold uppercase text-white"
                       style={{
@@ -535,9 +606,55 @@ export default function AbaRnc({
                 </div>
               </>
             )}
+
+            {/* histórico de reaberturas + log do registro */}
+            {selecionada && (reaberturas.length > 0 || historico.length > 0) && (
+              <CartaoEquip className="p-0">
+                <FaixaQual>
+                  <h3 className="text-sm font-bold uppercase tracking-wide">
+                    Histórico {reaberturas.length > 0 && `· ${reaberturas.length} reabertura(s)`}
+                  </h3>
+                </FaixaQual>
+                <div className="space-y-2 p-4">
+                  {reaberturas.length > 0 && (
+                    <ul className="space-y-1.5">
+                      {reaberturas.map((r, i) => (
+                        <li
+                          key={i}
+                          className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                        >
+                          <span className="font-bold">
+                            Reaberta em {dataHoraBR(r.data)} por {r.por}
+                          </span>
+                          {r.justificativa && <span> — {r.justificativa}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {historico.length > 0 && (
+                    <ul className="list-inside list-disc text-xs text-slate-600">
+                      {historico.map((h) => (
+                        <li key={h.id}>
+                          {dataHoraBR(h.created)} — {h.usuario}: {h.detalhe}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </CartaoEquip>
+            )}
           </>
         )}
       </div>
+
+      {selecionada && (
+        <DialogReabrirRnc
+          numero={selecionada.numero || ''}
+          aberto={dialogoReabrir}
+          onOpenChange={setDialogoReabrir}
+          aoConfirmar={confirmarReabrir}
+        />
+      )}
     </div>
   )
 }

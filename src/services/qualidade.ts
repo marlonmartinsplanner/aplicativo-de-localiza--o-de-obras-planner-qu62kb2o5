@@ -351,4 +351,4 @@ export function pareto6M(rncs: Rnc[]): { m: string; total: number }[] {
 }
 
 export { PRAZO_POR_CRITICIDADE }
-export type { AcaoPlano, RegistroCiencia, CatalogoItem }
+export type { AcaoPlano, RegistroCiencia }

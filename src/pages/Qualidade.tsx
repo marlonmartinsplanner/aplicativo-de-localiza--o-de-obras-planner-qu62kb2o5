@@ -7,14 +7,17 @@ import AbaPainelQual from '@/components/qualidade/AbaPainelQual'
 import AbaFvs from '@/components/qualidade/AbaFvs'
 import AbaRnc from '@/components/qualidade/AbaRnc'
 import AbaRtnc from '@/components/qualidade/AbaRtnc'
+import AbaCatalogoQualidade from '@/components/qualidade/AbaCatalogoQualidade'
 
-type Aba = 'painel' | 'fvs' | 'rnc' | 'rtnc'
+type Aba = 'painel' | 'fvs' | 'rnc' | 'rtnc' | 'cat-anomalias' | 'cat-origens'
 
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: 'painel', rotulo: 'Painel' },
   { id: 'fvs', rotulo: 'FVS' },
   { id: 'rnc', rotulo: 'RNC' },
   { id: 'rtnc', rotulo: 'RTNC' },
+  { id: 'cat-anomalias', rotulo: 'Catálogo de anomalias' },
+  { id: 'cat-origens', rotulo: 'Catálogo de origens' },
 ]
 
 export default function Qualidade() {
@@ -63,6 +66,8 @@ export default function Qualidade() {
               <AbaRnc idAbrir={rncAbrir} aoConsumirAbrir={() => setRncAbrir(null)} />
             )}
             {aba === 'rtnc' && <AbaRtnc />}
+            {aba === 'cat-anomalias' && <AbaCatalogoQualidade tipo="anomalias" />}
+            {aba === 'cat-origens' && <AbaCatalogoQualidade tipo="origens" />}
           </div>
         </main>
       </div>

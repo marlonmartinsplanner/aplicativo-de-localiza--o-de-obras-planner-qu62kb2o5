@@ -1,5 +1,5 @@
 // Etapas 1–6 do formulário RNC — componentes puros controlados pelo wrapper AbaRnc.
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from '@/hooks/use-toast'
 import { CartaoEquip, Rotulo, inputCls } from '@/components/equipamentos/uiEquip'
 import {
@@ -21,6 +21,9 @@ import {
   METODOS_EFICACIA,
   M_SEIS,
 } from '@/utils/regrasQualidade'
+import { opcoesDeCatalogo } from '@/components/qualidade/AbaCatalogoQualidade'
+import { ComboboxCatalogo } from '@/components/qualidade/ComboboxCatalogo'
+import type { OpcaoCombobox } from '@/components/qualidade/ComboboxCatalogo'
 import type { AcaoPlano, Causa6M, Rnc } from '@/types/qualidade'
 
 export interface ComumPasso {
@@ -298,29 +301,14 @@ export function PassoClassificacao({ rnc, set, reincidente }: ComumPasso) {
         </div>
         <div>
           <Rotulo htmlFor="rnc-of">Origem da falha</Rotulo>
-          <select
-            id="rnc-of"
-            className={inputCls}
-            value={rnc.origem_falha || ORIGENS_FALHA[0]}
-            onChange={(e) => set({ origem_falha: e.target.value })}
-          >
-            {ORIGENS_FALHA.map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </select>
+          <ComboboxOrigemFalha
+            valor={rnc.origem_falha}
+            aoTrocar={(v) => set({ origem_falha: v })}
+          />
         </div>
         <div>
           <Rotulo htmlFor="rnc-anom">Anomalia</Rotulo>
-          <select
-            id="rnc-anom"
-            className={inputCls}
-            value={rnc.anomalia || ANOMALIAS[0]}
-            onChange={(e) => set({ anomalia: e.target.value })}
-          >
-            {ANOMALIAS.map((a) => (
-              <option key={a}>{a}</option>
-            ))}
-          </select>
+          <ComboboxAnomalia valor={rnc.anomalia} aoTrocar={(v) => set({ anomalia: v })} />
         </div>
         <div className="sm:col-span-2">
           <p className="text-sm font-semibold text-slate-700">GUT — prioridade</p>
@@ -342,6 +330,76 @@ export function PassoClassificacao({ rnc, set, reincidente }: ComumPasso) {
         </div>
       </div>
     </CartaoEquip>
+  )
+}
+
+/** Opções do catálogo de origens de falha + valores legados; carrega do banco uma vez. */
+export function ComboboxOrigemFalha({
+  valor,
+  aoTrocar,
+  disabled,
+}: {
+  valor?: string
+  aoTrocar: (v: string) => void
+  disabled?: boolean
+}) {
+  const [opcoes, setOpcoes] = useState<OpcaoCombobox[]>(
+    ORIGENS_FALHA.map((v) => ({ valor: v, rotulo: v + ' (legado)' })),
+  )
+  useEffect(() => {
+    let vivo = true
+    opcoesDeCatalogo('origens', ORIGENS_FALHA).then((rs) => {
+      if (vivo) setOpcoes(rs)
+    })
+    return () => {
+      vivo = false
+    }
+  }, [])
+  return (
+    <ComboboxCatalogo
+      id="rnc-of"
+      valor={valor || ''}
+      opcoes={opcoes}
+      aoTrocar={aoTrocar}
+      placeholder={ORIGENS_FALHA[0]}
+      placeholderBusca="Buscar origem (código ou texto)…"
+      disabled={disabled}
+    />
+  )
+}
+
+/** Opções do catálogo de anomalias + valores legados; carrega do banco uma vez. */
+export function ComboboxAnomalia({
+  valor,
+  aoTrocar,
+  disabled,
+}: {
+  valor?: string
+  aoTrocar: (v: string) => void
+  disabled?: boolean
+}) {
+  const [opcoes, setOpcoes] = useState<OpcaoCombobox[]>(
+    ANOMALIAS.map((v) => ({ valor: v, rotulo: v + ' (legado)' })),
+  )
+  useEffect(() => {
+    let vivo = true
+    opcoesDeCatalogo('anomalias', ANOMALIAS).then((rs) => {
+      if (vivo) setOpcoes(rs)
+    })
+    return () => {
+      vivo = false
+    }
+  }, [])
+  return (
+    <ComboboxCatalogo
+      id="rnc-anom"
+      valor={valor || ''}
+      opcoes={opcoes}
+      aoTrocar={aoTrocar}
+      placeholder={ANOMALIAS[0]}
+      placeholderBusca="Buscar anomalia (código ou texto)…"
+      disabled={disabled}
+    />
   )
 }
 
