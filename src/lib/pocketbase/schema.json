@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T22:17:05.734Z",
+  "generatedAt": "2026-12-08T22:30:07.767Z",
   "collections": [
     {
       "name": "users",
@@ -5983,6 +5983,12 @@
           "required": false,
           "system": false,
           "collectionRef": "sst_dds"
+        },
+        {
+          "name": "anexo",
+          "type": "file",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_sst_dds_obra_data ON sst_dds (obra, data)"]
@@ -7782,6 +7788,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "anexo",
+          "type": "file",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_sst3_atest_colab ON sst_fase3_atestados (colaborador, inicio)"]
@@ -7930,6 +7942,12 @@
         {
           "name": "diasPerdidos",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "anexo",
+          "type": "file",
           "required": false,
           "system": false
         }
@@ -8307,6 +8325,120 @@
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_qual_cat_origens_falha_codigo ON qual_cat_origens_falha (codigo)"
+      ]
+    },
+    {
+      "name": "sst_cat_inspecoes_itens",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "codigo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_sst_cat_inspecoes_itens_codigo ON sst_cat_inspecoes_itens (codigo)"
+      ]
+    },
+    {
+      "name": "sst_cat_inspecao_origens",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "codigo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_sst_cat_inspecao_origens_codigo ON sst_cat_inspecao_origens (codigo)"
       ]
     }
   ]
