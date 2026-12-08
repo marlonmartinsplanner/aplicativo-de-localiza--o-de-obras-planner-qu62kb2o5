@@ -360,8 +360,16 @@ onRecordCreate(
         )
       }
     }
-    if (e.record.getBool('assinada') && !e.record.getString('assinatura_condutor')) {
-      throw new BadRequestError('DDS assinado exige a assinatura do condutor.')
+    // Anexo (foto/PDF do DDS assinado em campo) substitui a assinatura digital.
+    const temAnexo = !!e.record.getString('anexo')
+    if (e.record.getBool('assinada') && !e.record.getString('assinatura_condutor') && !temAnexo) {
+      throw new BadRequestError(
+        'DDS assinado exige a assinatura do condutor ou o anexo do DDS assinado.',
+      )
+    }
+    if (temAnexo && !e.record.getBool('assinada')) {
+      e.record.set('assinada', true)
+      e.record.set('assinada_em', new Date().toISOString())
     }
     AUD(
       e.record.id,
@@ -421,17 +429,33 @@ onRecordUpdate(
     if (canceladoAgora && !antes.getBool('cancelado') && !justificativa) {
       throw new BadRequestError('Cancelar DDS exige justificativa.')
     }
+    // Anexo (foto/PDF do DDS assinado em campo) substitui a assinatura digital.
+    const temAnexo = !!e.record.getString('anexo')
     if (assinadaAgora && !assinadaAntes) {
-      if (!e.record.getString('assinatura_condutor')) {
-        throw new BadRequestError('DDS assinado exige a assinatura do condutor.')
+      if (!e.record.getString('assinatura_condutor') && !temAnexo) {
+        throw new BadRequestError('DDS assinado exige a assinatura do condutor ou o anexo.')
       }
       e.record.set('assinada_em', new Date().toISOString())
       AUD(
         e.record.id,
         'sst_dds',
         'editar',
-        'Ata assinada pelo condutor (hash ' + e.record.getString('assinatura_hash') + ')',
+        temAnexo && !e.record.getString('assinatura_condutor')
+          ? 'Ata assinada com anexo do DDS assinado em campo'
+          : 'Ata assinada pelo condutor (hash ' + e.record.getString('assinatura_hash') + ')',
         'assinada=false',
+        'assinada=true',
+      )
+    } else if (temAnexo && !antes.getString('anexo')) {
+      // Anexo adicionado a um DDS ainda não assinado — vira assinado.
+      e.record.set('assinada', true)
+      e.record.set('assinada_em', new Date().toISOString())
+      AUD(
+        e.record.id,
+        'sst_dds',
+        'editar',
+        'Ata assinada com anexo do DDS assinado',
+        '',
         'assinada=true',
       )
     }

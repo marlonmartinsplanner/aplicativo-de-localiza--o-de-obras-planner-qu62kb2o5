@@ -128,6 +128,8 @@ export interface DdsSst {
   assinada_em: string
   assinatura_hash: string
   geoloc: string
+  /** Arquivo do DDS assinado em campo (foto JPG/PNG ou PDF) — substitui a assinatura digital. */
+  anexo?: string
   cancelado: boolean
   cancelamento_justificativa: string
   substitui: string

@@ -305,21 +305,41 @@ export async function listarDdsSst(filtro?: string): Promise<DdsSst[]> {
   })
 }
 
-export async function criarDdsSst(dados: Partial<DdsSst>): Promise<DdsSst> {
+export async function criarDdsSst(dados: Partial<DdsSst>, anexo?: File | null): Promise<DdsSst> {
+  if (anexo) {
+    // PocketBase: campo file (sst_dds.anexo) exige multipart/form-data
+    const fd = new FormData()
+    for (const [k, v] of Object.entries(dados)) {
+      if (v === undefined || v === null) continue
+      fd.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v))
+    }
+    fd.append('anexo', anexo, anexo.name)
+    return await pb.collection('sst_dds').create<DdsSst>(fd)
+  }
   return await pb.collection('sst_dds').create<DdsSst>(dados)
 }
 
-export async function assinarDdsSst(
+export async function atualizarDdsSst(
   id: string,
-  dados: {
-    assinatura_condutor: string
-    assinada: boolean
-    assinada_em: string
-    assinatura_hash: string
-    geoloc?: string
-  },
+  dados: Partial<DdsSst>,
+  anexo?: File | null,
 ): Promise<DdsSst> {
+  if (anexo) {
+    const fd = new FormData()
+    for (const [k, v] of Object.entries(dados)) {
+      if (v === undefined || v === null) continue
+      fd.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v))
+    }
+    fd.append('anexo', anexo, anexo.name)
+    return await pb.collection('sst_dds').update<DdsSst>(id, fd)
+  }
   return await pb.collection('sst_dds').update<DdsSst>(id, dados)
+}
+
+/** URL do anexo (foto/PDF do DDS assinado) — null quando o DDS não tem anexo. */
+export function urlAnexoDdsSst(d: Pick<DdsSst, 'id' | 'anexo'>): string | null {
+  if (!d.anexo) return null
+  return pb.files.getURL({ collectionIdOrName: 'sst_dds', id: d.id } as never, d.anexo)
 }
 
 export async function cancelarDdsSst(id: string, justificativa: string): Promise<DdsSst> {
