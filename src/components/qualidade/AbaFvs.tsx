@@ -3,6 +3,8 @@ import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { CartaoEquip, Rotulo, inputCls, Vazio, dataBR } from '@/components/equipamentos/uiEquip'
 import { FaixaQual, CarimboFvs, AZUL_QUAL, VERMELHO_NC } from '@/components/qualidade/uiQual'
+import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
+import { urlArquivoDe } from '@/services/qualidade'
 import {
   listarFvs,
   listarObrasQual,
@@ -123,6 +125,8 @@ export default function AbaFvs() {
     return fichas.filter((f) => {
       const obraNome = (f as any).obra_expanded?.nome?.toLowerCase() || ''
       const casa = (
+        (f.numero_fvs || '') +
+        ' ' +
         f.servico +
         ' ' +
         f.empreiteiro +
@@ -287,17 +291,17 @@ export default function AbaFvs() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(280px,340px)_1fr]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(280px,340px)_1fr] print:block">
       {/* lista à esquerda */}
-      <div className="space-y-3">
+      <div className="space-y-3 print:hidden">
         <CartaoEquip>
-          <Rotulo htmlFor="fvs-busca">Buscar (obra, serviço, local ou empreiteiro)</Rotulo>
+          <Rotulo htmlFor="fvs-busca">Buscar (nº, obra, serviço, local ou empreiteiro)</Rotulo>
           <input
             id="fvs-busca"
             className={inputCls}
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Ex.: meio-fio, Frente A…"
+            placeholder="Ex.: FVS.00010, meio-fio, Frente A…"
           />
           <div className="mt-2">
             <Rotulo htmlFor="fvs-status">Filtrar por status</Rotulo>
@@ -314,7 +318,7 @@ export default function AbaFvs() {
             </select>
           </div>
         </CartaoEquip>
-        <CartaoEquip className="p-0">
+        <CartaoEquip className="p-0 print:hidden">
           <FaixaQual>
             <h3 className="text-sm font-bold uppercase tracking-wide">Fichas ({lista.length})</h3>
           </FaixaQual>
@@ -332,7 +336,14 @@ export default function AbaFvs() {
                       (selecionada?.id === f.id ? 'bg-slate-100' : '')
                     }
                   >
-                    <p className="text-sm font-semibold text-slate-800">{f.servico}</p>
+                    <p className="text-sm font-semibold text-slate-800">
+                      {f.numero_fvs ? (
+                        <span className="mr-1 font-mono text-xs" style={{ color: AZUL_QUAL }}>
+                          {f.numero_fvs}
+                        </span>
+                      ) : null}
+                      {f.servico}
+                    </p>
                     <p className="text-xs text-slate-500">
                       {(f as any).obra_expanded?.nome || '—'} · {dataBR(f.data_inspecao)} ·{' '}
                       {f.empreiteiro || '—'}
@@ -347,7 +358,7 @@ export default function AbaFvs() {
       </div>
 
       {/* ficha à direita */}
-      <div className="space-y-3">
+      <div className="space-y-3 print:hidden">
         {!selecionada ? (
           <CartaoEquip>
             <Vazio>
@@ -360,8 +371,23 @@ export default function AbaFvs() {
               <FaixaQual>
                 <h3 className="text-sm font-bold uppercase tracking-wide">
                   Ficha de Verificação de Serviço
+                  {selecionada.numero_fvs ? (
+                    <span className="ml-2 font-mono text-sm font-normal tracking-normal">
+                      {selecionada.numero_fvs}
+                    </span>
+                  ) : null}
                 </h3>
-                <CarimboFvs status={selecionada.status} />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    aria-label="Imprimir ficha FVS"
+                    className="min-h-9 rounded-md bg-white/15 px-3 text-xs font-bold uppercase tracking-wide text-white hover:bg-white/25"
+                  >
+                    🖨 Imprimir
+                  </button>
+                  <CarimboFvs status={selecionada.status} />
+                </div>
               </FaixaQual>
               <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
                 <div>
@@ -645,6 +671,143 @@ export default function AbaFvs() {
                 <p className="text-sm text-slate-500">Nenhuma RNC gerada por esta ficha.</p>
               )}
             </CartaoEquip>
+
+            {/* -------------------------------------------------- impresso (só na impressão) */}
+            <div
+              id="relatorio-fvs"
+              className="hidden print:block print-paginated bg-white text-black"
+            >
+              <CabecalhoImpressao
+                titulo="Folha de Verificação de Serviço — FVS"
+                subtitulo={selecionada.numero_fvs || undefined}
+              />
+              <section className="mt-4 space-y-3">
+                <h2 className="text-base font-bold" style={{ color: AZUL_QUAL }}>
+                  1. Identificação
+                </h2>
+                <table className="w-full border-collapse text-sm">
+                  <tbody>
+                    {(
+                      [
+                        ['Nº da FVS', selecionada.numero_fvs || '—'],
+                        [
+                          'Obra',
+                          (selecionada as unknown as { obra_expanded?: { nome?: string } })
+                            .obra_expanded?.nome || '—',
+                        ],
+                        ['Contrato', selecionada.contrato || '—'],
+                        ['Medição nº', selecionada.medicao_num || '—'],
+                        ['Engenheiro', selecionada.engenheiro || '—'],
+                        ['Empreiteiro/executor', selecionada.empreiteiro || '—'],
+                        ['Serviço', selecionada.servico || '—'],
+                        [
+                          'Local',
+                          [selecionada.frente, selecionada.trecho, selecionada.estaca]
+                            .filter(Boolean)
+                            .join(' · ') || '—',
+                        ],
+                        ['Data da inspeção', dataBR(selecionada.data_inspecao)],
+                        ['Verificador', selecionada.verificador || '—'],
+                        ['Status', selecionada.status],
+                        ['Preenchida por', selecionada.criado_por || '—'],
+                      ] as const
+                    ).map(([r, v]) => (
+                      <tr key={r} className="border border-slate-300">
+                        <th className="w-56 border border-slate-300 bg-slate-100 px-2 py-1 text-left">
+                          {r}
+                        </th>
+                        <td className="border border-slate-300 px-2 py-1">{v}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                <h2 className="text-base font-bold" style={{ color: AZUL_QUAL }}>
+                  2. Itens verificados
+                </h2>
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-100">
+                      <th className="border border-slate-300 px-1 py-1">Código</th>
+                      <th className="border border-slate-300 px-1 py-1">Requisito</th>
+                      <th className="border border-slate-300 px-1 py-1">Aferição</th>
+                      <th className="border border-slate-300 px-1 py-1">Crít.</th>
+                      <th className="border border-slate-300 px-1 py-1">Resultado</th>
+                      <th className="border border-slate-300 px-1 py-1">Valor medido / obs.</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selecionada.itens.map((it, i) => (
+                      <tr key={i}>
+                        <td className="border border-slate-300 px-1 py-1 font-mono">{it.codigo}</td>
+                        <td className="border border-slate-300 px-1 py-1">
+                          {it.descricao}
+                          <br />
+                          <span className="text-[10px] text-slate-600">
+                            Padrão: {it.valor_padrao} · Tol.: {it.tolerancia}
+                          </span>
+                        </td>
+                        <td className="border border-slate-300 px-1 py-1">{it.afericao}</td>
+                        <td className="border border-slate-300 px-1 py-1 text-center font-bold">
+                          {it.critico ? 'SIM' : '—'}
+                        </td>
+                        <td className="border border-slate-300 px-1 py-1">
+                          {it.resultado === 'S'
+                            ? 'CONFORME'
+                            : it.resultado === 'N'
+                              ? 'NÃO CONFORME'
+                              : it.resultado === 'NA'
+                                ? 'N/A'
+                                : '—'}
+                        </td>
+                        <td className="border border-slate-300 px-1 py-1">
+                          {it.valor_medido || it.observacao || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                {(selecionada.observacoes || selecionada.acoes) && (
+                  <>
+                    <h2 className="text-base font-bold" style={{ color: AZUL_QUAL }}>
+                      3. Observações / ações
+                    </h2>
+                    <p className="whitespace-pre-wrap text-sm">
+                      {[selecionada.observacoes, selecionada.acoes].filter(Boolean).join('\n')}
+                    </p>
+                  </>
+                )}
+
+                {(selecionada.fotos || []).length > 0 && (
+                  <>
+                    <h2 className="text-base font-bold" style={{ color: AZUL_QUAL }}>
+                      4. Relatório fotográfico
+                    </h2>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(selecionada.fotos || []).map((f, i) => (
+                        <figure key={i} className="border border-slate-300 p-1">
+                          <img
+                            src={urlArquivoDe(
+                              { collectionId: selecionada.collectionId, id: selecionada.id },
+                              f,
+                            )}
+                            alt={'Foto ' + (i + 1) + ' da FVS ' + (selecionada.numero_fvs || '')}
+                            className="h-40 w-full object-cover"
+                          />
+                          <figcaption className="text-[11px]">Foto {i + 1}</figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                <p className="mt-6 text-[11px] text-slate-600">
+                  Emitida em {dataBR(new Date().toISOString())} · Verificador:{' '}
+                  {selecionada.verificador || '—'}
+                </p>
+              </section>
+            </div>
           </>
         )}
       </div>

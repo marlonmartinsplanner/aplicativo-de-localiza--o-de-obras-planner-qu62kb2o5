@@ -11,10 +11,8 @@
 const AUTH = "@request.auth.id != ''"
 
 function addCampo(app, col, field) {
-  try {
-    col.fields.getByName(field.name)
-    return
-  } catch (_) {}
+  // getByName devolve null (não lança) quando o campo não existe.
+  if (col.fields.getByName(field.name)) return
   col.fields.add(field)
   app.save(col)
 }
@@ -75,8 +73,9 @@ migrate(
           { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
           { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
         ],
-        indexes: [ + nome +  + nome + ],
+        indexes: [],
       })
+      col.indexes.push('CREATE UNIQUE INDEX idx_' + nome + '_codigo ON ' + nome + ' (codigo)')
       app.save(col)
       console.log('[0031] coleção ' + nome + ' criada.')
       return col

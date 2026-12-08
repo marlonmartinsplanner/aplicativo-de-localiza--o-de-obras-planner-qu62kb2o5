@@ -190,10 +190,51 @@ export async function encerrarRnc(id: string): Promise<Rnc> {
 }
 
 export async function reabrirRnc(id: string, justificativa: string): Promise<Rnc> {
+  const auth = pb.authStore.record as { name?: string; email?: string } | null
   return pb.collection(COLECAO.rnc).update(id, {
     status: 'Em tratamento',
     reabertura_justificativa: justificativa,
+    // data/por gravados no SERVIDOR pelo hook (reaberta_em / reaberta_por / reaberturas)
+    reabertura_por: auth?.name || auth?.email || '',
   }) as Promise<Rnc>
+}
+
+// ---------------------------------------------------------------- Catálogos (anomalias / origens de falha)
+export interface CatalogoItem {
+  id: string
+  codigo: string
+  descricao: string
+  ativo: boolean
+  criado_por: string
+}
+
+export async function listarCatalogo(tipo: 'anomalias' | 'origens'): Promise<CatalogoItem[]> {
+  const colecao = tipo === 'anomalias' ? 'qual_cat_anomalias' : 'qual_cat_origens_falha'
+  return pb.collection(colecao).getFullList({ sort: 'codigo' }) as Promise<CatalogoItem[]>
+}
+
+export async function criarCatalogo(
+  tipo: 'anomalias' | 'origens',
+  codigo: string,
+  descricao: string,
+): Promise<CatalogoItem> {
+  const auth = pb.authStore.record as { name?: string; email?: string } | null
+  const colecao = tipo === 'anomalias' ? 'qual_cat_anomalias' : 'qual_cat_origens_falha'
+  return pb.collection(colecao).create({
+    codigo: codigo.trim(),
+    descricao: descricao.trim(),
+    ativo: true,
+    criado_por: auth?.name || auth?.email || '',
+  }) as Promise<CatalogoItem>
+}
+
+export async function atualizarCatalogo(
+  tipo: 'anomalias' | 'origens',
+  id: string,
+  dados: { descricao?: string; ativo?: boolean },
+): Promise<CatalogoItem> {
+  const colecao = tipo === 'anomalias' ? 'qual_cat_anomalias' : 'qual_cat_origens_falha'
+  return pb.collection(colecao).update(id, dados) as Promise<CatalogoItem>
 }
 
 // ---------------------------------------------------------------- Modelos de serviço
@@ -310,4 +351,4 @@ export function pareto6M(rncs: Rnc[]): { m: string; total: number }[] {
 }
 
 export { PRAZO_POR_CRITICIDADE }
-export type { AcaoPlano, RegistroCiencia }
+export type { AcaoPlano, RegistroCiencia, CatalogoItem }

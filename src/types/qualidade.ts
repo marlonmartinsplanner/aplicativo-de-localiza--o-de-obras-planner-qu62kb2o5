@@ -63,6 +63,7 @@ export interface Fvs {
   fvs_original: string
   rncs: string[]
   concluida: boolean
+  numero_fvs: string
   criado_por: string
   created: string
   updated: string
@@ -125,6 +126,10 @@ export interface Rnc {
   visto_gerente: boolean
   visto_diretoria: boolean
   reabertura_justificativa: string
+  reabertura_por: string
+  reaberta_em: string
+  reaberta_por: string
+  reaberturas: ReaberturaRnc[] | null
   aberta_em: string
   encerrada_em: string
   criado_por: string
@@ -134,6 +139,13 @@ export interface Rnc {
   expand?: { obra?: ObraResumo }
   collectionId?: string
   collectionName?: string
+}
+
+/** Registro de uma reabertura de RNC (histórico acumulado em qual_rnc.reaberturas). */
+export interface ReaberturaRnc {
+  data: string
+  por: string
+  justificativa: string
 }
 
 export interface Causa6M {

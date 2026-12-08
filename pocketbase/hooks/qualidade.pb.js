@@ -151,10 +151,25 @@ onRecordUpdate('qual_rnc', (e) => {
         'RNC encerrada é somente leitura. Use a reabertura com justificativa.',
       )
     }
+    // dados da reabertura (data e autor), gravados no SERVIDOR
+    const agora = new Date().toISOString().replace('T', ' ').slice(0, 19) + 'Z'
+    if (!rec.get('reaberta_em')) rec.set('reaberta_em', agora)
+    const por = rec.get('reabertura_por') || rec.get('criado_por') || '(sistema)'
+    rec.set('reaberta_por', por)
+    // histórico acumulado de reaberturas (json)
+    const lista = rec.get('reaberturas') || []
+    if (Array.isArray(lista)) {
+      lista.push({
+        data: agora,
+        por: por,
+        justificativa: String(rec.get('reabertura_justificativa')),
+      })
+      rec.set('reaberturas', lista)
+    }
     qualRegHist(
       'RNC',
       rec.id,
-      rec.get('criado_por') || '(sistema)',
+      por,
       'RNC REABERTA. Justificativa: ' + rec.get('reabertura_justificativa'),
     )
     e.next()
@@ -217,6 +232,34 @@ onRecordUpdate('qual_rnc', (e) => {
       rec.get('criado_por') || '(sistema)',
       'Alterado: ' + mudancas.join(', ') + '.',
     )
+  }
+})
+
+// ----------------------- FVS: criação (numeração servidor) -----------------------
+onRecordCreate('qual_fvs', (e) => {
+  const rec = e.record
+  if (rec.get('numero_fvs')) {
+    e.next()
+    return
+  }
+  // FVS.00010, FVS.00020… (incremento de 10, mesmo padrão servidor da RNC)
+  let seq = 0
+  try {
+    const maior = $app.findFirstRecordByFilter('qual_fvs', "numero_fvs != ''", '-numero_fvs')
+    if (maior) {
+      const m = String(maior.get('numero_fvs')).replace(/\D/g, '')
+      if (m) seq = parseInt(m, 10) || 0
+    }
+  } catch (_) {}
+  for (let i = 0; i < 5; i++) {
+    seq += 10
+    const candidato = 'FVS.' + String(seq).padStart(5, '0')
+    try {
+      $app.findFirstRecordByFilter('qual_fvs', "numero_fvs = '" + candidato + "'")
+    } catch (_) {
+      rec.set('numero_fvs', candidato)
+      break
+    }
   }
 })
 

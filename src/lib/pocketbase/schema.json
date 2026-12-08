@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T21:55:21.340Z",
+  "generatedAt": "2026-12-08T22:11:15.583Z",
   "collections": [
     {
       "name": "users",
@@ -4351,9 +4351,18 @@
           "required": false,
           "system": false,
           "collectionRef": "qual_rnc"
+        },
+        {
+          "name": "numero_fvs",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
-      "indexes": ["CREATE INDEX idx_qual_fvs_obra ON qual_fvs (obra)"]
+      "indexes": [
+        "CREATE INDEX idx_qual_fvs_obra ON qual_fvs (obra)",
+        "CREATE UNIQUE INDEX idx_qual_fvs_numero ON qual_fvs (numero_fvs) WHERE numero_fvs != ''"
+      ]
     },
     {
       "name": "qual_rnc",
@@ -4689,6 +4698,24 @@
           "required": false,
           "system": false,
           "collectionRef": "qual_rnc"
+        },
+        {
+          "name": "reaberturas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reaberta_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reaberta_por",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -8173,6 +8200,114 @@
         }
       ],
       "indexes": ["CREATE INDEX `idx_equip_chk_ativo` ON `equip_checklists_ativo` (ativo)"]
+    },
+    {
+      "name": "qual_cat_anomalias",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "codigo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_qual_cat_anomalias_codigo ON qual_cat_anomalias (codigo)"
+      ]
+    },
+    {
+      "name": "qual_cat_origens_falha",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "codigo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_qual_cat_origens_falha_codigo ON qual_cat_origens_falha (codigo)"
+      ]
     }
   ]
 }
