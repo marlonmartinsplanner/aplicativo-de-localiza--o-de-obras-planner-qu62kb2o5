@@ -27,7 +27,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { listarObras } from '@/services/obras'
-import type { Obra } from '@/types'
+import type { Obra, Usuario } from '@/types'
+import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { podeGravar, ehMaster } from '@/lib/alcadas'
 import { dataBR, hojeISO, listarParamNormativos } from '@/services/seguranca'
 import {
   aprovarApr,
@@ -132,6 +135,20 @@ function dataPadrao(dias: number): string {
 }
 
 export default function AbaApr() {
+  const { usuario } = useAuth() as { usuario?: (Usuario & { papel?: string }) | null }
+  const { nivel } = useAlcadas()
+  // Alçadas: gravar exige EDITAR/MODIFICAR na aba Segurança (podeGravar);
+  // a APROVAÇÃO da APR é restrita a Diretoria ou master (Marlon/Carla por e-mail).
+  // Alterar registro existente: só criador, papel Segurança/RH ou master.
+  const podeSalvarAba = podeGravar(nivel('Segurança'))
+  const podeAprovar = !!usuario && (ehMaster(usuario.email) || usuario.papel === 'Diretoria')
+  const podeEditarRegistro = (criadoPor?: string) => {
+    if (!usuario || !podeSalvarAba) return false
+    if (ehMaster(usuario.email)) return true
+    if (usuario.papel === 'Segurança' || usuario.papel === 'RH') return true
+    const eu = usuario.name || ''
+    return !!criadoPor && (criadoPor === eu || criadoPor === usuario.email)
+  }
   const [obras, setObras] = useState<Obra[]>([])
   const [modelos, setModelos] = useState<AprModelo[]>([])
   const [aprs, setAprs] = useState<Apr[]>([])
@@ -287,6 +304,10 @@ export default function AbaApr() {
   }
 
   async function salvarApr() {
+    if (!podeSalvarAba) {
+      toast({ title: 'Sem alçada para gravar na aba Segurança', variant: 'destructive' })
+      return
+    }
     if (!obraId || !atividade.trim()) {
       toast({ title: 'Obra e atividade são obrigatórias', variant: 'destructive' })
       return
@@ -324,6 +345,7 @@ export default function AbaApr() {
         ),
         valida_ate: validaAte,
         status: 'Pendente',
+        criado_por: usuario?.name || usuario?.email || '',
       })
       toast({
         title: 'APR emitida',
@@ -407,12 +429,19 @@ export default function AbaApr() {
 
       {/* barra de ações */}
       <div className="flex flex-wrap items-center gap-2">
-        <Button className="bg-sky-700 hover:bg-sky-600" onClick={abrirModalModelo}>
+        <Button
+          className="bg-sky-700 hover:bg-sky-600"
+          onClick={abrirModalModelo}
+          disabled={!podeSalvarAba}
+          title={podeSalvarAba ? undefined : 'Sem alçada para gravar na aba Segurança'}
+        >
           Novo modelo de APR
         </Button>
         <Button
           className="bg-emerald-700 hover:bg-emerald-600"
           onClick={() => abrirNovaApr(modelos.find((m) => m.id === modeloEscolhido))}
+          disabled={!podeSalvarAba}
+          title={podeSalvarAba ? undefined : 'Sem alçada para gravar na aba Segurança'}
         >
           Emitir APR
         </Button>
@@ -526,7 +555,7 @@ export default function AbaApr() {
                     {a.aprovado_por_lider && <span>· Líder: {a.aprovado_por_lider}</span>}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {a.status !== 'Aprovada' && a.status !== 'Cancelada' && (
+                    {podeAprovar && a.status !== 'Aprovada' && a.status !== 'Cancelada' && (
                       <Button
                         size="sm"
                         className="bg-sky-700 hover:bg-sky-600"
@@ -540,6 +569,11 @@ export default function AbaApr() {
                         Aprovar
                       </Button>
                     )}
+                    {!podeAprovar && a.status === 'Pendente' && (
+                      <span className="self-center text-xs text-slate-500">
+                        Aprovação restrita à Diretoria
+                      </span>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"
@@ -548,7 +582,7 @@ export default function AbaApr() {
                     >
                       Imprimir
                     </Button>
-                    {a.status !== 'Cancelada' && (
+                    {a.status !== 'Cancelada' && podeEditarRegistro(a.criado_por) && (
                       <Button
                         size="sm"
                         variant="outline"
