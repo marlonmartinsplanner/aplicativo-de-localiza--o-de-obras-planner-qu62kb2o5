@@ -9,6 +9,7 @@ import { AbaCautelas } from '@/components/equipamentos/AbaCautelas'
 import { AbaInspecoes } from '@/components/equipamentos/AbaInspecoes'
 import { AbaManutencao } from '@/components/equipamentos/AbaManutencao'
 import { AbaLocacao } from '@/components/equipamentos/AbaLocacao'
+import { AbaRelatoriosLocacao } from '@/components/equipamentos/AbaRelatoriosLocacao'
 import { AbaPartes } from '@/components/equipamentos/AbaPartes'
 import { AbaMedicao } from '@/components/equipamentos/AbaMedicao'
 import AbaParametros from '@/components/equipamentos/AbaParametros'
@@ -22,6 +23,7 @@ const SUB_ABAS = [
   { id: 'inspecoes', rotulo: 'Inspeções' },
   { id: 'manutencao', rotulo: 'Manutenção' },
   { id: 'locacao', rotulo: 'Locação' },
+  { id: 'relatorios', rotulo: 'Relatórios' },
   { id: 'partes', rotulo: 'Parte diária' },
   { id: 'medicao', rotulo: 'Medição' },
   { id: 'parametros', rotulo: 'Parâmetros' },
@@ -66,6 +68,7 @@ export default function Equipamentos() {
         {subAba === 'inspecoes' && <AbaInspecoes />}
         {subAba === 'manutencao' && <AbaManutencao />}
         {subAba === 'locacao' && <AbaLocacao />}
+        {subAba === 'relatorios' && <AbaRelatoriosLocacao />}
         {subAba === 'partes' && <AbaPartes />}
         {subAba === 'medicao' && <AbaMedicao />}
         {subAba === 'custos' && <AbaCustos />}

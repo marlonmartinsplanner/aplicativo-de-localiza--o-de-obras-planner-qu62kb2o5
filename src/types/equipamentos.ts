@@ -278,6 +278,7 @@ export interface ContratoLocacao {
   devolucao_observacoes: string
   devolucao_por: string
   devolucao_data: string
+  criado_por: string
 }
 
 /** Checklist individual de um ativo (coleção equip_checklists_ativo). */

@@ -43,7 +43,7 @@ export function AbaLocacao() {
   const [contratos, setContratos] = useState<ContratoLocacao[]>([])
   const [partes, setPartes] = useState<ParteDiaria[]>([])
   const [ativos, setAtivos] = useState<Ativo[]>([])
-  const [obras] = useState<{ id: string; nome: string }[]>([])
+  const [obras, setObras] = useState<{ id: string; nome: string }[]>([])
   const [carregando, setCarregando] = useState(true)
   const [processando, setProcessando] = useState(false)
   const [erroForm, setErroForm] = useState<string | null>(null)
@@ -80,6 +80,21 @@ export function AbaLocacao() {
   useEffect(() => {
     recarregar()
   }, [recarregar])
+
+  // Obras para o dropdown do contrato de locação (listarObras de @/services/obras).
+  useEffect(() => {
+    let vivo = true
+    listarObras()
+      .then((lista) => {
+        if (vivo) setObras(lista.map((o) => ({ id: o.id, nome: o.nome })))
+      })
+      .catch(() => {
+        /* dropdown de obra fica vazio, mas a aba continua funcionando */
+      })
+    return () => {
+      vivo = false
+    }
+  }, [])
 
   const alertas = useMemo(() => alertasContratos(contratos, partes, hojeISO()), [contratos, partes])
 

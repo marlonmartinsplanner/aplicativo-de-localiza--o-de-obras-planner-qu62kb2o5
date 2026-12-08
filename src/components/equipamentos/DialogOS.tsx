@@ -23,6 +23,7 @@ import { urlArquivoDe } from '@/services/equipamentos'
 import type { Ativo, OrdemServico } from '@/types/equipamentos'
 import { ehMaster } from '@/lib/alcadas'
 import { useAuth } from '@/contexts/AuthContext'
+import { usePerfis } from '@/hooks/usePerfis'
 import { useToast } from '@/hooks/use-toast'
 
 interface Props {
@@ -38,6 +39,8 @@ const STATUS_ORC = ['Pendente', 'Aprovado', 'Reprovado'] as const
 
 export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: Props) {
   const { usuario } = useAuth()
+  // Papel real do usuário logado vem do perfil (usePerfis), não do auth.
+  const { papel } = usePerfis()
   const { toast } = useToast()
   const [problema, setProblema] = useState('')
   const [causa, setCausa] = useState('')
@@ -52,10 +55,11 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
   const [fotos, setFotos] = useState<File[]>([])
   const [processando, setProcessando] = useState(false)
 
-  const podeAprovar = useMemo(() => {
-    const papel = (usuario as unknown as { papel?: string } | undefined)?.papel
-    return papel === 'Diretoria' || ehMaster(usuario?.email)
-  }, [usuario])
+  // Aprovação de orçamento: só Diretoria ou usuário master (Marlon/Carla).
+  const podeAprovar = useMemo(
+    () => papel === 'Diretoria' || ehMaster(usuario?.email),
+    [papel, usuario],
+  )
 
   useEffect(() => {
     if (!aberto) return
