@@ -176,7 +176,7 @@ export async function criarOS(dados: Record<string, unknown>) {
     .create({ ...dados, numero, status: 'Aberta', aberta_em: agoraISO() })
 }
 
-export const atualizarOS = (id: string, dados: Record<string, unknown>) =>
+export const atualizarOS = (id: string, dados: FormData | Record<string, unknown>) =>
   pb.collection('equip_os').update(id, dados)
 
 // ---------- Contratos de locação ----------
@@ -187,7 +187,7 @@ export async function criarContrato(dados: Record<string, unknown>) {
   return pb.collection('equip_contratos_locacao').create(dados)
 }
 
-export const atualizarContrato = (id: string, dados: Record<string, unknown>) =>
+export const atualizarContrato = (id: string, dados: FormData | Record<string, unknown>) =>
   pb.collection('equip_contratos_locacao').update(id, dados)
 
 // ---------- Regras de parada ----------
