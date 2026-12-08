@@ -1,4 +1,4 @@
-/** AbaEfetivo — apontamento diário de efetivo por função (próprio × terceiro). */
+/** AbaEfetivo — apontamento diário de efetivo por função (própria × terceiro × horas). */
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +11,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { toast } from '@/hooks/use-toast'
+import { useAuth } from '@/contexts/AuthContext'
+import type { Usuario } from '@/types'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { podeGravar, ehMaster } from '@/lib/alcadas'
+import { DialogImportacaoEfetivo } from './DialogImportacaoEfetivo'
 import {
   itensDe,
   criarEfetivo,
@@ -28,11 +33,27 @@ import { CabecalhoSst } from './CabecalhoSst'
 const CLIMAS = ['Sol', 'Nublado', 'Chuva', 'Chuva forte', 'Vento'] as const
 
 export default function AbaEfetivo() {
+  const { usuario } = useAuth() as { usuario?: (Usuario & { papel?: string }) | null }
+  const { nivel } = useAlcadas()
+  const nivelAba = nivel('Segurança')
+  // Alçada: gravar exige EDITAR/MODIFICAR na aba; alterar um registro existente
+  // só pelo criador, superior do setor (papel Segurança/RH) ou master (e-mail).
+  const podeSalvarAba = podeGravar(nivelAba)
+  const podeEditarRegistro = (criadoPor?: string) => {
+    if (!usuario || !podeSalvarAba) return false
+    if (ehMaster(usuario.email)) return true
+    if (usuario.papel === 'Segurança' || usuario.papel === 'RH') return true
+    const eu = usuario.name || ''
+    return !!criadoPor && (criadoPor === eu || criadoPor === usuario.email)
+  }
   const [registros, setRegistros] = useState<EfetivoDiario[]>([])
   const [funcoes, setFuncoes] = useState<FuncaoSst[]>([])
   const [obras, setObras] = useState<{ id: string; nome: string }[]>([])
   const [carregando, setCarregando] = useState(true)
   const [aberto, setAberto] = useState(false)
+  const [importacaoAberta, setImportacaoAberta] = useState(false)
+  const [editandoId, setEditandoId] = useState<string | null>(null)
+  const [editandoCriadoPor, setEditandoCriadoPor] = useState<string>('')
   const [mes, setMes] = useState(hojeISO().slice(0, 7))
 
   const [obraId, setObraId] = useState('')
@@ -41,7 +62,6 @@ export default function AbaEfetivo() {
   const [frente, setFrente] = useState('')
   const [observacao, setObservacao] = useState('')
   const [itens, setItens] = useState<ItemEfetivo[]>([])
-  const [editandoId, setEditandoId] = useState<string | null>(null)
 
   async function carregar() {
     setCarregando(true)
@@ -50,7 +70,7 @@ export default function AbaEfetivo() {
       setRegistros(regs)
       setFuncoes(fns)
       setObras(obs.map((o) => ({ id: o.id, nome: o.nome })))
-      if (obs.length && !obraId) setObraId(obs[0].id)
+      if (obs.length) setObraId((atual) => atual || obs[0].id)
     } catch (e) {
       toast({
         title: 'Erro ao carregar',
@@ -69,6 +89,7 @@ export default function AbaEfetivo() {
 
   function abrirNovo() {
     setEditandoId(null)
+    setEditandoCriadoPor('')
     setData(hojeISO())
     setClima('Sol')
     setFrente('')
@@ -85,6 +106,28 @@ export default function AbaEfetivo() {
     setFrente(r.frente || '')
     setObservacao(r.observacao || '')
     setItens(itensDe(r))
+    setEditandoCriadoPor(r.criado_por || '')
+    setAberto(true)
+  }
+
+  /** Mescla a planilha no rascunho aberto por função (preserva as demais). */
+  function aplicarImportacao(novos: ItemEfetivo[]) {
+    setItens((old) => {
+      const base = old.length
+        ? old
+        : funcoes.map((f) => ({ funcao: f.nome, proprio: 0, terceiro: 0, horas: 8 }))
+      const mapa = new Map(base.map((i) => [i.funcao, i]))
+      novos.forEach((n) => {
+        const atual = mapa.get(n.funcao) || { funcao: n.funcao, proprio: 0, terceiro: 0, horas: 8 }
+        mapa.set(n.funcao, {
+          ...atual,
+          proprio: n.proprio,
+          terceiro: n.terceiro,
+          horas: n.horas || atual.horas || 8,
+        })
+      })
+      return Array.from(mapa.values())
+    })
     setAberto(true)
   }
 
@@ -108,13 +151,19 @@ export default function AbaEfetivo() {
     }
     try {
       if (editandoId) {
-        await atualizarEfetivo(editandoId, dados as never)
+        await atualizarEfetivo(editandoId, {
+          ...(dados as Record<string, unknown>),
+          criado_por: editandoCriadoPor,
+        })
         toast({ title: 'Apontamento atualizado' })
       } else {
-        await criarEfetivo(dados as never)
+        await criarEfetivo({
+          ...(dados as Record<string, unknown>),
+          criado_por: usuario?.name || usuario?.email || '',
+        })
         toast({
           title: 'Efetivo lançado',
-          description: `${totalDia} pessoas — ${totalDia * 8} h.h no dia.`,
+          description: `${totalDia} pessoas no dia.`,
         })
       }
       setAberto(false)
@@ -156,8 +205,8 @@ export default function AbaEfetivo() {
     () => diasDoMes.map((_, idx) => tabela.reduce((acc, [, vals]) => acc + (vals[idx] || 0), 0)),
     [tabela, diasDoMes],
   )
-  const mediaDia = totalPorDia.filter((t) => t > 0)
-  const media = mediaDia.length ? mediaDia.reduce((a, b) => a + b, 0) / mediaDia.length : 0
+  const comEfetivo = totalPorDia.filter((t) => t > 0)
+  const media = comEfetivo.length ? comEfetivo.reduce((a, b) => a + b, 0) / comEfetivo.length : 0
 
   function exportarMes() {
     const linha1 = [`Relatório de efetivo — ${mes}`]
@@ -194,8 +243,20 @@ export default function AbaEfetivo() {
             className="mt-1 w-40 bg-white"
           />
         </div>
-        <Button onClick={abrirNovo} className="bg-blue-700 hover:bg-blue-800">
+        <Button
+          onClick={abrirNovo}
+          disabled={!podeSalvarAba}
+          className="bg-blue-700 hover:bg-blue-800"
+        >
           + Lançar efetivo do dia
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => setImportacaoAberta(true)}
+          disabled={!podeSalvarAba}
+          className="border-blue-700 text-blue-700"
+        >
+          Importar planilha
         </Button>
         <Button variant="outline" onClick={exportarMes} className="border-blue-700 text-blue-700">
           Exportar CSV
@@ -214,22 +275,7 @@ export default function AbaEfetivo() {
         />
         <div className="mt-2 grid grid-cols-2 gap-1 text-xs md:grid-cols-3">
           <span>
-            <strong>Cliente:</strong> —
-          </span>
-          <span>
             <strong>Obra:</strong> {obras.find((o) => o.id === obraId)?.nome || '—'}
-          </span>
-          <span>
-            <strong>Contrato:</strong> —
-          </span>
-          <span>
-            <strong>Local:</strong> —
-          </span>
-          <span>
-            <strong>Processo:</strong> —
-          </span>
-          <span>
-            <strong>Prazo:</strong> —
           </span>
         </div>
       </div>
@@ -296,6 +342,7 @@ export default function AbaEfetivo() {
                 size="sm"
                 variant="outline"
                 onClick={() => abrirEdicao(r)}
+                disabled={!podeEditarRegistro(r.criado_por)}
                 className="border-blue-700 text-blue-700"
               >
                 Editar
@@ -310,12 +357,18 @@ export default function AbaEfetivo() {
             <p className="text-sm text-slate-800">{r.frente || '—'}</p>
             <p className="mt-1 text-xs text-slate-600">
               {itensDe(r)
-                .map((i) => `${i.funcao}: ${i.proprio}p/${i.terceiro}t`)
+                .map((i) => `${i.funcao}: ${i.proprio}p/${i.terceiro}t · ${i.horas || 8}h`)
                 .join(' · ') || 'sem itens'}
             </p>
           </CartaoEquip>
         ))}
       </div>
+
+      <DialogImportacaoEfetivo
+        open={importacaoAberta}
+        onOpenChange={setImportacaoAberta}
+        onImportados={aplicarImportacao}
+      />
 
       <Dialog open={aberto} onOpenChange={setAberto}>
         <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto bg-white">
@@ -377,8 +430,14 @@ export default function AbaEfetivo() {
               </div>
             </div>
             <div>
-              <Rotulo>Efetivo por função (próprio × terceiro)</Rotulo>
+              <Rotulo>Efetivo por função (própria × terceiro × horas)</Rotulo>
               <div className="mt-1 max-h-56 space-y-1 overflow-y-auto rounded border border-slate-200 p-2">
+                <div className="grid grid-cols-[1fr_repeat(3,64px)] items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <span>Função</span>
+                  <span className="text-center">Própria</span>
+                  <span className="text-center">Terceiro</span>
+                  <span className="text-center">Horas</span>
+                </div>
                 {itens.map((it, idx) => (
                   <div
                     key={it.funcao}
@@ -390,7 +449,7 @@ export default function AbaEfetivo() {
                     <Input
                       type="number"
                       min={0}
-                      aria-label={`Próprios em ${it.funcao}`}
+                      aria-label={`Própria em ${it.funcao}`}
                       value={it.proprio || 0}
                       onChange={(e) =>
                         setItens((old) =>
@@ -403,7 +462,7 @@ export default function AbaEfetivo() {
                     <Input
                       type="number"
                       min={0}
-                      aria-label={`Terceiros em ${it.funcao}`}
+                      aria-label={`Terceiro em ${it.funcao}`}
                       value={it.terceiro || 0}
                       onChange={(e) =>
                         setItens((old) =>
@@ -429,10 +488,15 @@ export default function AbaEfetivo() {
                     />
                   </div>
                 ))}
+                {itens.length === 0 && (
+                  <p className="py-2 text-center text-xs text-slate-500">
+                    Nenhuma função cadastrada — importe pela planilha ou cadastre funções na aba
+                    Colaboradores.
+                  </p>
+                )}
               </div>
               <p className="mt-1 text-xs text-slate-600">
-                Colunas: próprio · terceiro · horas. Total do dia: <strong>{totalDia}</strong>{' '}
-                pessoas.
+                Total do dia: <strong>{totalDia}</strong> pessoas.
               </p>
             </div>
             <div>
@@ -449,7 +513,11 @@ export default function AbaEfetivo() {
             <Button variant="outline" onClick={() => setAberto(false)}>
               Cancelar
             </Button>
-            <Button onClick={salvar} className="bg-blue-700 hover:bg-blue-800">
+            <Button
+              onClick={salvar}
+              disabled={!podeSalvarAba}
+              className="bg-blue-700 hover:bg-blue-800"
+            >
               Salvar apontamento
             </Button>
           </DialogFooter>
