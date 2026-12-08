@@ -1,7 +1,12 @@
-// Aba Inspeções de Canteiro — Fase 2 SST: checklist por área do canteiro,
+// Aba Inspeções de Canteiro — Fase 2 SST (FOR-SST-08 rev.00): checklist por
+// ÁREA do catálogo SST-001..SST-288 (lançamento por combobox com busca),
 // itens com Atende SIM/NÃO/N.A. + observação; item NÃO gera não conformidade
-// com foto (comprimida ~200 KB), prazo e responsável; verificação de eficácia
-// posterior (verificado_em/verificado_por). Itens gravados via JSON.stringify.
+// com ORIGEM da falha (OFS-01..OFS-20, sem texto livre), foto (~200 KB), prazo
+// e responsável; verificação de eficácia posterior. Itens gravados via
+// JSON.stringify na coleção sst_inspecao_canteiro.
+// Alçadas (padrão AbaPt/AbaOs): gravar exige podeGravar(nivel('Segurança'));
+// alterar registro existente — verificação de eficácia — só o criador, papel
+// Segurança/RH ou masters Marlon/Carla (ehMaster).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from '@/hooks/use-toast'
@@ -9,7 +14,6 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
@@ -28,6 +32,10 @@ import {
 } from '@/components/ui/select'
 import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
+import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { podeGravar, ehMaster } from '@/lib/alcadas'
+import type { Usuario } from '@/types'
 import { hojeISO, dataBR } from '@/services/seguranca2'
 import { dataHoraBR } from '@/services/seguranca'
 import {
@@ -36,11 +44,27 @@ import {
   itensInspecaoDe,
   listarInspecoesCanteiro,
 } from '@/services/seguranca2'
-import type { AreaCanteiro, InspecaoCanteiro, ItemInspecaoCanteiro } from '@/types/seguranca2'
-import { AREAS_CANTEIRO } from '@/types/seguranca2'
+import {
+  listarItensCatalogoSst,
+  listarOrigensCatalogoSst,
+  type ItemCatalogoSst,
+  type OrigemCatalogoSst,
+} from '@/services/catalogoSst'
+import type { InspecaoCanteiro } from '@/types/seguranca2'
 import { CabecalhoSst } from './CabecalhoSst'
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { CartaoEquip as CartaoSst, Rotulo as RotuloSst, inputCls as inputSst } from './uiSst'
+import { CartaoEquip as CartaoSst, inputCls as inputSst } from './uiSst'
+import ComboboxItemSst from './ComboboxItemSst'
+import ComboboxOrigemSst from './ComboboxOrigemSst'
+import {
+  agruparPorArea,
+  areaNormalizada,
+  CabecaArea,
+  LinhaItemChecklist,
+  type Atende,
+  type ItemChecklistArea,
+} from './ChecklistPorArea'
+import { ImpressaoInspecao } from './ImpressaoInspecao'
+
 const ALVO_FOTO_BYTES = 200 * 1024 // ~200 KB por foto (padrão das abas SST)
 
 function comprimirFoto(file: File): Promise<string> {
@@ -71,75 +95,16 @@ function comprimirFoto(file: File): Promise<string> {
   })
 }
 
-type Atende = 'SIM' | 'NÃO' | 'NA'
-
-interface ItemForm extends ItemInspecaoCanteiro {
-  descricao: string
-  conforme: boolean
+interface ItemForm {
+  cat: ItemCatalogoSst
   atende: Atende
   obs: string
   prazo: string
   responsavel: string
+  origemId: string
   foto?: string
   verificado_em?: string
   verificado_por?: string
-}
-
-/** Itens padrão de cada área do canteiro (FOR-SST-08). */
-const ITENS_POR_AREA: Record<AreaCanteiro, string[]> = {
-  'Áreas de vivência (NR-24)': [
-    'Alojamento limpo, ventilado e com densidade adequada',
-    'Vestuários e refeitório em condições de higiene',
-    'Instalações sanitárias limpas e supridas',
-    'Cozinha e lavanderia em conformidade',
-  ],
-  'Proteções coletivas': [
-    'Guarda-corpo e rodapé contínuos nas periferias',
-    'Gaiolas de proteção em aberturas de piso',
-    'Sinalização e isolamento das áreas de risco',
-    'Placas de alerta legíveis e posicionadas',
-  ],
-  Andaimes: [
-    'Plataformas de trabalho com pranchas completas e travadas',
-    'Guarda-corpo e rodapé instalados em toda a extensão',
-    'Acesso seguro (escada interna) e ancoragens integrais',
-    'Base apoiada, prumo e contraventamento corretos',
-  ],
-  Escadas: [
-    'Escadas fixas com gaiola quando exigido',
-    'Escadas de mão amarradas e sem degraus soltos',
-    'Inclinação adequada e apoios firmes',
-    'Extensão acima do patamar de desembarque',
-  ],
-  Escavações: [
-    'Taludes/escoramento conforme profundidade',
-    'Barreira de proteção a pelo menos 1 m da borda',
-    'Escadas de acesso a cada trecho aberto',
-    'Solo inspecionado após chuvas',
-  ],
-  'Instalações elétricas provisórias': [
-    'Quadros de distribuição com trava e identificação',
-    'DR e aterramento funcionando',
-    'Cabos íntegros, sem emendas expostas',
-    'Proteção mecânica de cabos em tráfego',
-  ],
-  'Combate a incêndio': [
-    'Extintores desobstruídos, lacrados e no prazo',
-    'Acesso às hidrantes livre e sinalizado',
-    'Cuidados com pontos de fogo/ solda',
-    'Brigada e contatos de emergência afixados',
-  ],
-}
-
-function itensPadraoDaArea(area: AreaCanteiro): ItemForm[] {
-  return ITENS_POR_AREA[area].map((descricao) => ({
-    descricao,
-    conforme: true,
-    atende: 'SIM' as Atende,
-    obs: '',
-    prazo: '',
-    responsavel: '',
-  }))
 }
 
 const SeloAtende = ({ atende }: { atende: Atende }) =>
@@ -158,8 +123,25 @@ export default function AbaInspecoes({
   idAbrir?: string
   aoConsumirAbrir?: () => void
 }) {
+  const { usuario } = useAuth() as { usuario?: (Usuario & { papel?: string }) | null }
+  const { nivel } = useAlcadas()
+  // Alçadas (mesma regra da AbaPt/AbaOs): gravar exige EDITAR/MODIFICAR na aba
+  // Segurança (podeGravar); alterar registro existente — verificação de
+  // eficácia — só pelo criador, papel Segurança/RH ou master (Marlon/Carla via
+  // ehMaster). Regra permanente do projeto.
+  const podeSalvarAba = podeGravar(nivel('Segurança'))
+  const podeEditarRegistro = (criadoPor?: string) => {
+    if (!usuario || !podeSalvarAba) return false
+    if (ehMaster(usuario.email)) return true
+    if (usuario.papel === 'Segurança' || usuario.papel === 'RH') return true
+    const eu = usuario.name || ''
+    return !!criadoPor && (criadoPor === eu || criadoPor === usuario.email)
+  }
+
   const [obras, setObras] = useState<Obra[]>([])
   const [inspecoes, setInspecoes] = useState<InspecaoCanteiro[]>([])
+  const [itensCatalogo, setItensCatalogo] = useState<ItemCatalogoSst[]>([])
+  const [origensCatalogo, setOrigensCatalogo] = useState<OrigemCatalogoSst[]>([])
   const [carregando, setCarregando] = useState(true)
 
   const [filtroObra, setFiltroObra] = useState('all')
@@ -169,8 +151,7 @@ export default function AbaInspecoes({
   const [obraId, setObraId] = useState('')
   const [data, setData] = useState(hojeISO())
   const [inspetor, setInspetor] = useState('')
-  const [area, setArea] = useState<AreaCanteiro>('Proteções coletivas')
-  const [itens, setItens] = useState<ItemForm[]>(() => itensPadraoDaArea('Proteções coletivas'))
+  const [itens, setItens] = useState<ItemForm[]>([])
 
   // ----- modal detalhes + verificação de eficácia
   const [detalhe, setDetalhe] = useState<InspecaoCanteiro | null>(null)
@@ -184,9 +165,16 @@ export default function AbaInspecoes({
   const carregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const [o, insp] = await Promise.all([listarObras(), listarInspecoesCanteiro()])
+      const [o, insp, catIt, catOf] = await Promise.all([
+        listarObras(),
+        listarInspecoesCanteiro(),
+        listarItensCatalogoSst(),
+        listarOrigensCatalogoSst(),
+      ])
       setObras(o)
       setInspecoes(insp)
+      setItensCatalogo(catIt)
+      setOrigensCatalogo(catOf)
       if (idAbrir) {
         const alvo = insp.find((x) => x.id === idAbrir)
         if (alvo) setDetalhe(alvo)
@@ -221,29 +209,47 @@ export default function AbaInspecoes({
       ? v?.nome || '—'
       : (v && obras.find((o) => o.id === v)?.nome) || (v && v === filtroObra ? '—' : '') || '—'
 
+  const itemPorId = useMemo(() => new Map(itensCatalogo.map((i) => [i.id, i])), [itensCatalogo])
+  const origemPorId = useMemo(
+    () => new Map(origensCatalogo.map((o) => [o.id, o])),
+    [origensCatalogo],
+  )
+  const codigoNoCatalogo = useMemo(
+    () => new Set(itensCatalogo.map((i) => i.codigo)),
+    [itensCatalogo],
+  )
+
   function abrirModalNova() {
     setObraId('')
     setData(hojeISO())
     setInspetor('')
-    setArea('Proteções coletivas')
-    setItens(itensPadraoDaArea('Proteções coletivas'))
+    setItens([])
     setModalNova(true)
   }
 
-  function trocarArea(a: string) {
-    const aa = a as AreaCanteiro
-    setArea(aa)
-    setItens(itensPadraoDaArea(aa))
+  function incluirItem(cat: ItemCatalogoSst) {
+    if (itens.some((x) => x.cat.id === cat.id)) {
+      toast({ title: `Item ${cat.codigo} já está na inspeção` })
+      return
+    }
+    setItens((xs) => [
+      ...xs,
+      { cat, atende: 'SIM', obs: '', prazo: '', responsavel: '', origemId: '' },
+    ])
   }
 
-  function editarItem(idx: number, patch: Partial<ItemForm>) {
-    setItens((xs) => xs.map((x, j) => (j === idx ? { ...x, ...patch } : x)))
+  function removerItem(catId: string) {
+    setItens((xs) => xs.filter((x) => x.cat.id !== catId))
   }
 
-  async function fotoNaoAtende(file: File, idx: number) {
+  function editarItem(catId: string, patch: Partial<ItemForm>) {
+    setItens((xs) => xs.map((x) => (x.cat.id === catId ? { ...x, ...patch } : x)))
+  }
+
+  async function fotoNaoAtende(file: File, catId: string) {
     try {
       const dataUrl = await comprimirFoto(file)
-      editarItem(idx, { foto: dataUrl })
+      editarItem(catId, { foto: dataUrl })
       toast({ title: 'Foto da não conformidade anexada' })
     } catch {
       toast({ title: 'Não foi possível anexar a foto', variant: 'destructive' })
@@ -255,35 +261,47 @@ export default function AbaInspecoes({
       toast({ title: 'Preencha obra e inspetor', variant: 'destructive' })
       return
     }
+    if (itens.length === 0) {
+      toast({ title: 'Inclua pelo menos um item do catálogo SST', variant: 'destructive' })
+      return
+    }
     const naoAtendem = itens.filter((x) => x.atende === 'NÃO')
-    const faltantes = naoAtendem.filter((x) => !x.prazo || !x.responsavel.trim())
+    const faltantes = naoAtendem.filter((x) => !x.prazo || !x.responsavel.trim() || !x.origemId)
     if (faltantes.length > 0) {
       toast({
-        title: 'Não conformidade exige prazo e responsável',
-        description: `${faltantes.length} item(ns) marcado(s) NÃO sem prazo/responsável.`,
+        title: 'Não conformidade exige origem, prazo e responsável',
+        description: `${faltantes.length} item(ns) marcado(s) NÃO sem origem/prazo/responsável.`,
         variant: 'destructive',
       })
       return
     }
-    const itensJson: ItemInspecaoCanteiro[] = itens.map((x) => ({
-      descricao: x.descricao,
+    const itensJson = itens.map((x) => ({
+      codigo: x.cat.codigo,
+      descricao: x.cat.descricao || x.cat.codigo,
       conforme: x.atende === 'SIM',
       obs: x.obs || undefined,
       ...(x.atende === 'NÃO'
-        ? { prazo: x.prazo, responsavel: x.responsavel.trim(), foto: x.foto || undefined }
+        ? {
+            origem_codigo: origemPorId.get(x.origemId)?.codigo,
+            origem_descricao: origemPorId.get(x.origemId)?.descricao,
+            prazo: x.prazo,
+            responsavel: x.responsavel.trim(),
+            foto: x.foto || undefined,
+          }
         : {}),
     }))
     try {
       await criarInspecaoCanteiro({
         obra: obraId,
         data: data || hojeISO(),
-        area,
+        area: areasDaInspecao(itens),
         inspetor: inspetor.trim(),
         itens: JSON.stringify(itensJson),
         conforme: naoAtendem.length === 0,
         fotos: itensJson.filter((x) => x.foto).map((x) => x.foto as string),
+        criado_por: usuario?.name || usuario?.email || '',
       })
-      toast({ title: 'Inspeção registrada', description: `Área: ${area}.` })
+      toast({ title: 'Inspeção registrada', description: `${itens.length} item(ns).` })
       setModalNova(false)
       void carregar()
     } catch (e) {
@@ -322,6 +340,13 @@ export default function AbaInspecoes({
     }
   }
 
+  /** Rótulo de área do cabeçalho da inspeção gravada (campo `area` do banco). */
+  function areasDaInspecao(itensForm: ItemForm[]): string {
+    const areas = [...new Set(itensForm.map((x) => areaNormalizada(x.cat.area)))].sort()
+    if (areas.length === 1) return `Área ${areas[0]}`
+    return `${areas.length} áreas (01–${areas[areas.length - 1] || '—'})`
+  }
+
   if (carregando) {
     return <p className="text-sm text-slate-600">Carregando inspeções…</p>
   }
@@ -332,13 +357,23 @@ export default function AbaInspecoes({
         codigo="FOR-SST-08"
         revisao="rev.00"
         titulo="Inspeção de Canteiro"
-        subtitulo="Checklist por área · não conformidade com foto, prazo e responsável · verificação de eficácia"
+        subtitulo="Itens SST-001…SST-288 por área · não conformidade com origem OFS, foto, prazo e responsável · verificação de eficácia"
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button className="bg-emerald-700 hover:bg-emerald-600" onClick={abrirModalNova}>
+        <Button
+          className="bg-emerald-700 hover:bg-emerald-600"
+          onClick={abrirModalNova}
+          disabled={!podeSalvarAba}
+          title={podeSalvarAba ? undefined : 'Sem alçada para gravar na aba Segurança'}
+        >
           Nova inspeção
         </Button>
+        {!podeSalvarAba && (
+          <span className="text-xs text-amber-700">
+            Alçada LER na aba Segurança — registro de inspeção e verificação de eficácia bloqueados.
+          </span>
+        )}
         <div className="ml-auto">
           <Select value={filtroObra} onValueChange={setFiltroObra}>
             <SelectTrigger className={cn(inputSst, 'w-56')}>
@@ -385,27 +420,33 @@ export default function AbaInspecoes({
                     )}
                     <span className="ml-auto text-xs text-slate-500">
                       {nomeObra(i.obra)} · {dataBR(i.data)} · inspetor {i.inspetor}
+                      {i.criado_por ? ` · criado por ${i.criado_por}` : ''}
                     </span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" onClick={() => setDetalhe(i)}>
                       Detalhes
                     </Button>
-                    {nc.some((x) => !x.verificado_em) && (
-                      <Button
-                        size="sm"
-                        className="bg-sky-700 hover:bg-sky-600"
-                        onClick={() => {
-                          setDetalhe(i)
-                          const idx = its.findIndex((x) => !x.conforme && !x.verificado_em)
-                          setVerifIdx(idx)
-                          setVerifEm(hojeISO())
-                          setVerifPor('')
-                        }}
-                      >
-                        Verificar eficácia
-                      </Button>
-                    )}
+                    {nc.some((x) => !x.verificado_em) &&
+                      (podeEditarRegistro(i.criado_por) ? (
+                        <Button
+                          size="sm"
+                          className="bg-sky-700 hover:bg-sky-600"
+                          onClick={() => {
+                            setDetalhe(i)
+                            const idx = its.findIndex((x) => !x.conforme && !x.verificado_em)
+                            setVerifIdx(idx)
+                            setVerifEm(hojeISO())
+                            setVerifPor('')
+                          }}
+                        >
+                          Verificar eficácia
+                        </Button>
+                      ) : (
+                        <span className="self-center text-xs text-amber-700">
+                          Verificação restrita ao criador, Segurança/RH ou master
+                        </span>
+                      ))}
                     <Button size="sm" variant="outline" onClick={() => setImprimir(i)}>
                       Imprimir
                     </Button>
@@ -423,13 +464,19 @@ export default function AbaInspecoes({
           <DialogHeader>
             <DialogTitle>Nova inspeção de canteiro</DialogTitle>
             <DialogDescription>
-              Marque Atende para cada item — item NÃO exige foto, prazo e responsável.
+              Busque o item do catálogo (SST-001…SST-288), marque Atende por item — item NÃO exige
+              origem (OFS), foto, prazo e responsável.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid gap-3 md:grid-cols-2">
               <div>
-                <RotuloSst htmlFor="insp-obra">Obra *</RotuloSst>
+                <label
+                  htmlFor="insp-obra"
+                  className="mb-1 block text-sm font-medium text-slate-700"
+                >
+                  Obra *
+                </label>
                 <Select value={obraId} onValueChange={setObraId}>
                   <SelectTrigger id="insp-obra" className={inputSst}>
                     <SelectValue placeholder="Selecione…" />
@@ -444,7 +491,12 @@ export default function AbaInspecoes({
                 </Select>
               </div>
               <div>
-                <RotuloSst htmlFor="insp-data">Data *</RotuloSst>
+                <label
+                  htmlFor="insp-data"
+                  className="mb-1 block text-sm font-medium text-slate-700"
+                >
+                  Data *
+                </label>
                 <Input
                   id="insp-data"
                   type="date"
@@ -454,7 +506,12 @@ export default function AbaInspecoes({
                 />
               </div>
               <div>
-                <RotuloSst htmlFor="insp-inspetor">Inspetor *</RotuloSst>
+                <label
+                  htmlFor="insp-inspetor"
+                  className="mb-1 block text-sm font-medium text-slate-700"
+                >
+                  Inspetor *
+                </label>
                 <Input
                   id="insp-inspetor"
                   className={inputSst}
@@ -462,130 +519,158 @@ export default function AbaInspecoes({
                   onChange={(e) => setInspetor(e.target.value)}
                 />
               </div>
-              <div>
-                <RotuloSst htmlFor="insp-area">Área do canteiro *</RotuloSst>
-                <Select value={area} onValueChange={trocarArea}>
-                  <SelectTrigger id="insp-area" className={inputSst}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {AREAS_CANTEIRO.map((a) => (
-                      <SelectItem key={a} value={a}>
-                        {a}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
             </div>
 
-            {/* itens por área */}
+            {/* lançamento de itens pelo catálogo */}
             <div>
-              <RotuloSst>Itens da área — {area}</RotuloSst>
-              <div className="space-y-3">
-                {itens.map((it, idx) => (
-                  <div
-                    key={idx}
-                    className={cn(
-                      'rounded-lg border p-3',
-                      it.atende === 'NÃO'
-                        ? 'border-red-300 bg-red-50'
-                        : 'border-slate-200 bg-white',
-                    )}
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Label
-                        htmlFor={`it-${idx}`}
-                        className="flex-1 text-sm font-medium text-slate-800"
-                      >
-                        {it.descricao}
-                      </Label>
-                      <div className="flex items-center gap-1">
-                        {(['SIM', 'NÃO', 'NA'] as Atende[]).map((op) => (
-                          <label
-                            key={op}
-                            className={cn(
-                              'cursor-pointer rounded-full border px-2 py-0.5 text-[11px] font-semibold',
-                              it.atende === op
-                                ? op === 'SIM'
-                                  ? 'border-green-500 bg-green-100 text-green-800'
-                                  : op === 'NÃO'
-                                    ? 'border-red-500 bg-red-100 text-red-800'
-                                    : 'border-slate-400 bg-slate-100 text-slate-700'
-                                : 'border-slate-200 text-slate-500',
-                            )}
-                          >
-                            <input
-                              type="radio"
-                              id={op === 'SIM' ? `it-${idx}` : undefined}
-                              name={`it-${idx}-atende`}
-                              className="sr-only"
-                              checked={it.atende === op}
-                              onChange={() => editarItem(idx, { atende: op })}
-                            />
-                            {op === 'NA' ? 'N.A.' : op}
-                          </label>
-                        ))}
+              <label
+                htmlFor="insp-busca-item"
+                className="mb-1 block text-sm font-medium text-slate-700"
+              >
+                Item do catálogo (SST)
+              </label>
+              <div id="insp-busca-item">
+                <ComboboxItemSst itens={itensCatalogo} valor="" aoEscolher={incluirItem} />
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                Digite para buscar por código ou descrição — o item entra no checklist agrupado por
+                área.
+              </p>
+            </div>
+
+            {/* checklist agrupado por área */}
+            <div>
+              <p className="mb-2 text-sm font-semibold text-slate-800">
+                Checklist da inspeção ({itens.length} item(ns))
+              </p>
+              {itens.length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  Nenhum item incluído — busque acima e adicione os itens inspecionados.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {agruparPorArea(
+                    itens.map((x) => ({ itemCatalogo: x.cat, atende: x.atende })),
+                  ).map(([area, grupo]) => (
+                    <div key={area} className="overflow-hidden rounded-lg border border-slate-200">
+                      <CabecaArea area={area} total={grupo.length} />
+                      <div className="space-y-2 p-2">
+                        {grupo.map(({ itemCatalogo: cat }) => {
+                          const form = itens.find((x) => x.cat.id === cat.id)
+                          if (!form) return null
+                          const idx = itens.findIndex((x) => x.cat.id === cat.id)
+                          return (
+                            <div key={cat.id}>
+                              <LinhaItemChecklist
+                                it={{ itemCatalogo: cat, atende: form.atende }}
+                                idx={idx}
+                                uid="insp"
+                                onAtende={(atende) => editarItem(cat.id, { atende })}
+                              >
+                                <div className="mt-2 flex items-start gap-2">
+                                  <Textarea
+                                    aria-label={`Observação do item ${cat.codigo}`}
+                                    placeholder="Observação…"
+                                    className={cn(inputSst, 'flex-1')}
+                                    rows={1}
+                                    value={form.obs}
+                                    onChange={(e) => editarItem(cat.id, { obs: e.target.value })}
+                                  />
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-red-300 text-red-700 hover:bg-red-50"
+                                    onClick={() => removerItem(cat.id)}
+                                    aria-label={`Remover item ${cat.codigo} da inspeção`}
+                                  >
+                                    Remover
+                                  </Button>
+                                </div>
+                                {form.atende === 'NÃO' && (
+                                  <div className="mt-2 space-y-2 rounded-md border border-red-200 bg-red-50/60 p-2">
+                                    <div>
+                                      <p className="mb-1 block text-sm font-medium text-slate-700">
+                                        Origem da falha (OFS) *
+                                      </p>
+                                      <ComboboxOrigemSst
+                                        origens={origensCatalogo}
+                                        valor={form.origemId}
+                                        aoEscolher={(o) => editarItem(cat.id, { origemId: o.id })}
+                                      />
+                                    </div>
+                                    <div className="grid gap-2 md:grid-cols-2">
+                                      <div>
+                                        <label
+                                          htmlFor={`insp-${cat.id}-prazo`}
+                                          className="mb-1 block text-sm font-medium text-slate-700"
+                                        >
+                                          Prazo *
+                                        </label>
+                                        <Input
+                                          id={`insp-${cat.id}-prazo`}
+                                          type="date"
+                                          className={inputSst}
+                                          value={form.prazo}
+                                          onChange={(e) =>
+                                            editarItem(cat.id, { prazo: e.target.value })
+                                          }
+                                        />
+                                      </div>
+                                      <div>
+                                        <label
+                                          htmlFor={`insp-${cat.id}-resp`}
+                                          className="mb-1 block text-sm font-medium text-slate-700"
+                                        >
+                                          Responsável *
+                                        </label>
+                                        <Input
+                                          id={`insp-${cat.id}-resp`}
+                                          className={inputSst}
+                                          value={form.responsavel}
+                                          onChange={(e) =>
+                                            editarItem(cat.id, { responsavel: e.target.value })
+                                          }
+                                        />
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <label
+                                        htmlFor={`insp-${cat.id}-foto`}
+                                        className="mb-1 block text-sm font-medium text-slate-700"
+                                      >
+                                        Foto da não conformidade *
+                                      </label>
+                                      <Input
+                                        id={`insp-${cat.id}-foto`}
+                                        type="file"
+                                        accept="image/*"
+                                        className={inputSst}
+                                        onChange={(e) => {
+                                          const f = e.target.files?.[0]
+                                          if (f) void fotoNaoAtende(f, cat.id)
+                                        }}
+                                      />
+                                      {form.foto && (
+                                        <img
+                                          src={form.foto}
+                                          alt={`Foto da não conformidade: ${cat.codigo}`}
+                                          width={80}
+                                          height={60}
+                                          className="mt-1 h-16 w-24 rounded border border-slate-300 object-cover"
+                                        />
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+                              </LinhaItemChecklist>
+                            </div>
+                          )
+                        })}
                       </div>
                     </div>
-                    <Textarea
-                      aria-label={`Observação do item ${it.descricao}`}
-                      placeholder="Observação…"
-                      className={cn(inputSst, 'mt-2')}
-                      rows={1}
-                      value={it.obs}
-                      onChange={(e) => editarItem(idx, { obs: e.target.value })}
-                    />
-                    {it.atende === 'NÃO' && (
-                      <div className="mt-2 grid gap-2 md:grid-cols-2">
-                        <div>
-                          <RotuloSst htmlFor={`it-${idx}-prazo`}>Prazo *</RotuloSst>
-                          <Input
-                            id={`it-${idx}-prazo`}
-                            type="date"
-                            className={inputSst}
-                            value={it.prazo}
-                            onChange={(e) => editarItem(idx, { prazo: e.target.value })}
-                          />
-                        </div>
-                        <div>
-                          <RotuloSst htmlFor={`it-${idx}-resp`}>Responsável *</RotuloSst>
-                          <Input
-                            id={`it-${idx}-resp`}
-                            className={inputSst}
-                            value={it.responsavel}
-                            onChange={(e) => editarItem(idx, { responsavel: e.target.value })}
-                          />
-                        </div>
-                        <div className="md:col-span-2">
-                          <RotuloSst htmlFor={`it-${idx}-foto`}>
-                            Foto da não conformidade *
-                          </RotuloSst>
-                          <Input
-                            id={`it-${idx}-foto`}
-                            type="file"
-                            accept="image/*"
-                            className={inputSst}
-                            onChange={(e) => {
-                              const f = e.target.files?.[0]
-                              if (f) void fotoNaoAtende(f, idx)
-                            }}
-                          />
-                          {it.foto && (
-                            <img
-                              src={it.foto}
-                              alt={`Foto da não conformidade: ${it.descricao}`}
-                              width={80}
-                              height={60}
-                              className="mt-1 h-16 w-24 rounded border border-slate-300 object-cover"
-                            />
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           <DialogFooter>
@@ -624,6 +709,11 @@ export default function AbaInspecoes({
                   )}
                 >
                   <div className="flex flex-wrap items-center gap-2">
+                    {it.codigo && codigoNoCatalogo.has(it.codigo) && (
+                      <span className="font-mono text-xs font-semibold text-slate-600">
+                        {it.codigo}
+                      </span>
+                    )}
                     <span className="flex-1 text-sm font-medium text-slate-800">
                       {it.descricao}
                     </span>
@@ -632,6 +722,12 @@ export default function AbaInspecoes({
                   {it.obs && <p className="mt-1 text-xs text-slate-600">{it.obs}</p>}
                   {!it.conforme && (
                     <div className="mt-2 space-y-1 text-xs text-slate-700">
+                      {(it.origem_codigo || it.origem_descricao) && (
+                        <p>
+                          <strong>Origem:</strong> {it.origem_codigo || '—'}
+                          {it.origem_descricao ? ` — ${it.origem_descricao}` : ''}
+                        </p>
+                      )}
                       <p>
                         <strong>Prazo:</strong> {it.prazo ? dataBR(it.prazo) : '—'} ·{' '}
                         <strong>Responsável:</strong> {it.responsavel || '—'}
@@ -663,7 +759,12 @@ export default function AbaInspecoes({
                   </p>
                   <div className="mt-2 grid gap-2 md:grid-cols-2">
                     <div>
-                      <RotuloSst htmlFor="verif-em">Verificado em *</RotuloSst>
+                      <label
+                        htmlFor="verif-em"
+                        className="mb-1 block text-sm font-medium text-slate-700"
+                      >
+                        Verificado em *
+                      </label>
                       <Input
                         id="verif-em"
                         type="date"
@@ -673,7 +774,12 @@ export default function AbaInspecoes({
                       />
                     </div>
                     <div>
-                      <RotuloSst htmlFor="verif-por">Verificado por *</RotuloSst>
+                      <label
+                        htmlFor="verif-por"
+                        className="mb-1 block text-sm font-medium text-slate-700"
+                      >
+                        Verificado por *
+                      </label>
                       <Input
                         id="verif-por"
                         className={inputSst}
@@ -700,72 +806,14 @@ export default function AbaInspecoes({
         </DialogContent>
       </Dialog>
 
-      {/* -------- impressão -------- */}
+      {/* -------- impressão (folha FORA do DialogContent: não é cortada) -------- */}
       <Dialog open={!!imprimir} onOpenChange={(v) => !v && setImprimir(null)}>
         <DialogContent className="max-w-3xl border-slate-200 bg-white">
           <DialogHeader>
             <DialogTitle>Imprimir inspeção</DialogTitle>
-            <DialogDescription>FOR-SST-08 rev.00</DialogDescription>
+            <DialogDescription>FOR-SST-08 rev.00 — cabeçalho com logo Planner</DialogDescription>
           </DialogHeader>
-          {imprimir && (
-            <div className="mx-auto w-full max-w-[210mm] bg-white p-6 text-slate-900">
-              <div className="flex items-stretch border-2 border-slate-800">
-                <div className="flex w-1/3 flex-col justify-center border-r-2 border-slate-800 px-3 py-2">
-                  <span className="text-sm font-bold tracking-wide">PLANNER</span>
-                  <span className="text-[10px] font-semibold text-slate-600">
-                    Construtora Planner Engenharia
-                  </span>
-                </div>
-                <div className="flex flex-1 flex-col justify-center px-3 py-2">
-                  <span className="text-sm font-bold">Inspeção de Canteiro — {imprimir.area}</span>
-                  <span className="text-[10px] text-slate-600">
-                    {nomeObra(imprimir.obra)} · {dataBR(imprimir.data)} · inspetor{' '}
-                    {imprimir.inspetor}
-                  </span>
-                </div>
-                <div className="flex w-32 flex-col justify-center border-l-2 border-slate-800 px-3 py-2 text-[10px]">
-                  <span className="font-bold">FOR-SST-08</span>
-                  <span>rev.00</span>
-                </div>
-              </div>
-              <table className="mt-3 w-full border-collapse text-[10px]">
-                <thead>
-                  <tr className="bg-slate-100">
-                    <th className="border border-slate-300 px-1 py-0.5 text-left">Item</th>
-                    <th className="border border-slate-300 px-1 py-0.5 text-left">Atende</th>
-                    <th className="border border-slate-300 px-1 py-0.5 text-left">Observação</th>
-                    <th className="border border-slate-300 px-1 py-0.5 text-left">
-                      Não conformidade (prazo · resp. · eficácia)
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {itensInspecaoDe(imprimir).map((it, idx) => (
-                    <tr key={idx}>
-                      <td className="border border-slate-300 px-1 py-0.5">{it.descricao}</td>
-                      <td className="border border-slate-300 px-1 py-0.5">
-                        {it.conforme ? 'SIM' : 'NÃO'}
-                      </td>
-                      <td className="border border-slate-300 px-1 py-0.5">{it.obs || '—'}</td>
-                      <td className="border border-slate-300 px-1 py-0.5">
-                        {it.conforme
-                          ? '—'
-                          : `prazo ${dataBR(it.prazo)} · ${it.responsavel || '—'} · ${
-                              it.verificado_em
-                                ? `verificado ${dataBR(it.verificado_em)} por ${it.verificado_por}`
-                                : 'sem verificação'
-                            }`}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="mt-3 text-[8px] text-slate-400">
-                FOR-SST-08 rev.00 · Documento controlado pelo PGR da Construtora Planner Engenharia
-                · Emitida em {dataHoraBR(imprimir.created)}
-              </p>
-            </div>
-          )}
+          {imprimir && <ImpressaoInspecao inspecao={imprimir} nomeObra={nomeObra(imprimir.obra)} />}
           <DialogFooter>
             <Button className="bg-sky-700 hover:bg-sky-600" onClick={() => window.print()}>
               Imprimir

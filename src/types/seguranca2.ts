@@ -277,9 +277,14 @@ export const AREAS_CANTEIRO: AreaCanteiro[] = [
 ]
 
 export interface ItemInspecaoCanteiro {
+  /** código do item no catálogo (SST-001…SST-288), quando lançado pelo combobox */
+  codigo?: string
   descricao: string
   conforme: boolean
   obs?: string
+  /** código da origem da falha (OFS-01…OFS-20) quando não conforme */
+  origem_codigo?: string
+  origem_descricao?: string
   /** obrigatórios quando conforme === false */
   prazo?: string
   responsavel?: string
