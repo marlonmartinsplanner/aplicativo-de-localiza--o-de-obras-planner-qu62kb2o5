@@ -52,7 +52,6 @@ export function DialogBaixaExclusao({
     }
     setProcessando(true)
     try {
-      const agora = new Date().toISOString()
       if (tipo === 'baixa') {
         await atualizarAtivo(ativo.id, {
           status: 'Baixado',
@@ -145,7 +144,7 @@ export function DialogBaixaExclusao({
             />
           </div>
           <p className="text-xs text-slate-500">
-            Registrado por {usuario?.name || '—'} ({new Date(agora).toLocaleString('pt-BR')}).
+            Registrado por {usuario?.name || '—'} ({new Date().toLocaleString('pt-BR')}).
           </p>
           <div className="flex justify-end gap-2">
             <Button
