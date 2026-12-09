@@ -36,16 +36,16 @@ import {
   urlAnexoAtestado,
   dataBR,
   dataHoraBR,
-  type Atestado,
 } from '@/services/seguranca3'
+import { listarColaboradoresSst } from '@/services/seguranca'
 import { listarObras } from '@/services/obras'
 import { useAlcadas } from '@/contexts/AlcadasContext'
 import { useAuth } from '@/contexts/AuthContext'
-import { nivel, podeGravar } from '@/lib/alcadas'
+import { podeGravar, ehMaster } from '@/lib/alcadas'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
-import { AZUL_SST, CartaoEquip, Rotulo, inputCls } from '@/components/seguranca/uiSst'
-import { statusAptidao } from '@/services/seguranca'
-import type { Aso } from '@/types/seguranca3'
+import { CartaoEquip, Rotulo, inputCls } from '@/components/seguranca/uiSst'
+import type { Aso, Atestado } from '@/types/seguranca3'
+import type { ColaboradorSst } from '@/types/seguranca'
 
 const LIMITE_MB = 5
 const aceitavel = (f: File) =>
@@ -67,10 +67,17 @@ function statusAsoDe(validade?: string): { texto: string; cls: string } {
   return { texto: 'ASO ok', cls: 'bg-emerald-100 text-emerald-800' }
 }
 
-function nomeColab(v: Atestado['colaborador']): string {
-  if (!v) return '—'
-  if (typeof v === 'object') return v.nome || '—'
-  return v ? (v as string) : '—'
+/** Nome do colaborador: objeto no campo relation ou expand.colaborador do registro. */
+function nomeColab(at: Pick<Atestado, 'colaborador' | 'expand'>): string {
+  const c = at.colaborador
+  if (typeof c === 'object' && c) return c.nome || '—'
+  return at.expand?.colaborador?.nome || '—'
+}
+
+/** Id do colaborador (aceita objeto expandido, string id ou vazio). */
+function colabIdDe(v: Atestado['colaborador'] | Aso['colaborador']): string {
+  if (typeof v === 'object' && v) return v.id
+  return (v as string) || ''
 }
 
 /** Miniatura/link do anexo do atestado (foto ou PDF). */
@@ -98,11 +105,12 @@ function MiniAnexo({ at }: { at: Atestado }) {
 
 export default function AbaSaude() {
   const { usuario } = useAuth()
-  const { pode } = useAlcadas()
+  const { nivel } = useAlcadas()
   const podeGravarAqui = podeGravar(nivel('Segurança'))
   const [tab, setTab] = useState<'aso' | 'atestados'>('atestados')
 
   const [obras, setObras] = useState<{ id: string; nome: string }[]>([])
+  const [colabs, setColabs] = useState<ColaboradorSst[]>([])
   const [asos, setAsos] = useState<Aso[]>([])
   const [atestados, setAtestados] = useState<Atestado[]>([])
   const [busca, setBusca] = useState('')
@@ -124,8 +132,14 @@ export default function AbaSaude() {
   const carregar = async () => {
     setCarregando(true)
     try {
-      const [os, as, ats] = await Promise.all([listarObras(), listarAsos(), listarAtestados()])
+      const [os, cs, as, ats] = await Promise.all([
+        listarObras(),
+        listarColaboradoresSst(),
+        listarAsos(),
+        listarAtestados(),
+      ])
       setObras(os.map((o) => ({ id: o.id, nome: o.nome })))
+      setColabs(cs)
       setAsos(as)
       setAtestados(ats)
     } catch {
@@ -139,20 +153,20 @@ export default function AbaSaude() {
     void carregar()
   }, [])
 
-  const podeEditarRegistro = (criadoPor?: string) =>
-    !!usuario &&
-    (criadoPor === (usuario.name || usuario.email) ||
-      usuario.papel === 'Segurança-RH' ||
-      usuario.email?.toLowerCase().includes('marlon') ||
-      usuario.email?.toLowerCase().includes('carla'))
+  const podeEditarRegistro = (criadoPor?: string) => {
+    if (!usuario || !podeGravarAqui) return false
+    if (ehMaster(usuario.email)) return true
+    if (usuario.papel === 'Segurança' || usuario.papel === 'RH') return true
+    const eu = usuario.name || ''
+    return !!criadoPor && (criadoPor === eu || criadoPor === usuario.email)
+  }
 
   const asosFiltradas = useMemo(
     () =>
       asos.filter((a) => {
         const q = busca.trim().toLowerCase()
         if (!q) return true
-        const colab =
-          typeof a.colaborador === 'object' ? a.colaborador?.nome || '' : a.colaborador || ''
+        const colab = nomeColab(a)
         return colab.toLowerCase().includes(q) || (a.medico || '').toLowerCase().includes(q)
       }),
     [asos, busca],
@@ -163,7 +177,7 @@ export default function AbaSaude() {
       atestados.filter((a) => {
         const q = busca.trim().toLowerCase()
         if (!q) return true
-        return nomeColab(a.colaborador).toLowerCase().includes(q)
+        return nomeColab(a).toLowerCase().includes(q)
       }),
     [atestados, busca],
   )
@@ -171,7 +185,7 @@ export default function AbaSaude() {
   const atestadosPorColaborador = useMemo(() => {
     const m = new Map<string, Atestado[]>()
     atestados.forEach((a) => {
-      const nome = nomeColab(a.colaborador)
+      const nome = nomeColab(a)
       if (!m.has(nome)) m.set(nome, [])
       m.get(nome)!.push(a)
     })
@@ -233,8 +247,8 @@ export default function AbaSaude() {
 
   const gravarAtestado = async () => {
     if (!atEdit) return
-    if (!atEdit.colaborador) {
-      toast({ title: 'Informe o colaborador', variant: 'destructive' })
+    if (!colabIdDe(atEdit.colaborador)) {
+      toast({ title: 'Selecione o colaborador do cadastro', variant: 'destructive' })
       return
     }
     if (!atEdit.inicio) {
@@ -303,8 +317,8 @@ export default function AbaSaude() {
   // ---------- ASO ----------
   const gravarAso = async () => {
     if (!asoEdit) return
-    if (!asoEdit.colaborador) {
-      toast({ title: 'Informe o colaborador', variant: 'destructive' })
+    if (!colabIdDe(asoEdit.colaborador)) {
+      toast({ title: 'Selecione o colaborador do cadastro', variant: 'destructive' })
       return
     }
     try {
@@ -344,10 +358,12 @@ export default function AbaSaude() {
   const colaboradoresDe = useMemo(() => {
     const nomes = new Set<string>()
     asos.forEach((a) => {
-      if (typeof a.colaborador === 'object' && a.colaborador) nomes.add(a.colaborador.nome)
+      const n = nomeColab(a)
+      if (n && n !== '—') nomes.add(n)
     })
     atestados.forEach((a) => {
-      if (typeof a.colaborador === 'object' && a.colaborador) nomes.add(a.colaborador.nome)
+      const n = nomeColab(a)
+      if (n && n !== '—') nomes.add(n)
     })
     return Array.from(nomes).sort()
   }, [asos, atestados])
@@ -355,9 +371,7 @@ export default function AbaSaude() {
   const prontuario = prontuarioDe
     ? {
         atestados: atestadosPorColaborador.get(prontuarioDe) || [],
-        asos: asos.filter(
-          (a) => typeof a.colaborador === 'object' && a.colaborador?.nome === prontuarioDe,
-        ),
+        asos: asos.filter((a) => nomeColab(a) === prontuarioDe),
       }
     : null
 
@@ -410,7 +424,7 @@ export default function AbaSaude() {
             >
               <div className="min-w-0">
                 <p className="truncate font-medium text-white">
-                  {nomeColab(at.colaborador)}{' '}
+                  {nomeColab(at)}{' '}
                   <span className="ml-1 text-xs font-normal text-slate-400">
                     · {at.tipo === 'afastamento' ? 'Afastamento' : 'Atestado'} · {dataBR(at.inicio)}
                     {at.fim && at.fim !== at.inicio ? ` a ${dataBR(at.fim)}` : ''}
@@ -427,11 +441,7 @@ export default function AbaSaude() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <MiniAnexo at={at} />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setProntuarioDe(nomeColab(at.colaborador))}
-                >
+                <Button size="sm" variant="outline" onClick={() => setProntuarioDe(nomeColab(at))}>
                   Prontuário
                 </Button>
                 {podeEditarRegistro(at.criado_por) ? (
@@ -466,7 +476,7 @@ export default function AbaSaude() {
               >
                 <div>
                   <p className="font-medium text-white">
-                    {typeof a.colaborador === 'object' ? a.colaborador?.nome : '—'}{' '}
+                    {nomeColab(a)}{' '}
                     <span className="ml-1 text-xs font-normal text-slate-400">
                       · {a.tipo} · {dataBR(a.dataEmissao)}
                     </span>
@@ -503,15 +513,27 @@ export default function AbaSaude() {
           {atEdit && (
             <div className="space-y-3">
               <div>
-                <Label>Colaborador</Label>
-                <Input
-                  value={nomeColab(atEdit.colaborador as Atestado['colaborador']) || ''}
-                  onChange={(e) => setAtEdit({ ...atEdit, colaborador: e.target.value })}
-                  placeholder="Nome do colaborador"
-                  disabled={modoAt === 'ver'}
-                />
+                <Label htmlFor="at-colab">Colaborador</Label>
+                <Select
+                  value={colabIdDe(atEdit.colaborador)}
+                  onValueChange={(id) => setAtEdit({ ...atEdit, colaborador: id })}
+                >
+                  <SelectTrigger id="at-colab">
+                    <SelectValue placeholder="Selecione o colaborador…" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-64">
+                    {colabs
+                      .slice()
+                      .sort((a, b) => a.nome.localeCompare(b.nome))
+                      .map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.nome}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Digite o nome como está no cadastro (aba Colaboradores).
+                  Colaborador do cadastro (aba Colaboradores) — vínculo obrigatório.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -689,16 +711,28 @@ export default function AbaSaude() {
           {asoEdit && (
             <div className="space-y-3">
               <div>
-                <Label>Colaborador</Label>
-                <Input
-                  value={
-                    typeof asoEdit.colaborador === 'object'
-                      ? asoEdit.colaborador?.nome
-                      : asoEdit.colaborador || ''
-                  }
-                  onChange={(e) => setAsoEdit({ ...asoEdit, colaborador: e.target.value })}
-                  placeholder="Nome do colaborador"
-                />
+                <Label htmlFor="aso-colab">Colaborador</Label>
+                <Select
+                  value={colabIdDe(asoEdit.colaborador)}
+                  onValueChange={(id) => setAsoEdit({ ...asoEdit, colaborador: id })}
+                >
+                  <SelectTrigger id="aso-colab">
+                    <SelectValue placeholder="Selecione o colaborador…" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-64">
+                    {colabs
+                      .slice()
+                      .sort((a, b) => a.nome.localeCompare(b.nome))
+                      .map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.nome}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Colaborador do cadastro (aba Colaboradores) — vínculo obrigatório.
+                </p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -833,7 +867,7 @@ export default function AbaSaude() {
                           {!ehPdf && (
                             <img
                               src={url}
-                              alt={'Anexo de ' + nomeColab(at.colaborador)}
+                              alt={'Anexo de ' + nomeColab(at)}
                               className="h-14 w-14 rounded object-cover"
                               width={56}
                               height={56}
@@ -905,10 +939,10 @@ function ImpressaoAtestado({ at, onFechar }: { at: Atestado | null; onFechar: ()
               nav, aside { display: none !important; }
             }
           `}</style>
-          <CabecalhoImpressao titulo="Ficha de atestado" subtitulo={nomeColab(at.colaborador)} />
+          <CabecalhoImpressao titulo="Ficha de atestado" subtitulo={nomeColab(at)} />
           <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
             <p>
-              <strong>Colaborador:</strong> {nomeColab(at.colaborador)}
+              <strong>Colaborador:</strong> {nomeColab(at)}
             </p>
             <p>
               <strong>Tipo:</strong> {at.tipo === 'afastamento' ? 'Afastamento' : 'Atestado'}
@@ -949,7 +983,7 @@ function ImpressaoAtestado({ at, onFechar }: { at: Atestado | null; onFechar: ()
           {urlAnexo && !ehPdf && (
             <img
               src={urlAnexo}
-              alt={'Anexo do atestado de ' + nomeColab(at.colaborador)}
+              alt={'Anexo do atestado de ' + nomeColab(at)}
               className="mt-2 max-h-40 w-auto max-w-full rounded border border-slate-300"
             />
           )}
