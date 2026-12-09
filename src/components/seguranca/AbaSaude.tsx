@@ -1,790 +1,970 @@
-/** AbaSaude — Fase 3 SST: ASO (admissional, periódico, retorno ao trabalho,
- *  mudança de risco, demissional) com aptidões específicas e validade conforme
- *  PCMSO; atestados/afastamentos com período e CID. O CID fica visível somente
- *  para o perfil Saúde Ocupacional (o servidor zera o campo para os demais);
- *  nunca aparece em exportações (CSV/PDF). Shape real da 0025:
- *  tipo lowercase, dataEmissao, resultado lowercase, aptidoes boolean, diasPerdidos. */
-import { useEffect, useMemo, useState } from 'react'
+/**
+ * Aba Saúde — ASO + Atestados + Prontuário do colaborador.
+ * Atestados com anexo obrigatório (foto/PDF ≤ 5 MB) — campo `anexo` (file)
+ * da migração 0032, mesmo padrão do DDS: prévia, miniatura na listagem,
+ * abrir/baixar na ficha e "Sem anexo" no registro antigo (aceita anexo na edição).
+ */
+import { useEffect, useMemo, useRef, useState } from 'react'
+import pb from '@/lib/pocketbase/client'
+import { toast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Switch } from '@/components/ui/switch'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { toast } from '@/hooks/use-toast'
-import { usePerfis } from '@/hooks/usePerfis'
-import { listarObras } from '@/services/obras'
-import { listarColaboradoresSst } from '@/services/seguranca'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   listarAsos,
-  criarAso,
-  atualizarAso,
-  removerAso,
   listarAtestados,
   criarAtestado,
   atualizarAtestado,
   removerAtestado,
+  urlAnexoAtestado,
   dataBR,
-  diasRestantes,
+  dataHoraBR,
+  type Atestado,
 } from '@/services/seguranca3'
-import type { Aso, AsoItemAptidao, Atestado, TipoAso, TipoAtestado } from '@/types/seguranca3'
-import type { ColaboradorSst } from '@/types/seguranca'
-import { CartaoEquip, Rotulo, inputCls, Carregando, Vazio } from './uiSst'
+import { listarObras } from '@/services/obras'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { useAuth } from '@/contexts/AuthContext'
+import { nivel, podeGravar } from '@/lib/alcadas'
+import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
+import { AZUL_SST, CartaoEquip, Rotulo, inputCls } from '@/components/seguranca/uiSst'
+import { statusAptidao } from '@/services/seguranca'
+import type { Aso } from '@/types/seguranca3'
 
-const TIPOS_ASO: { valor: TipoAso; rotulo: string }[] = [
-  { valor: 'admissional', rotulo: 'Admissional' },
-  { valor: 'periodico', rotulo: 'Periódico' },
-  { valor: 'retorno', rotulo: 'Retorno ao trabalho' },
-  { valor: 'mudanca_risco', rotulo: 'Mudança de risco' },
-  { valor: 'demissional', rotulo: 'Demissional' },
-]
+const LIMITE_MB = 5
+const aceitavel = (f: File) =>
+  ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(f.type) ||
+  f.type === 'application/pdf'
 
-const TIPOS_ATESTADO: { valor: TipoAtestado; rotulo: string }[] = [
-  { valor: 'atestado', rotulo: 'Atestado' },
-  { valor: 'afastamento', rotulo: 'Afastamento' },
-]
+type ModoAso = 'novo' | 'editar' | 'ver'
+type ModoAt = 'novo' | 'editar' | 'ver'
 
-const RESULTADOS: { valor: Aso['resultado']; rotulo: string }[] = [
-  { valor: 'apto', rotulo: 'Apto' },
-  { valor: 'apto_com_restricao', rotulo: 'Apto com restrição' },
-  { valor: 'inapto', rotulo: 'Inapto' },
-]
+function hojeISO(): string {
+  return new Date().toISOString().slice(0, 10)
+}
 
-const APTIDOES: { campo: keyof AsoItemAptidao; rotulo: string }[] = [
-  { campo: 'altura', rotulo: 'Trabalho em altura' },
-  { campo: 'confinado', rotulo: 'Espaço confinado' },
-  { campo: 'eletricidade', rotulo: 'Eletricidade' },
-  { campo: 'maquinas', rotulo: 'Operação de máquinas' },
-]
+function statusAsoDe(validade?: string): { texto: string; cls: string } {
+  if (!validade) return { texto: 'Sem ASO', cls: 'bg-red-100 text-red-800' }
+  const dias = Math.ceil((new Date(validade + 'T23:59:59').getTime() - Date.now()) / 86400000)
+  if (dias < 0) return { texto: 'ASO vencido', cls: 'bg-red-100 text-red-800' }
+  if (dias <= 30) return { texto: 'Vence em ' + dias + ' dias', cls: 'bg-amber-100 text-amber-800' }
+  return { texto: 'ASO ok', cls: 'bg-emerald-100 text-emerald-800' }
+}
 
-const rotuloAso = (t: string) => TIPOS_ASO.find((x) => x.valor === t)?.rotulo || t
-const rotuloResultado = (r: string) => RESULTADOS.find((x) => x.valor === r)?.rotulo || r
+function nomeColab(v: Atestado['colaborador']): string {
+  if (!v) return '—'
+  if (typeof v === 'object') return v.nome || '—'
+  return v ? (v as string) : '—'
+}
+
+/** Miniatura/link do anexo do atestado (foto ou PDF). */
+function MiniAnexo({ at }: { at: Atestado }) {
+  const url = urlAnexoAtestado(at)
+  const ehPdf = !!at.anexo && at.anexo.toLowerCase().endsWith('.pdf')
+  if (!url)
+    return (
+      <span className="inline-flex items-center rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600">
+        Sem anexo
+      </span>
+    )
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700 hover:bg-slate-300"
+      title="Abrir anexo"
+    >
+      {ehPdf ? 'PDF' : 'Foto'} ↗
+    </a>
+  )
+}
 
 export default function AbaSaude() {
-  const { perfil } = usePerfis()
-  // Perfil Saúde Ocupacional: papel 'Segurança' OU 'RH' (mesma regra do hook sst3.pb.js),
-  // ou e-mail com marcação @saude / contendo "saúde".
-  const ehSaude = useMemo(() => {
-    const email = perfil?.email || ''
-    return perfil?.papel === 'Segurança' || perfil?.papel === 'RH' || /saude|saúde/i.test(email)
-  }, [perfil])
+  const { usuario } = useAuth()
+  const { pode } = useAlcadas()
+  const podeGravarAqui = podeGravar(nivel('Segurança'))
+  const [tab, setTab] = useState<'aso' | 'atestados'>('atestados')
 
+  const [obras, setObras] = useState<{ id: string; nome: string }[]>([])
   const [asos, setAsos] = useState<Aso[]>([])
   const [atestados, setAtestados] = useState<Atestado[]>([])
-  const [colabs, setColabs] = useState<ColaboradorSst[]>([])
-  const [obras, setObras] = useState<{ id: string; nome: string }[]>([])
+  const [busca, setBusca] = useState('')
   const [carregando, setCarregando] = useState(true)
-  const [obraFiltro, setObraFiltro] = useState('')
+  const [prontuarioDe, setProntuarioDe] = useState<string | null>(null)
+  const [imprimirAt, setImprimirAt] = useState<Atestado | null>(null)
 
-  // ---- ASO
-  const [dlgAso, setDlgAso] = useState(false)
-  const [editAsoId, setEditAsoId] = useState<string | null>(null)
-  const [aObra, setAObra] = useState('')
-  const [aColab, setAColab] = useState('')
-  const [aTipo, setATipo] = useState<TipoAso>('periodico')
-  const [aDataEmissao, setADataEmissao] = useState('')
-  const [aValidade, setAValidade] = useState('')
-  const [aMedico, setAMedico] = useState('')
-  const [aCrm, setACrm] = useState('')
-  const [aResultado, setAResultado] = useState<Aso['resultado']>('apto')
-  const [aAptidoes, setAAptidoes] = useState<AsoItemAptidao>({
-    altura: true,
-    confinado: true,
-    eletricidade: true,
-    maquinas: true,
-  })
-  const [aObs, setAObs] = useState('')
+  // -------- ASO --------
+  const [modoAso, setModoAso] = useState<ModoAso>('ver')
+  const [asoEdit, setAsoEdit] = useState<Partial<Aso> | null>(null)
 
-  // ---- atestado
-  const [dlgAtest, setDlgAtest] = useState(false)
-  const [editAtestId, setEditAtestId] = useState<string | null>(null)
-  const [atObra, setAtObra] = useState('')
-  const [atColab, setAtColab] = useState('')
-  const [atTipo, setAtTipo] = useState<TipoAtestado>('atestado')
-  const [atInicio, setAtInicio] = useState('')
-  const [atFim, setAtFim] = useState('')
-  const [atDias, setAtDias] = useState(0)
-  const [atCid, setAtCid] = useState('')
-  const [atConsentimento, setAtConsentimento] = useState(false)
+  // -------- Atestado --------
+  const [modoAt, setModoAt] = useState<ModoAt>('ver')
+  const [atEdit, setAtEdit] = useState<Partial<Atestado> | null>(null)
+  const [anexoNovo, setAnexoNovo] = useState<File | null>(null)
+  const [anexoPrev, setAnexoPrev] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const carregar = async () => {
+    setCarregando(true)
+    try {
+      const [os, as, ats] = await Promise.all([listarObras(), listarAsos(), listarAtestados()])
+      setObras(os.map((o) => ({ id: o.id, nome: o.nome })))
+      setAsos(as)
+      setAtestados(ats)
+    } catch {
+      toast({ title: 'Erro ao carregar dados de saúde', variant: 'destructive' })
+    } finally {
+      setCarregando(false)
+    }
+  }
 
   useEffect(() => {
-    void (async () => {
-      setCarregando(true)
-      try {
-        const [as, ats, cs, ob] = await Promise.all([
-          listarAsos(),
-          listarAtestados(),
-          listarColaboradoresSst(),
-          listarObras(),
-        ])
-        setAsos(as)
-        setAtestados(ats)
-        setColabs(cs)
-        setObras(ob.map((o) => ({ id: o.id, nome: o.nome })))
-      } catch (e) {
-        toast({
-          title: 'Erro ao carregar dados de saúde',
-          description: String((e as Error).message || e),
-          variant: 'destructive',
-        })
-      } finally {
-        setCarregando(false)
-      }
-    })()
+    void carregar()
   }, [])
 
-  const nomeDe = (id: string) => colabs.find((c) => c.id === id)?.nome || '—'
+  const podeEditarRegistro = (criadoPor?: string) =>
+    !!usuario &&
+    (criadoPor === (usuario.name || usuario.email) ||
+      usuario.papel === 'Segurança-RH' ||
+      usuario.email?.toLowerCase().includes('marlon') ||
+      usuario.email?.toLowerCase().includes('carla'))
 
-  const aptidoesVazias = (): AsoItemAptidao => ({
-    altura: true,
-    confinado: true,
-    eletricidade: true,
-    maquinas: true,
-  })
+  const asosFiltradas = useMemo(
+    () =>
+      asos.filter((a) => {
+        const q = busca.trim().toLowerCase()
+        if (!q) return true
+        const colab =
+          typeof a.colaborador === 'object' ? a.colaborador?.nome || '' : a.colaborador || ''
+        return colab.toLowerCase().includes(q) || (a.medico || '').toLowerCase().includes(q)
+      }),
+    [asos, busca],
+  )
 
-  async function salvarAso() {
-    if (!aObra || !aColab || !aDataEmissao) {
-      toast({ title: 'Informe obra, colaborador e data de emissão do ASO', variant: 'destructive' })
+  const atestadosFiltrados = useMemo(
+    () =>
+      atestados.filter((a) => {
+        const q = busca.trim().toLowerCase()
+        if (!q) return true
+        return nomeColab(a.colaborador).toLowerCase().includes(q)
+      }),
+    [atestados, busca],
+  )
+
+  const atestadosPorColaborador = useMemo(() => {
+    const m = new Map<string, Atestado[]>()
+    atestados.forEach((a) => {
+      const nome = nomeColab(a.colaborador)
+      if (!m.has(nome)) m.set(nome, [])
+      m.get(nome)!.push(a)
+    })
+    return m
+  }, [atestados])
+
+  // ---------- helpers de anexo ----------
+  const escolherAnexo = (f: File | null) => {
+    if (!f) return
+    if (!aceitavel(f)) {
+      toast({
+        title: 'Anexo inválido',
+        description: 'Envie imagem (JPG/PNG/WEBP/HEIC) ou PDF.',
+        variant: 'destructive',
+      })
       return
     }
-    const dados = {
-      obra: aObra,
-      colaborador: aColab,
-      tipo: aTipo,
-      dataEmissao: aDataEmissao,
-      validade: aValidade,
-      medico: aMedico.trim(),
-      crm: aCrm.trim(),
-      resultado: aResultado,
-      aptidoes: aAptidoes,
-      obs: aObs.trim(),
+    if (f.size > LIMITE_MB * 1024 * 1024) {
+      toast({
+        title: 'Anexo muito grande',
+        description: `Máximo de ${LIMITE_MB} MB.`,
+        variant: 'destructive',
+      })
+      return
+    }
+    setAnexoNovo(f)
+    if (f.type.startsWith('image/')) {
+      const r = new FileReader()
+      r.onload = () => setAnexoPrev(r.result as string)
+      r.readAsDataURL(f)
+    } else {
+      setAnexoPrev(null)
+    }
+  }
+
+  const limparAnexo = () => {
+    setAnexoNovo(null)
+    setAnexoPrev(null)
+    if (fileRef.current) fileRef.current.value = ''
+  }
+
+  const abrirNovoAt = () => {
+    setAtEdit({
+      tipo: 'atestado',
+      inicio: hojeISO(),
+      fim: '',
+      diasPerdidos: 0,
+      consentimento: true,
+    })
+    limparAnexo()
+    setModoAt('novo')
+  }
+
+  const abrirEditarAt = (at: Atestado) => {
+    setAtEdit({ ...at })
+    limparAnexo()
+    setModoAt('editar')
+  }
+
+  const gravarAtestado = async () => {
+    if (!atEdit) return
+    if (!atEdit.colaborador) {
+      toast({ title: 'Informe o colaborador', variant: 'destructive' })
+      return
+    }
+    if (!atEdit.inicio) {
+      toast({ title: 'Informe a data de início', variant: 'destructive' })
+      return
+    }
+    if (modoAt === 'novo' && !anexoNovo) {
+      toast({
+        title: 'Anexo obrigatório',
+        description: 'Anexe a foto ou o PDF do atestado (máx. 5 MB) para registrar.',
+        variant: 'destructive',
+      })
+      return
     }
     try {
-      if (editAsoId) await atualizarAso(editAsoId, dados)
-      else await criarAso(dados)
-      toast({ title: editAsoId ? 'ASO atualizado' : 'ASO registrado' })
-      setDlgAso(false)
-      setAsos(await listarAsos())
+      const dados: Record<string, unknown> = {
+        colaborador:
+          typeof atEdit.colaborador === 'object' ? atEdit.colaborador.id : atEdit.colaborador,
+        obra: (typeof atEdit.obra === 'object' ? atEdit.obra?.id : atEdit.obra) || '',
+        tipo: atEdit.tipo || 'atestado',
+        inicio: atEdit.inicio,
+        fim: atEdit.fim || atEdit.inicio,
+        diasPerdidos: Number(atEdit.diasPerdidos || 0),
+        cid: atEdit.cid || '',
+        consentimento: !!atEdit.consentimento,
+        obs: atEdit.obs || '',
+        criado_por: usuario?.name || usuario?.email || '',
+      }
+      if (modoAt === 'novo') {
+        const criado = await criarAtestado(dados, anexoNovo)
+        setAtestados((p) => [criado, ...p])
+        toast({ title: 'Atestado registrado', description: 'Anexo salvo com data/hora.' })
+      } else {
+        const id = atEdit.id!
+        const atual = await atualizarAtestado(id, dados, anexoNovo)
+        setAtestados((p) => p.map((x) => (x.id === id ? atual : x)))
+        toast({ title: 'Atestado atualizado' })
+      }
+      setModoAt('ver')
+      setAtEdit(null)
+      limparAnexo()
     } catch (e) {
       toast({
-        title: 'Erro ao salvar ASO',
+        title: 'Erro ao gravar atestado',
         description: String((e as Error).message || e),
         variant: 'destructive',
       })
     }
   }
 
-  async function salvarAtestado() {
-    if (!atObra || !atColab || !atInicio) {
-      toast({ title: 'Informe obra, colaborador e data de início', variant: 'destructive' })
+  const excluirAtestado = async (at: Atestado) => {
+    if (!confirm('Excluir este atestado?')) return
+    try {
+      await removerAtestado(at.id)
+      setAtestados((p) => p.filter((x) => x.id !== at.id))
+      toast({ title: 'Atestado excluído' })
+    } catch (e) {
+      toast({
+        title: 'Erro ao excluir',
+        description: String((e as Error).message || e),
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // ---------- ASO ----------
+  const gravarAso = async () => {
+    if (!asoEdit) return
+    if (!asoEdit.colaborador) {
+      toast({ title: 'Informe o colaborador', variant: 'destructive' })
       return
     }
-    // CID só é enviado quando o usuário tem o perfil Saúde Ocupacional (o servidor
-    // também zera o campo para os demais — dupla barreira).
-    const cid = ehSaude ? atCid.trim() : ''
     try {
       const dados = {
-        obra: atObra,
-        colaborador: atColab,
-        tipo: atTipo,
-        inicio: atInicio,
-        fim: atFim || atInicio,
-        diasPerdidos: atDias,
-        cid,
-        consentimento: ehSaude ? atConsentimento : false,
+        colaborador:
+          typeof asoEdit.colaborador === 'object' ? asoEdit.colaborador.id : asoEdit.colaborador,
+        obra: (typeof asoEdit.obra === 'object' ? asoEdit.obra?.id : asoEdit.obra) || '',
+        tipo: asoEdit.tipo || 'periodico',
+        medico: asoEdit.medico || '',
+        crm: asoEdit.crm || '',
+        dataEmissao: asoEdit.dataEmissao || hojeISO(),
+        validade: asoEdit.validade || '',
+        resultado: asoEdit.resultado || 'apto',
+        obs: asoEdit.obs || '',
+        criado_por: usuario?.name || usuario?.email || '',
       }
-      if (editAtestId) await atualizarAtestado(editAtestId, dados)
-      else await criarAtestado(dados)
-      toast({ title: editAtestId ? 'Atestado atualizado' : 'Atestado registrado' })
-      setDlgAtest(false)
-      setAtestados(await listarAtestados())
+      if (modoAso === 'novo') {
+        const criado = await pb.collection('sst_fase3_aso').create(dados)
+        setAsos((p) => [criado as unknown as Aso, ...p])
+        toast({ title: 'ASO registrado' })
+      } else if (asoEdit.id) {
+        const atual = await pb.collection('sst_fase3_aso').update(asoEdit.id, dados)
+        setAsos((p) => p.map((x) => (x.id === asoEdit.id ? (atual as unknown as Aso) : x)))
+        toast({ title: 'ASO atualizado' })
+      }
+      setModoAso('ver')
+      setAsoEdit(null)
     } catch (e) {
       toast({
-        title: 'Erro ao salvar atestado',
+        title: 'Erro ao gravar ASO',
         description: String((e as Error).message || e),
         variant: 'destructive',
       })
     }
   }
 
-  function abrirNovoAso() {
-    setEditAsoId(null)
-    setAObra(obras[0]?.id || '')
-    setAColab('')
-    setATipo('periodico')
-    setADataEmissao('')
-    setAValidade('')
-    setAMedico('')
-    setACrm('')
-    setAResultado('apto')
-    setAAptidoes(aptidoesVazias())
-    setAObs('')
-    setDlgAso(true)
-  }
+  const colaboradoresDe = useMemo(() => {
+    const nomes = new Set<string>()
+    asos.forEach((a) => {
+      if (typeof a.colaborador === 'object' && a.colaborador) nomes.add(a.colaborador.nome)
+    })
+    atestados.forEach((a) => {
+      if (typeof a.colaborador === 'object' && a.colaborador) nomes.add(a.colaborador.nome)
+    })
+    return Array.from(nomes).sort()
+  }, [asos, atestados])
 
-  function abrirEdicaoAso(a: Aso) {
-    setEditAsoId(a.id)
-    setAObra(typeof a.obra === 'object' ? a.obra?.id || '' : a.obra || '')
-    setAColab(typeof a.colaborador === 'object' ? a.colaborador?.id || '' : a.colaborador)
-    setATipo(a.tipo)
-    setADataEmissao(a.dataEmissao?.slice(0, 10) || '')
-    setAValidade(a.validade?.slice(0, 10) || '')
-    setAMedico(a.medico || '')
-    setACrm(a.crm || '')
-    setAResultado(a.resultado)
-    setAAptidoes(
-      typeof a.aptidoes === 'object' && a.aptidoes !== null
-        ? (a.aptidoes as AsoItemAptidao)
-        : aptidoesVazias(),
-    )
-    setAObs(a.obs || '')
-    setDlgAso(true)
-  }
+  const prontuario = prontuarioDe
+    ? {
+        atestados: atestadosPorColaborador.get(prontuarioDe) || [],
+        asos: asos.filter(
+          (a) => typeof a.colaborador === 'object' && a.colaborador?.nome === prontuarioDe,
+        ),
+      }
+    : null
 
-  function abrirNovoAtest() {
-    setEditAtestId(null)
-    setAtObra(obras[0]?.id || '')
-    setAtColab('')
-    setAtTipo('atestado')
-    setAtInicio('')
-    setAtFim('')
-    setAtDias(0)
-    setAtCid('')
-    setAtConsentimento(false)
-    setDlgAtest(true)
-  }
-
-  function abrirEdicaoAtest(a: Atestado) {
-    setEditAtestId(a.id)
-    setAtObra(typeof a.obra === 'object' ? a.obra?.id || '' : a.obra || '')
-    setAtColab(typeof a.colaborador === 'object' ? a.colaborador?.id || '' : a.colaborador)
-    setAtTipo(a.tipo)
-    setAtInicio(a.inicio?.slice(0, 10) || '')
-    setAtFim(a.fim?.slice(0, 10) || '')
-    setAtDias(a.diasPerdidos || 0)
-    setAtCid(a.cid || '')
-    setAtConsentimento(!!a.consentimento)
-    setDlgAtest(true)
-  }
-
-  const asosVisiveis = useMemo(
-    () => (obraFiltro ? asos.filter((a) => String(a.obra) === obraFiltro) : asos),
-    [asos, obraFiltro],
-  )
-  const atestVisiveis = useMemo(
-    () => (obraFiltro ? atestados.filter((a) => String(a.obra) === obraFiltro) : atestados),
-    [atestados, obraFiltro],
-  )
-
-  if (carregando) return <Carregando />
-
+  // =====================================================
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <select
-          aria-label="Filtrar por obra"
-          value={obraFiltro}
-          onChange={(e) => setObraFiltro(e.target.value)}
-          className={inputCls + ' max-w-xs'}
-        >
-          <option value="">Todas as obras</option>
-          {obras.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.nome}
-            </option>
+    <div className="space-y-4 p-4 pb-24">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex overflow-hidden rounded-md border border-slate-700">
+          {(['atestados', 'aso'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={
+                'px-3 py-1.5 text-sm transition-colors ' +
+                (tab === t ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5')
+              }
+            >
+              {t === 'atestados' ? 'Atestados' : 'ASO'}
+            </button>
           ))}
-        </select>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={abrirNovoAso}>
-            Registrar ASO
-          </Button>
-          <Button onClick={abrirNovoAtest}>Registrar atestado</Button>
+        </div>
+        <Input
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Buscar colaborador..."
+          className="max-w-xs"
+          aria-label="Buscar colaborador"
+        />
+        <div className="ml-auto flex gap-2">
+          {tab === 'atestados' && (
+            <Button size="sm" onClick={abrirNovoAt} disabled={!podeGravarAqui}>
+              + Lançar atestado
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* ------------------------------------ ASO */}
-      <CartaoEquip titulo={`ASO — Atestado de Saúde Ocupacional (${asosVisiveis.length})`}>
-        {asosVisiveis.length === 0 ? (
-          <Vazio>Nenhum ASO registrado.</Vazio>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left text-slate-600">
-                  <th className="py-1.5">Colaborador</th>
-                  <th>Tipo</th>
-                  <th>Emissão</th>
-                  <th>Validade</th>
-                  <th>Resultado</th>
-                  <th>Aptidões</th>
-                  <th>Médico</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {asosVisiveis.map((a) => {
-                  const colabId =
-                    typeof a.colaborador === 'object' ? a.colaborador?.id : a.colaborador
-                  const valid = a.validade?.slice(0, 10) || ''
-                  const dias = valid ? diasRestantes(valid) : null
-                  const ap = (
-                    a.aptidoes && typeof a.aptidoes === 'object' ? a.aptidoes : {}
-                  ) as Partial<AsoItemAptidao>
-                  return (
-                    <tr key={a.id} className="border-b border-slate-100">
-                      <td className="py-1.5 font-medium text-slate-800">{nomeDe(colabId || '')}</td>
-                      <td>{rotuloAso(a.tipo)}</td>
-                      <td>{dataBR(a.dataEmissao)}</td>
-                      <td>
-                        {valid ? dataBR(valid) : '—'}
-                        {dias !== null && (
-                          <span
-                            className={
-                              'ml-1 rounded-full px-1.5 text-[10px] font-semibold ' +
-                              (dias < 0
-                                ? 'bg-red-100 text-red-700'
-                                : dias <= 30
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-green-100 text-green-700')
-                            }
-                          >
-                            {dias < 0 ? `vencido ${-dias}d` : `${dias}d`}
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        <span
-                          className={
-                            'rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
-                            (a.resultado === 'apto'
-                              ? 'bg-green-100 text-green-800'
-                              : a.resultado === 'inapto'
-                                ? 'bg-red-100 text-red-800'
-                                : 'bg-amber-100 text-amber-800')
-                          }
-                        >
-                          {rotuloResultado(a.resultado)}
-                        </span>
-                      </td>
-                      <td className="text-[11px] text-slate-600">
-                        {APTIDOES.map(({ campo, rotulo }) =>
-                          ap[campo] === false ? `${rotulo}: inapto` : null,
-                        )
-                          .filter(Boolean)
-                          .join(' · ') || 'Todas aptas'}
-                      </td>
-                      <td>
-                        {a.medico}
-                        {a.crm ? ` (CRM ${a.crm})` : ''}
-                      </td>
-                      <td className="text-right">
-                        <Button size="sm" variant="ghost" onClick={() => abrirEdicaoAso(a)}>
-                          Editar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-red-600"
-                          onClick={() => {
-                            void (async () => {
-                              try {
-                                await removerAso(a.id)
-                                toast({ title: 'ASO removido' })
-                                setAsos(await listarAsos())
-                              } catch (e) {
-                                toast({
-                                  title: 'Erro ao remover',
-                                  description: String((e as Error).message || e),
-                                  variant: 'destructive',
-                                })
-                              }
-                            })()
-                          }}
-                        >
-                          Excluir
-                        </Button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </CartaoEquip>
+      {carregando ? (
+        <p className="text-sm text-slate-400">Carregando…</p>
+      ) : tab === 'atestados' ? (
+        <div className="space-y-2">
+          {atestadosFiltrados.length === 0 && (
+            <p className="text-sm text-slate-400">Nenhum atestado lançado.</p>
+          )}
+          {atestadosFiltrados.map((at) => (
+            <CartaoEquip
+              key={at.id}
+              className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="truncate font-medium text-white">
+                  {nomeColab(at.colaborador)}{' '}
+                  <span className="ml-1 text-xs font-normal text-slate-400">
+                    · {at.tipo === 'afastamento' ? 'Afastamento' : 'Atestado'} · {dataBR(at.inicio)}
+                    {at.fim && at.fim !== at.inicio ? ` a ${dataBR(at.fim)}` : ''}
+                  </span>
+                </p>
+                <p className="text-xs text-slate-400">
+                  {at.diasPerdidos ? `${at.diasPerdidos} dia(s) perdido(s)` : 'Sem dias perdidos'}
+                  {at.cid ? ` · CID ${at.cid}` : ''}
+                  {at.obs ? ` · ${at.obs}` : ''}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Registrado em {dataHoraBR((at as { created?: string }).created || '')}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <MiniAnexo at={at} />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setProntuarioDe(nomeColab(at.colaborador))}
+                >
+                  Prontuário
+                </Button>
+                {podeEditarRegistro(at.criado_por) ? (
+                  <Button size="sm" variant="outline" onClick={() => abrirEditarAt(at)}>
+                    Editar
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="outline" disabled>
+                    Editar
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={() => setImprimirAt(at)}>
+                  Imprimir
+                </Button>
+              </div>
+            </CartaoEquip>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {asosFiltradas.length === 0 && (
+            <p className="text-sm text-slate-400">Nenhum ASO registrado.</p>
+          )}
+          {asosFiltradas.map((a) => {
+            const st = statusAsoDe(
+              (typeof a.colaborador === 'object' ? a.colaborador : null)?.aso_validade,
+            )
+            return (
+              <CartaoEquip
+                key={a.id}
+                className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <p className="font-medium text-white">
+                    {typeof a.colaborador === 'object' ? a.colaborador?.nome : '—'}{' '}
+                    <span className="ml-1 text-xs font-normal text-slate-400">
+                      · {a.tipo} · {dataBR(a.dataEmissao)}
+                    </span>
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    Dr(a). {a.medico || '—'} {a.crm ? `(${a.crm})` : ''} · válido até{' '}
+                    {dataBR(a.validade)} · {a.resultado}
+                  </p>
+                </div>
+                <span className={'rounded px-2 py-0.5 text-xs ' + st.cls}>{st.texto}</span>
+              </CartaoEquip>
+            )
+          })}
+        </div>
+      )}
 
-      {/* ------------------------------ atestados */}
-      <CartaoEquip titulo={`Atestados e afastamentos (${atestVisiveis.length})`}>
-        {atestVisiveis.length === 0 ? (
-          <Vazio>Nenhum atestado registrado.</Vazio>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left text-slate-600">
-                  <th className="py-1.5">Colaborador</th>
-                  <th>Tipo</th>
-                  <th>Período</th>
-                  <th>Dias perdidos</th>
-                  {ehSaude && <th>CID</th>}
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {atestVisiveis.map((a) => {
-                  const colabId =
-                    typeof a.colaborador === 'object' ? a.colaborador?.id : a.colaborador
-                  return (
-                    <tr key={a.id} className="border-b border-slate-100">
-                      <td className="py-1.5 font-medium text-slate-800">{nomeDe(colabId || '')}</td>
-                      <td>{a.tipo === 'afastamento' ? 'Afastamento' : 'Atestado'}</td>
-                      <td>
-                        {dataBR(a.inicio)}
-                        {a.fim && a.fim !== a.inicio ? ` a ${dataBR(a.fim)}` : ''}
-                      </td>
-                      <td>{a.diasPerdidos ?? '—'}</td>
-                      {/* CID renderizado só com o perfil Saúde Ocupacional; para os demais
-                          o servidor também não envia o campo. */}
-                      {ehSaude && <td>{a.cid || '—'}</td>}
-                      <td className="text-right">
-                        <Button size="sm" variant="ghost" onClick={() => abrirEdicaoAtest(a)}>
-                          Editar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-red-600"
-                          onClick={() => {
-                            void (async () => {
-                              try {
-                                await removerAtestado(a.id)
-                                toast({ title: 'Atestado removido' })
-                                setAtestados(await listarAtestados())
-                              } catch (e) {
-                                toast({
-                                  title: 'Erro ao remover',
-                                  description: String((e as Error).message || e),
-                                  variant: 'destructive',
-                                })
-                              }
-                            })()
-                          }}
-                        >
-                          Excluir
-                        </Button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-            {!ehSaude && (
-              <p className="mt-2 text-[11px] text-slate-500">
-                O CID fica visível somente para o perfil Saúde Ocupacional (ocultado também pelo
-                servidor).
-              </p>
-            )}
-          </div>
-        )}
-      </CartaoEquip>
-
-      {/* dialog ASO */}
-      <Dialog open={dlgAso} onOpenChange={setDlgAso}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      {/* ------- Dialog atestado (novo/editar/ver) ------- */}
+      <Dialog open={modoAt !== 'ver'} onOpenChange={(o) => !o && setModoAt('ver')}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editAsoId ? 'Editar ASO' : 'Novo ASO'}</DialogTitle>
+            <DialogTitle>
+              {modoAt === 'novo'
+                ? 'Lançar atestado'
+                : modoAt === 'editar'
+                  ? 'Editar atestado'
+                  : 'Atestado'}
+            </DialogTitle>
+            <DialogDescription>
+              {modoAt === 'novo'
+                ? 'O anexo (foto ou PDF, máx. 5 MB) é obrigatório para registrar.'
+                : 'Altere os dados; pode-se anexar arquivo também em registro antigo.'}
+            </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
-            <div className="grid grid-cols-2 gap-3">
+          {atEdit && (
+            <div className="space-y-3">
               <div>
-                <Rotulo htmlFor="aso-obra">Obra</Rotulo>
-                <select
-                  id="aso-obra"
-                  aria-label="Obra"
-                  className={inputCls}
-                  value={aObra}
-                  onChange={(e) => setAObra(e.target.value)}
-                >
-                  <option value="">Selecione…</option>
-                  {obras.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <Rotulo htmlFor="aso-colab">Colaborador</Rotulo>
-                <select
-                  id="aso-colab"
-                  aria-label="Colaborador"
-                  className={inputCls}
-                  value={aColab}
-                  onChange={(e) => setAColab(e.target.value)}
-                >
-                  <option value="">Selecione…</option>
-                  {colabs
-                    .filter((c) => c.situacao === 'Ativo')
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nome}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Rotulo htmlFor="aso-tipo">Tipo</Rotulo>
-                <select
-                  id="aso-tipo"
-                  aria-label="Tipo de ASO"
-                  className={inputCls}
-                  value={aTipo}
-                  onChange={(e) => setATipo(e.target.value as TipoAso)}
-                >
-                  {TIPOS_ASO.map((t) => (
-                    <option key={t.valor} value={t.valor}>
-                      {t.rotulo}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <Rotulo htmlFor="aso-data">Data de emissão</Rotulo>
+                <Label>Colaborador</Label>
                 <Input
-                  id="aso-data"
-                  type="date"
-                  className={inputCls}
-                  value={aDataEmissao}
-                  onChange={(e) => setADataEmissao(e.target.value)}
+                  value={nomeColab(atEdit.colaborador as Atestado['colaborador']) || ''}
+                  onChange={(e) => setAtEdit({ ...atEdit, colaborador: e.target.value })}
+                  placeholder="Nome do colaborador"
+                  disabled={modoAt === 'ver'}
+                />
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Digite o nome como está no cadastro (aba Colaboradores).
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Data de início</Label>
+                  <Input
+                    type="date"
+                    value={atEdit.inicio || ''}
+                    onChange={(e) => setAtEdit({ ...atEdit, inicio: e.target.value })}
+                    disabled={modoAt === 'ver'}
+                  />
+                </div>
+                <div>
+                  <Label>Data fim</Label>
+                  <Input
+                    type="date"
+                    value={atEdit.fim || ''}
+                    onChange={(e) => setAtEdit({ ...atEdit, fim: e.target.value })}
+                    disabled={modoAt === 'ver'}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Dias perdidos</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={atEdit.diasPerdidos ?? 0}
+                    onChange={(e) => setAtEdit({ ...atEdit, diasPerdidos: Number(e.target.value) })}
+                    disabled={modoAt === 'ver'}
+                  />
+                </div>
+                <div>
+                  <Label>CID</Label>
+                  <Input
+                    value={atEdit.cid || ''}
+                    onChange={(e) => setAtEdit({ ...atEdit, cid: e.target.value })}
+                    disabled={modoAt === 'ver'}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label>Tipo</Label>
+                <Select
+                  value={atEdit.tipo || 'atestado'}
+                  onValueChange={(v) => setAtEdit({ ...atEdit, tipo: v as Atestado['tipo'] })}
+                  disabled={modoAt === 'ver'}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="atestado">Atestado</SelectItem>
+                    <SelectItem value="afastamento">Afastamento</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={!!atEdit.consentimento}
+                  onCheckedChange={(v) => setAtEdit({ ...atEdit, consentimento: v })}
+                  disabled={modoAt === 'ver'}
+                />
+                <Label>Colaborador autoriza o registro (LGPD)</Label>
+              </div>
+              <div>
+                <Label>Observações</Label>
+                <Textarea
+                  value={atEdit.obs || ''}
+                  onChange={(e) => setAtEdit({ ...atEdit, obs: e.target.value })}
+                  disabled={modoAt === 'ver'}
+                  rows={2}
                 />
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
+
+              {/* anexo */}
               <div>
-                <Rotulo htmlFor="aso-val">Validade (conforme PCMSO)</Rotulo>
-                <Input
-                  id="aso-val"
-                  type="date"
-                  className={inputCls}
-                  value={aValidade}
-                  onChange={(e) => setAValidade(e.target.value)}
-                />
-              </div>
-              <div>
-                <Rotulo htmlFor="aso-res">Resultado</Rotulo>
-                <select
-                  id="aso-res"
-                  aria-label="Resultado"
-                  className={inputCls}
-                  value={aResultado}
-                  onChange={(e) => setAResultado(e.target.value as Aso['resultado'])}
-                >
-                  {RESULTADOS.map((r) => (
-                    <option key={r.valor} value={r.valor}>
-                      {r.rotulo}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div>
-              <Rotulo>Aptidões específicas</Rotulo>
-              <div className="grid grid-cols-2 gap-2">
-                {APTIDOES.map(({ campo, rotulo }) => (
-                  <div key={campo} className="flex items-center gap-2">
-                    <Checkbox
-                      id={`aso-ap-${campo}`}
-                      checked={aAptidoes[campo]}
-                      onCheckedChange={(v) => setAAptidoes((p) => ({ ...p, [campo]: v === true }))}
-                    />
-                    <label
-                      htmlFor={`aso-ap-${campo}`}
-                      className="cursor-pointer text-xs text-slate-700"
+                <Label>
+                  Anexo do atestado (foto ou PDF, máx. 5 MB){' '}
+                  {modoAt === 'novo' ? '— obrigatório' : ''}
+                </Label>
+                {atEdit.anexo && modoAt !== 'novo' && !anexoNovo && (
+                  <div className="mt-1 flex items-center gap-2">
+                    <a
+                      href={urlAnexoAtestado(atEdit as Atestado) || '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs text-sky-400 underline"
                     >
-                      {rotulo}
-                    </label>
+                      Ver anexo atual
+                    </a>
                   </div>
+                )}
+                {anexoNovo ? (
+                  <div className="mt-1 flex items-center gap-2 rounded border border-slate-700 p-2">
+                    {anexoPrev ? (
+                      <img
+                        src={anexoPrev}
+                        alt="Prévia do anexo"
+                        className="h-16 w-16 rounded object-cover"
+                        width={64}
+                        height={64}
+                      />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded bg-slate-800 text-[10px] text-slate-400">
+                        PDF
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs text-white">{anexoNovo.name}</p>
+                      <p className="text-[11px] text-slate-400">
+                        {(anexoNovo.size / 1024 / 1024).toFixed(2)} MB
+                      </p>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={limparAnexo}>
+                      Remover
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
+                      onChange={(e) => escolherAnexo(e.target.files?.[0] || null)}
+                      className="hidden"
+                      aria-label="Anexar foto ou PDF do atestado"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="mt-1 w-full"
+                      onClick={() => fileRef.current?.click()}
+                      disabled={modoAt === 'ver'}
+                    >
+                      Anexar foto / PDF
+                    </Button>
+                  </>
+                )}
+                {modoAt === 'editar' && !atEdit.anexo && !anexoNovo && (
+                  <p className="mt-1 text-[11px] text-amber-400">
+                    Registro antigo sem anexo — pode receber o arquivo aqui.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setModoAt('ver')}>
+              Cancelar
+            </Button>
+            <Button onClick={gravarAtestado} disabled={!podeGravarAqui}>
+              {modoAt === 'novo' ? 'Registrar atestado' : 'Salvar'}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setModoAt('ver')
+                setImprimirAt(atEdit as Atestado)
+              }}
+            >
+              Imprimir
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ------- Dialog ASO ------- */}
+      <Dialog open={modoAso !== 'ver'} onOpenChange={(e) => !e && setModoAso('ver')}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{modoAso === 'novo' ? 'Novo ASO' : 'Editar ASO'}</DialogTitle>
+          </DialogHeader>
+          {asoEdit && (
+            <div className="space-y-3">
+              <div>
+                <Label>Colaborador</Label>
+                <Input
+                  value={
+                    typeof asoEdit.colaborador === 'object'
+                      ? asoEdit.colaborador?.nome
+                      : asoEdit.colaborador || ''
+                  }
+                  onChange={(e) => setAsoEdit({ ...asoEdit, colaborador: e.target.value })}
+                  placeholder="Nome do colaborador"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Tipo</Label>
+                  <Select
+                    value={asoEdit.tipo || 'periodico'}
+                    onValueChange={(v) => setAsoEdit({ ...asoEdit, tipo: v as Aso['tipo'] })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="admissional">Admissional</SelectItem>
+                      <SelectItem value="periodico">Periódico</SelectItem>
+                      <SelectItem value="retorno">Retorno ao trabalho</SelectItem>
+                      <SelectItem value="mudanca_risco">Mudança de risco</SelectItem>
+                      <SelectItem value="demissional">Demissional</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Resultado</Label>
+                  <Select
+                    value={asoEdit.resultado || 'apto'}
+                    onValueChange={(v) =>
+                      setAsoEdit({ ...asoEdit, resultado: v as Aso['resultado'] })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="apto">Apto</SelectItem>
+                      <SelectItem value="apto_com_restricao">Apto com restrição</SelectItem>
+                      <SelectItem value="inapto">Inapto</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Data de emissão</Label>
+                  <Input
+                    type="date"
+                    value={asoEdit.dataEmissao || ''}
+                    onChange={(e) => setAsoEdit({ ...asoEdit, dataEmissao: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label>Validade</Label>
+                  <Input
+                    type="date"
+                    value={asoEdit.validade || ''}
+                    onChange={(e) => setAsoEdit({ ...asoEdit, validade: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label>Médico</Label>
+                  <Input
+                    value={asoEdit.medico || ''}
+                    onChange={(e) => setAsoEdit({ ...asoEdit, medico: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label>CRM</Label>
+                  <Input
+                    value={asoEdit.crm || ''}
+                    onChange={(e) => setAsoEdit({ ...asoEdit, crm: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label>Observações</Label>
+                <Textarea
+                  value={asoEdit.obs || ''}
+                  onChange={(e) => setAsoEdit({ ...asoEdit, obs: e.target.value })}
+                  rows={2}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setModoAso('ver')}>
+              Cancelar
+            </Button>
+            <Button onClick={gravarAso} disabled={!podeGravarAqui}>
+              Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ------- Prontuário ------- */}
+      <Dialog open={!!prontuarioDe} onOpenChange={(o) => !o && setProntuarioDe(null)}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Prontuário — {prontuarioDe}</DialogTitle>
+          </DialogHeader>
+          {prontuario && (
+            <div className="space-y-4">
+              <div>
+                <h4 className="mb-1 text-sm font-semibold text-white">ASOs</h4>
+                {prontuario.asos.length === 0 && (
+                  <p className="text-xs text-slate-400">Nenhum ASO.</p>
+                )}
+                {prontuario.asos.map((a) => (
+                  <p key={a.id} className="text-xs text-slate-300">
+                    {a.tipo} · emitido em {dataBR(a.dataEmissao)} · válido até {dataBR(a.validade)}{' '}
+                    · {a.resultado}
+                  </p>
                 ))}
               </div>
-              <p className="mt-1 text-[11px] text-slate-500">
-                Desmarque as atividades para as quais o colaborador está inapto neste ASO.
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
               <div>
-                <Rotulo htmlFor="aso-med">Médico do trabalho</Rotulo>
-                <Input
-                  id="aso-med"
-                  className={inputCls}
-                  value={aMedico}
-                  onChange={(e) => setAMedico(e.target.value)}
-                />
-              </div>
-              <div>
-                <Rotulo htmlFor="aso-crm">CRM</Rotulo>
-                <Input
-                  id="aso-crm"
-                  className={inputCls}
-                  value={aCrm}
-                  onChange={(e) => setACrm(e.target.value)}
-                />
+                <h4 className="mb-1 text-sm font-semibold text-white">Atestados</h4>
+                {prontuario.atestados.length === 0 && (
+                  <p className="text-xs text-slate-400">Nenhum atestado.</p>
+                )}
+                {prontuario.atestados.map((at) => {
+                  const url = urlAnexoAtestado(at)
+                  const ehPdf = !!at.anexo && at.anexo.toLowerCase().endsWith('.pdf')
+                  return (
+                    <div key={at.id} className="mb-2 rounded border border-slate-700 p-2">
+                      <p className="text-xs text-slate-200">
+                        {at.tipo === 'afastamento' ? 'Afastamento' : 'Atestado'} ·{' '}
+                        {dataBR(at.inicio)}
+                        {at.fim && at.fim !== at.inicio ? ` a ${dataBR(at.fim)}` : ''} ·{' '}
+                        {at.diasPerdidos ? `${at.diasPerdidos} dia(s)` : '0 dia'}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        Registrado em {dataHoraBR((at as { created?: string }).created || '')}
+                      </p>
+                      {url ? (
+                        <div className="mt-1 flex items-center gap-2">
+                          {!ehPdf && (
+                            <img
+                              src={url}
+                              alt={'Anexo de ' + nomeColab(at.colaborador)}
+                              className="h-14 w-14 rounded object-cover"
+                              width={56}
+                              height={56}
+                            />
+                          )}
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs text-sky-400 underline"
+                          >
+                            Abrir anexo
+                          </a>
+                        </div>
+                      ) : (
+                        <span className="mt-1 inline-block rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600">
+                          Sem anexo
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             </div>
-            <div>
-              <Rotulo htmlFor="aso-obs">Observações</Rotulo>
-              <Textarea
-                id="aso-obs"
-                className={inputCls}
-                rows={2}
-                value={aObs}
-                onChange={(e) => setAObs(e.target.value)}
-              />
-            </div>
-          </div>
+          )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDlgAso(false)}>
-              Cancelar
+            <Button variant="outline" onClick={() => setProntuarioDe(null)}>
+              Fechar
             </Button>
-            <Button onClick={salvarAso}>Salvar ASO</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* dialog atestado */}
-      <Dialog open={dlgAtest} onOpenChange={setDlgAtest}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{editAtestId ? 'Editar atestado' : 'Novo atestado'}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Rotulo htmlFor="at-obra">Obra</Rotulo>
-                <select
-                  id="at-obra"
-                  aria-label="Obra"
-                  className={inputCls}
-                  value={atObra}
-                  onChange={(e) => setAtObra(e.target.value)}
-                >
-                  <option value="">Selecione…</option>
-                  {obras.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <Rotulo htmlFor="at-colab">Colaborador</Rotulo>
-                <select
-                  id="at-colab"
-                  aria-label="Colaborador"
-                  className={inputCls}
-                  value={atColab}
-                  onChange={(e) => setAtColab(e.target.value)}
-                >
-                  <option value="">Selecione…</option>
-                  {colabs
-                    .filter((c) => c.situacao === 'Ativo')
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nome}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Rotulo htmlFor="at-tipo">Tipo</Rotulo>
-                <select
-                  id="at-tipo"
-                  aria-label="Tipo de atestado"
-                  className={inputCls}
-                  value={atTipo}
-                  onChange={(e) => setAtTipo(e.target.value as TipoAtestado)}
-                >
-                  {TIPOS_ATESTADO.map((t) => (
-                    <option key={t.valor} value={t.valor}>
-                      {t.rotulo}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <Rotulo htmlFor="at-ini">Início</Rotulo>
-                <Input
-                  id="at-ini"
-                  type="date"
-                  className={inputCls}
-                  value={atInicio}
-                  onChange={(e) => setAtInicio(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Rotulo htmlFor="at-fim">Fim</Rotulo>
-                <Input
-                  id="at-fim"
-                  type="date"
-                  className={inputCls}
-                  value={atFim}
-                  onChange={(e) => setAtFim(e.target.value)}
-                />
-              </div>
-              <div>
-                <Rotulo htmlFor="at-dias">Dias perdidos</Rotulo>
-                <Input
-                  id="at-dias"
-                  type="number"
-                  min={0}
-                  className={inputCls}
-                  value={atDias}
-                  onChange={(e) => setAtDias(Number(e.target.value))}
-                />
-              </div>
-            </div>
-            {ehSaude && (
-              <>
-                <div>
-                  <Rotulo htmlFor="at-cid">CID (só com o perfil Saúde Ocupacional)</Rotulo>
-                  <Input
-                    id="at-cid"
-                    className={inputCls}
-                    value={atCid}
-                    onChange={(e) => setAtCid(e.target.value)}
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="at-consent"
-                    checked={atConsentimento}
-                    onCheckedChange={(v) => setAtConsentimento(v === true)}
-                  />
-                  <label htmlFor="at-consent" className="cursor-pointer text-xs text-slate-700">
-                    Colaborador autoriza o registro do CID (consentimento)
-                  </label>
-                </div>
-              </>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDlgAtest(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={salvarAtestado}>Salvar atestado</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* ------- Impressão da ficha de atestado (fora dos diálogos) ------- */}
+      <ImpressaoAtestado at={imprimirAt} onFechar={() => setImprimirAt(null)} />
     </div>
+  )
+}
+
+/** Modal de impressão da ficha do atestado — folha A4 clara com a logo da Planner. */
+function ImpressaoAtestado({ at, onFechar }: { at: Atestado | null; onFechar: () => void }) {
+  if (!at) return null
+  const urlAnexo = urlAnexoAtestado(at)
+  const ehPdf = !!at.anexo && at.anexo.toLowerCase().endsWith('.pdf')
+  return (
+    <Dialog open={!!at} onOpenChange={(o) => !o && onFechar()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Imprimir ficha de atestado</DialogTitle>
+        </DialogHeader>
+        <div
+          id="folha-atestado"
+          className="rounded-md border border-slate-300 bg-white p-4 text-slate-900"
+        >
+          <style>{`
+            @media print {
+              body * { visibility: hidden; }
+              #folha-atestado, #folha-atestado * { visibility: visible; }
+              #folha-atestado {
+                position: absolute;
+                inset: 0 auto auto 0;
+                width: 100%;
+                padding: 8mm;
+                background: #fff !important;
+                color: #0f172a !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+              }
+              nav, aside { display: none !important; }
+            }
+          `}</style>
+          <CabecalhoImpressao titulo="Ficha de atestado" subtitulo={nomeColab(at.colaborador)} />
+          <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+            <p>
+              <strong>Colaborador:</strong> {nomeColab(at.colaborador)}
+            </p>
+            <p>
+              <strong>Tipo:</strong> {at.tipo === 'afastamento' ? 'Afastamento' : 'Atestado'}
+            </p>
+            <p>
+              <strong>Início:</strong> {dataBR(at.inicio)}
+            </p>
+            <p>
+              <strong>Fim:</strong> {dataBR(at.fim)}
+            </p>
+            <p>
+              <strong>Dias perdidos:</strong> {at.diasPerdidos || 0}
+            </p>
+            <p>
+              <strong>CID:</strong> {at.cid || '—'}
+            </p>
+            <p>
+              <strong>Consentimento (LGPD):</strong> {at.consentimento ? 'Sim' : 'Não'}
+            </p>
+            <p>
+              <strong>Registrado em:</strong>{' '}
+              {dataHoraBR((at as { created?: string }).created || '')}
+            </p>
+          </div>
+          {at.obs && (
+            <p className="mt-2 text-[11px]">
+              <strong>Obs.:</strong> {at.obs}
+            </p>
+          )}
+          <p className="mt-2 text-[11px]">
+            <strong>Anexo:</strong>{' '}
+            {urlAnexo
+              ? ehPdf
+                ? 'PDF anexado ao registro (disponível no sistema)'
+                : 'Foto anexada ao registro (disponível no sistema)'
+              : 'Sem anexo'}
+          </p>
+          {urlAnexo && !ehPdf && (
+            <img
+              src={urlAnexo}
+              alt={'Anexo do atestado de ' + nomeColab(at.colaborador)}
+              className="mt-2 max-h-40 w-auto max-w-full rounded border border-slate-300"
+            />
+          )}
+          <p className="mt-3 text-[8px] text-slate-400">
+            Documento controlado pelo PCMSO · Construtora Planner Engenharia · Emitido em{' '}
+            {dataHoraBR(new Date().toISOString())}
+          </p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onFechar}>
+            Fechar
+          </Button>
+          <Button onClick={() => window.print()}>Imprimir</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

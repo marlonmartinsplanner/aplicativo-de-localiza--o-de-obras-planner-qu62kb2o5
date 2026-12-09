@@ -70,6 +70,10 @@ export interface Atestado {
   cid?: string
   consentimento: boolean
   obs?: string
+  /** Foto/PDF do atestado (campo file da mig. 0032) — presença = registrado. */
+  anexo?: string | null
+  criado_por?: string
+  updated?: string
   expand?: { colaborador?: { id: string; nome: string } }
 }
 
@@ -102,7 +106,9 @@ export interface Ocorrencia {
   agenteCausador?: string
   /** Dias perdidos declarados na investigação — fonte primária da TG. */
   diasPerdidos?: number | null
-  fotos?: string[] | null
+  /** Foto (campo file, múltiplo) — nomes dos arquivos salvos no PocketBase. */
+  fotos?: string | string[] | null
+  criado_por?: string
   porques?: string
   cat?: string
   catData?: string
@@ -110,6 +116,7 @@ export interface Ocorrencia {
   acoes?: AcaoFase3[] | string
   assinaturaHash?: string
   assinaturaDataUrl?: string
+  updated?: string
   expand?: { obra?: { id: string; nome: string } }
 }
 

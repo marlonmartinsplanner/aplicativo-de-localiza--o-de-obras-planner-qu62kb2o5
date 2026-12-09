@@ -144,16 +144,42 @@ export async function listarAtestados(obraId?: string): Promise<Atestado[]> {
   }) as unknown as Promise<Atestado[]>
 }
 
-export async function criarAtestado(d: Record<string, unknown>): Promise<Atestado> {
-  return pb.collection(ATESTADOS).create(d) as unknown as Promise<Atestado>
+export async function criarAtestado(
+  d: Record<string, unknown>,
+  anexo?: File | null,
+): Promise<Atestado> {
+  const fd = new FormData()
+  Object.entries(d).forEach(([k, v]) => {
+    if (v !== undefined && v !== null) fd.append(k, String(v))
+  })
+  if (anexo) fd.append('anexo', anexo)
+  return pb.collection(ATESTADOS).create(fd) as unknown as Promise<Atestado>
 }
 
-export async function atualizarAtestado(id: string, d: Record<string, unknown>): Promise<Atestado> {
-  return pb.collection(ATESTADOS).update(id, d) as unknown as Promise<Atestado>
+export async function atualizarAtestado(
+  id: string,
+  d: Record<string, unknown>,
+  anexo?: File | null,
+): Promise<Atestado> {
+  const fd = new FormData()
+  Object.entries(d).forEach(([k, v]) => {
+    if (v !== undefined && v !== null) fd.append(k, String(v))
+  })
+  if (anexo) fd.append('anexo', anexo)
+  return pb.collection(ATESTADOS).update(id, fd) as unknown as Promise<Atestado>
 }
 
 export async function removerAtestado(id: string): Promise<void> {
   await pb.collection(ATESTADOS).delete(id)
+}
+
+/** URL pública do anexo do atestado (foto/PDF gravado no campo file da 0032). */
+export function urlAnexoAtestado(a: Atestado): string | null {
+  if (!a.anexo) return null
+  return pb.files.getURL(
+    { collectionIdOrName: ATESTADOS, id: a.id } as never,
+    a.anexo,
+  ) as unknown as string
 }
 
 // ---------------- Ocorrências / CAT ----------------
@@ -168,15 +194,47 @@ export async function listarOcorrencias(obraId?: string): Promise<Ocorrencia[]> 
   }) as unknown as Promise<Ocorrencia[]>
 }
 
-export async function criarOcorrencia(d: Record<string, unknown>): Promise<Ocorrencia> {
-  return pb.collection(OCORRENCIAS).create(d) as unknown as Promise<Ocorrencia>
+export async function criarOcorrencia(
+  d: Record<string, unknown>,
+  fotosNovas: File[] = [],
+): Promise<Ocorrencia> {
+  const fd = new FormData()
+  Object.entries(d).forEach(([k, v]) => {
+    if (v === undefined || v === null) return
+    if (Array.isArray(v)) v.forEach((x) => fd.append(k, String(x)))
+    else fd.append(k, String(v))
+  })
+  fotosNovas.forEach((f) => fd.append('fotos', f))
+  return pb.collection(OCORRENCIAS).create(fd) as unknown as Promise<Ocorrencia>
 }
 
 export async function atualizarOcorrencia(
   id: string,
   d: Record<string, unknown>,
+  fotosNovas: File[] = [],
 ): Promise<Ocorrencia> {
-  return pb.collection(OCORRENCIAS).update(id, d) as unknown as Promise<Ocorrencia>
+  const fd = new FormData()
+  Object.entries(d).forEach(([k, v]) => {
+    if (v === undefined || v === null) return
+    if (Array.isArray(v)) v.forEach((x) => fd.append(k, String(x)))
+    else fd.append(k, String(v))
+  })
+  fotosNovas.forEach((f) => fd.append('fotos', f))
+  return pb.collection(OCORRENCIAS).update(id, fd) as unknown as Promise<Ocorrencia>
+}
+
+/** URLs das fotos gravadas no campo file múltiplo `fotos`. */
+export function urlsFotosOcorrencia(o: Ocorrencia): string[] {
+  const nomes = Array.isArray(o.fotos)
+    ? o.fotos
+    : typeof o.fotos === 'string' && o.fotos
+      ? [o.fotos]
+      : []
+  return nomes
+    .filter((n): n is string => !!n)
+    .map((n) =>
+      pb.files.getURL({ collectionIdOrName: OCORRENCIAS, id: o.id } as never, n),
+    ) as string[]
 }
 
 export async function removerOcorrencia(id: string): Promise<void> {
