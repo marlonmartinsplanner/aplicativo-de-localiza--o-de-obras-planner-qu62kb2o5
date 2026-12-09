@@ -41,6 +41,7 @@ import { listarColaboradoresSst } from '@/services/seguranca'
 import { listarObras } from '@/services/obras'
 import { useAlcadas } from '@/contexts/AlcadasContext'
 import { useAuth } from '@/contexts/AuthContext'
+import type { Usuario } from '@/types'
 import { podeGravar, ehMaster } from '@/lib/alcadas'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import { CartaoEquip, Rotulo, inputCls } from '@/components/seguranca/uiSst'
@@ -104,7 +105,9 @@ function MiniAnexo({ at }: { at: Atestado }) {
 }
 
 export default function AbaSaude() {
-  const { usuario } = useAuth()
+  // usuario.papel (Segurança/RH) não existe no tipo Usuario do app — cast no
+  // padrão de AbaDds/AbaEfetivo até o tipo expor o papel.
+  const { usuario } = useAuth() as { usuario?: (Usuario & { papel?: string }) | null }
   const { nivel } = useAlcadas()
   const podeGravarAqui = podeGravar(nivel('Segurança'))
   const [tab, setTab] = useState<'aso' | 'atestados'>('atestados')
