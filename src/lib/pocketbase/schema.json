@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T00:33:18.465Z",
+  "generatedAt": "2026-12-09T14:34:28.315Z",
   "collections": [
     {
       "name": "users",
@@ -37,6 +37,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "papel",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -384,11 +390,11 @@
       "name": "empreiteiros",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\")",
+        "update": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -498,11 +504,11 @@
       "name": "documentos_empreiteiro",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -551,11 +557,11 @@
       "name": "servicos_catalogo",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -610,11 +616,11 @@
       "name": "itens_fvs_padrao",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -688,11 +694,11 @@
       "name": "contratos",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -785,11 +791,11 @@
       "name": "itens_contrato",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -864,11 +870,11 @@
       "name": "fvs",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -949,11 +955,11 @@
       "name": "itens_fvs",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -1027,11 +1033,11 @@
       "name": "medicoes_terceirizados",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -1131,11 +1137,11 @@
       "name": "itens_medicao_terc",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -1249,11 +1255,11 @@
       "name": "colaboradores",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -1315,11 +1321,11 @@
       "name": "integracoes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -1374,11 +1380,11 @@
       "name": "temas_dds",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -1421,11 +1427,11 @@
       "name": "dds",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -1505,11 +1511,11 @@
       "name": "presencas_dds",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -1558,11 +1564,11 @@
       "name": "aprs",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"seguranca\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"seguranca\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"seguranca\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"seguranca\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -1657,11 +1663,11 @@
       "name": "epis",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -1729,11 +1735,11 @@
       "name": "epis_inspecao",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -1795,11 +1801,11 @@
       "name": "acidentes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -1885,11 +1891,11 @@
       "name": "ocorrencias",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -2052,11 +2058,11 @@
       "name": "rdos",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -2230,11 +2236,11 @@
       "name": "rotinas_prazo",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -2320,11 +2326,11 @@
       "name": "config_rdo",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -2444,11 +2450,11 @@
       "name": "equip_categorias",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -2492,11 +2498,11 @@
       "name": "equip_ativos",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -2743,11 +2749,11 @@
       "name": "equip_modelos_checklist",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -2816,11 +2822,11 @@
       "name": "equip_ativos_lote",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -2875,11 +2881,11 @@
       "name": "equip_documentos",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -2940,11 +2946,11 @@
       "name": "equip_eventos",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": null,
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -3039,11 +3045,11 @@
       "name": "equip_cautelas",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -3130,11 +3136,11 @@
       "name": "equip_inspecoes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -3229,11 +3235,11 @@
       "name": "equip_planos_manutencao",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -3319,11 +3325,11 @@
       "name": "equip_os",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -3490,11 +3496,11 @@
       "name": "equip_contratos_locacao",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -3708,11 +3714,11 @@
       "name": "equip_regras_parada",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -3761,11 +3767,11 @@
       "name": "equip_partes_diarias",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -3907,11 +3913,11 @@
       "name": "equip_abastecimentos",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -3990,11 +3996,11 @@
       "name": "equip_medicoes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -4109,11 +4115,11 @@
       "name": "equip_config",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -4155,11 +4161,11 @@
       "name": "qual_modelos_servico",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -4201,11 +4207,11 @@
       "name": "qual_fvs",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -4368,11 +4374,11 @@
       "name": "qual_rnc",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -4727,11 +4733,11 @@
       "name": "qual_historico",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": null,
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -4780,11 +4786,11 @@
       "name": "qual_rtnc_emissoes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -4839,11 +4845,11 @@
       "name": "equip_param_custo",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -4934,11 +4940,11 @@
       "name": "alm_material",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -5015,11 +5021,11 @@
       "name": "alm_requisicao",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -5093,11 +5099,11 @@
       "name": "alm_entrada",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -5219,11 +5225,11 @@
       "name": "alm_saida",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": null,
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -5301,11 +5307,11 @@
       "name": "alm_historico",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": null,
-        "update": null,
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -5354,11 +5360,11 @@
       "name": "sst_empresa",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -5425,11 +5431,11 @@
       "name": "sst_funcao",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -5477,11 +5483,11 @@
       "name": "sst_epi_catalogo",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -5559,11 +5565,11 @@
       "name": "sst_colaborador",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -5690,11 +5696,11 @@
       "name": "sst_efetivo_diario",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -5770,11 +5776,11 @@
       "name": "sst_dds_tema",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -5822,11 +5828,11 @@
       "name": "sst_dds",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -5997,11 +6003,11 @@
       "name": "sst_epi_entrega",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -6132,11 +6138,11 @@
       "name": "sst_epi_termo",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -6239,11 +6245,11 @@
       "name": "sst_epi_estoque_mov",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": null,
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -6312,11 +6318,11 @@
       "name": "sst_param_normativo",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -6394,11 +6400,11 @@
       "name": "sst_pin",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -6434,11 +6440,11 @@
       "name": "sst_audit_log",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": null,
-        "update": null,
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -6505,11 +6511,11 @@
       "name": "sst_apr_modelo",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -6587,11 +6593,11 @@
       "name": "sst_apr",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -6806,11 +6812,11 @@
       "name": "sst_os_funcao",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -6926,11 +6932,11 @@
       "name": "sst_os_operacional",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -7090,11 +7096,11 @@
       "name": "sst_pt",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": null
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -7293,11 +7299,11 @@
       "name": "sst_pt_executante",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -7347,11 +7353,11 @@
       "name": "sst_inspecao_canteiro",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -7433,11 +7439,11 @@
       "name": "sst_fase3_treinamentos",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -7511,11 +7517,11 @@
       "name": "sst_fase3_turmas",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -7607,11 +7613,11 @@
       "name": "sst_fase3_aso",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -7705,11 +7711,11 @@
       "name": "sst_fase3_atestados",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -7802,11 +7808,11 @@
       "name": "sst_fase3_ocorrencias",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -7958,11 +7964,11 @@
       "name": "sst_fase3_cipa",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -8053,11 +8059,11 @@
       "name": "sst_fase3_docs",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -8158,11 +8164,11 @@
       "name": "equip_checklists_ativo",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
-        "create": "@request.auth.id != \"\"",
-        "update": "@request.auth.id != \"\"",
-        "delete": "@request.auth.id != \"\""
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -8223,11 +8229,11 @@
       "name": "qual_cat_anomalias",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -8277,11 +8283,11 @@
       "name": "qual_cat_origens_falha",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\" || @request.auth.papel = \"engenheiro\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"qualidade\")",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -8331,11 +8337,11 @@
       "name": "sst_cat_inspecoes_itens",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
@@ -8391,11 +8397,11 @@
       "name": "sst_cat_inspecao_origens",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\" || @request.auth.papel = \"engenheiro\" || @request.auth.papel = \"rh\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"seguranca\")"
       },
       "fields": [
         {
