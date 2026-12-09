@@ -223,8 +223,8 @@ export async function atualizarOcorrencia(
   return pb.collection(OCORRENCIAS).update(id, fd) as unknown as Promise<Ocorrencia>
 }
 
-/** URLs das fotos gravadas no campo file múltiplo `fotos`. */
-export function urlsFotosOcorrencia(o: Ocorrencia): string[] {
+/** Fotos gravadas no campo file múltiplo `fotos`, com nome real e URL. */
+export function fotosOcorrencia(o: Ocorrencia): { nome: string; url: string }[] {
   const nomes = Array.isArray(o.fotos)
     ? o.fotos
     : typeof o.fotos === 'string' && o.fotos
@@ -232,9 +232,15 @@ export function urlsFotosOcorrencia(o: Ocorrencia): string[] {
       : []
   return nomes
     .filter((n): n is string => !!n)
-    .map((n) =>
-      pb.files.getURL({ collectionIdOrName: OCORRENCIAS, id: o.id } as never, n),
-    ) as string[]
+    .map((n) => ({
+      nome: n,
+      url: pb.files.getURL({ collectionIdOrName: OCORRENCIAS, id: o.id } as never, n) as string,
+    }))
+}
+
+/** URLs das fotos gravadas no campo file múltiplo `fotos`. */
+export function urlsFotosOcorrencia(o: Ocorrencia): string[] {
+  return fotosOcorrencia(o).map((f) => f.url)
 }
 
 export async function removerOcorrencia(id: string): Promise<void> {

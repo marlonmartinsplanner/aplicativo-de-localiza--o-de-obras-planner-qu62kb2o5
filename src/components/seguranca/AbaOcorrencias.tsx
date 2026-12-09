@@ -30,7 +30,16 @@ import {
 import { catPrazo, catVencida } from '@/types/seguranca3'
 import type { AcaoFase3, Ocorrencia, TipoOcorrencia } from '@/types/seguranca3'
 import type { ColaboradorSst } from '@/types/seguranca'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { useAuth } from '@/contexts/AuthContext'
+import type { Usuario } from '@/types'
+import { podeGravar, ehMaster } from '@/lib/alcadas'
+import { urlsFotosOcorrencia, fotosOcorrencia } from '@/services/seguranca3'
 import { CartaoEquip, Rotulo, inputCls, Carregando, Vazio } from './uiSst'
+
+/** Fotos já gravadas (URL do PocketBase) e novas escolhidas no formulário. */
+type FotoExistente = { nome: string; url: string }
+type FotoNova = { nome: string; preview: string; file: File }
 
 const TIPOS: { valor: TipoOcorrencia; rotulo: string }[] = [
   { valor: 'quase_acidente', rotulo: 'Quase-acidente' },
@@ -51,8 +60,10 @@ const CLASSE_TIPO: Record<string, string> = {
 }
 
 const ALVO_FOTO_BYTES = 200 * 1024 // ~200 KB por foto (padrão das abas SST)
+const MAX_FOTOS = 6
 
-function comprimirFoto(file: File): Promise<string> {
+/** Comprime a foto e devolve um File pronto para o campo file do PocketBase. */
+function comprimirFoto(file: File): Promise<File> {
   return new Promise((resolve, reject) => {
     const fr = new FileReader()
     fr.onload = () => {
@@ -75,7 +86,17 @@ function comprimirFoto(file: File): Promise<string> {
           qualidade -= 0.1
           dado = c.toDataURL('image/jpeg', qualidade)
         }
-        resolve(dado)
+        c.toBlob(
+          (blob) => {
+            if (!blob) {
+              reject(new Error('Falha ao comprimir a foto'))
+              return
+            }
+            resolve(new File([blob], `foto_${Date.now()}.jpg`, { type: 'image/jpeg' }))
+          },
+          'image/jpeg',
+          qualidade,
+        )
       }
       img.onerror = reject
       img.src = String(fr.result)
@@ -104,6 +125,10 @@ const TEM_DIAS_PERDIDOS: TipoOcorrencia[] = [
 ]
 
 export default function AbaOcorrencias() {
+  // usuario.papel (Segurança/RH) não existe no tipo Usuario do app — cast no
+  // padrão de AbaDds/AbaSaude até o tipo expor o papel.
+  const { usuario } = useAuth() as { usuario?: (Usuario & { papel?: string }) | null }
+  const { nivel } = useAlcadas()
   const [ocorrencias, setOcorrencias] = useState<Ocorrencia[]>([])
   const [colabs, setColabs] = useState<ColaboradorSst[]>([])
   const [obras, setObras] = useState<{ id: string; nome: string }[]>([])
@@ -127,8 +152,22 @@ export default function AbaOcorrencias() {
   const [fAcoes, setFAcoes] = useState<AcaoFase3[]>([])
   const [fCat, setFCat] = useState('')
   const [fCatData, setFCatData] = useState('')
-  const [fFotos, setFFotos] = useState<string[]>([])
+  // fotos já gravadas no registro (edição) e novas escolhidas — arquivos reais,
+  // o campo `fotos` do PocketBase é FILE e rejeita data-URLs em texto.
+  const [fFotosSalvas, setFFotosSalvas] = useState<FotoExistente[]>([])
+  const [fFotosNovas, setFFotosNovas] = useState<FotoNova[]>([])
   const fotoInput = useRef<HTMLInputElement>(null)
+
+  // Alçada: gravar exige EDITAR/MODIFICAR na aba Segurança; alterar/excluir um
+  // registro só pelo criador, superior do setor (papel Segurança/RH) ou master.
+  const podeSalvarAba = podeGravar(nivel('Segurança'))
+  const podeEditarRegistro = (criadoPor?: string) => {
+    if (!usuario || !podeSalvarAba) return false
+    if (ehMaster(usuario.email)) return true
+    if (usuario.papel === 'Segurança' || usuario.papel === 'RH') return true
+    const eu = usuario.name || ''
+    return !!criadoPor && (criadoPor === eu || criadoPor === usuario.email)
+  }
 
   useEffect(() => {
     void (async () => {
@@ -175,7 +214,8 @@ export default function AbaOcorrencias() {
     setFAcoes([])
     setFCat('')
     setFCatData('')
-    setFFotos([])
+    setFFotosSalvas([])
+    setFFotosNovas([])
     setDlg(true)
   }
 
@@ -211,7 +251,8 @@ export default function AbaOcorrencias() {
     )
     setFCat(o.cat || '')
     setFCatData(o.catData?.slice(0, 10) || '')
-    setFFotos(Array.isArray(o.fotos) ? (o.fotos as string[]) : [])
+    setFFotosSalvas(fotosOcorrencia(o))
+    setFFotosNovas([])
     setDlg(true)
   }
 
@@ -245,11 +286,21 @@ export default function AbaOcorrencias() {
       cat: fCat.trim(),
       catData: fCatData,
       catPrazo: prazo,
-      fotos: fFotos,
+      fotos: fFotosSalvas.map((f) => f.nome), // mantém as que ficam (update parcial)
     }
+    if (fFotosNovas.length === 0) delete dados.fotos // não tocar no campo file
     try {
-      if (editId) await atualizarOcorrencia(editId, dados)
-      else await criarOcorrencia(dados)
+      if (editId)
+        await atualizarOcorrencia(
+          editId,
+          dados,
+          fFotosNovas.map((f) => f.file),
+        )
+      else
+        await criarOcorrencia(
+          dados,
+          fFotosNovas.map((f) => f.file),
+        )
       toast({ title: editId ? 'Ocorrência atualizada' : 'Ocorrência registrada' })
       setDlg(false)
       setOcorrencias(await listarOcorrencias())
@@ -278,13 +329,34 @@ export default function AbaOcorrencias() {
 
   async function anexarFotos(files: FileList | null) {
     if (!files?.length) return
+    const espaco = MAX_FOTOS - fFotosSalvas.length - fFotosNovas.length
+    if (espaco <= 0) {
+      toast({ title: `Limite de ${MAX_FOTOS} fotos atingido`, variant: 'destructive' })
+      return
+    }
     try {
-      const urls = await Promise.all(Array.from(files).slice(0, 4).map(comprimirFoto))
-      setFFotos((p) => [...p, ...urls].slice(0, 6))
+      const novas = await Promise.all(Array.from(files).slice(0, espaco).map(comprimirFoto))
+      setFFotosNovas((p) =>
+        [
+          ...p,
+          ...novas.map((f) => ({ nome: f.name, preview: URL.createObjectURL(f), file: f })),
+        ].slice(0, MAX_FOTOS - fFotosSalvas.length),
+      )
     } catch {
       toast({ title: 'Não foi possível anexar a foto', variant: 'destructive' })
     }
     if (fotoInput.current) fotoInput.current.value = ''
+  }
+
+  function removerFotoSalva(i: number) {
+    setFFotosSalvas((p) => p.filter((_, j) => j !== i))
+  }
+
+  function removerFotoNova(i: number) {
+    setFFotosNovas((p) => {
+      URL.revokeObjectURL(p[i].preview)
+      return p.filter((_, j) => j !== i)
+    })
   }
 
   function addAcao() {
@@ -446,32 +518,42 @@ export default function AbaOcorrencias() {
                       </ul>
                     </details>
                   )}
-                  {Array.isArray(o.fotos) && o.fotos.length > 0 && (
+                  {urlsFotosOcorrencia(o).length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {o.fotos.map((f, i) => (
-                        <img
-                          key={i}
-                          src={f}
-                          alt={`Foto ${i + 1} da ocorrência`}
-                          width={72}
-                          height={72}
-                          className="h-18 w-18 rounded border border-slate-200 object-cover"
-                        />
+                      {urlsFotosOcorrencia(o).map((u, i) => (
+                        <a key={i} href={u} target="_blank" rel="noreferrer">
+                          <img
+                            src={u}
+                            alt={`Foto ${i + 1} da ocorrência`}
+                            width={72}
+                            height={72}
+                            className="h-18 w-18 rounded border border-slate-200 object-cover"
+                          />
+                        </a>
                       ))}
                     </div>
                   )}
                   <div className="mt-2 flex justify-end gap-1">
-                    <Button size="sm" variant="ghost" onClick={() => abrirEdicao(o)}>
-                      Editar
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-red-600"
-                      onClick={() => void remover(o.id)}
-                    >
-                      Excluir
-                    </Button>
+                    {podeEditarRegistro(o.criado_por) && (
+                      <Button size="sm" variant="ghost" onClick={() => abrirEdicao(o)}>
+                        Editar
+                      </Button>
+                    )}
+                    {podeEditarRegistro(o.criado_por) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-red-600"
+                        onClick={() => void remover(o.id)}
+                      >
+                        Excluir
+                      </Button>
+                    )}
+                    {!podeEditarRegistro(o.criado_por) && (
+                      <span className="text-[11px] text-slate-400">
+                        Alteração só pelo criador, Segurança/RH ou master
+                      </span>
+                    )}
                   </div>
                 </div>
               )
@@ -792,7 +874,7 @@ export default function AbaOcorrencias() {
 
             {/* Fotos */}
             <div>
-              <Rotulo htmlFor="oc-fotos">Fotos (até 6, comprimidas)</Rotulo>
+              <Rotulo htmlFor="oc-fotos">Fotos (até {MAX_FOTOS}, comprimidas)</Rotulo>
               <Input
                 ref={fotoInput}
                 id="oc-fotos"
@@ -802,21 +884,50 @@ export default function AbaOcorrencias() {
                 className={inputCls}
                 onChange={(e) => void anexarFotos(e.target.files)}
               />
-              {fFotos.length > 0 && (
+              {fFotosSalvas.length > 0 && (
+                <p className="mt-1 text-[11px] text-slate-500">Fotos já salvas:</p>
+              )}
+              {fFotosSalvas.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {fFotos.map((f, i) => (
+                  {fFotosSalvas.map((f, i) => (
                     <div key={i} className="relative">
                       <img
-                        src={f}
-                        alt={`Foto anexa ${i + 1}`}
+                        src={f.url}
+                        alt={`Foto salva ${i + 1}`}
                         width={72}
                         height={72}
                         className="h-18 w-18 rounded border border-slate-200 object-cover"
                       />
                       <button
                         type="button"
-                        aria-label={`Remover foto ${i + 1}`}
-                        onClick={() => setFFotos((p) => p.filter((_, j) => j !== i))}
+                        aria-label={`Remover foto salva ${i + 1}`}
+                        onClick={() => removerFotoSalva(i)}
+                        className="absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full bg-red-600 text-[10px] font-bold text-white"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {fFotosNovas.length > 0 && (
+                <p className="mt-2 text-[11px] text-slate-500">Novas fotos (ainda não salvas):</p>
+              )}
+              {fFotosNovas.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {fFotosNovas.map((f, i) => (
+                    <div key={i} className="relative">
+                      <img
+                        src={f.preview}
+                        alt={`Nova foto ${i + 1}`}
+                        width={72}
+                        height={72}
+                        className="h-18 w-18 rounded border border-green-300 object-cover"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Remover nova foto ${i + 1}`}
+                        onClick={() => removerFotoNova(i)}
                         className="absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full bg-red-600 text-[10px] font-bold text-white"
                       >
                         ×

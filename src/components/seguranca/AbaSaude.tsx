@@ -448,13 +448,28 @@ export default function AbaSaude() {
                   Prontuário
                 </Button>
                 {podeEditarRegistro(at.criado_por) ? (
-                  <Button size="sm" variant="outline" onClick={() => abrirEditarAt(at)}>
-                    Editar
-                  </Button>
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => abrirEditarAt(at)}>
+                      Editar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-red-600"
+                      onClick={() => void excluirAtestado(at)}
+                    >
+                      Excluir
+                    </Button>
+                  </>
                 ) : (
-                  <Button size="sm" variant="outline" disabled>
-                    Editar
-                  </Button>
+                  <>
+                    <Button size="sm" variant="outline" disabled>
+                      Editar
+                    </Button>
+                    <Button size="sm" variant="outline" disabled>
+                      Excluir
+                    </Button>
+                  </>
                 )}
                 <Button size="sm" variant="outline" onClick={() => setImprimirAt(at)}>
                   Imprimir
@@ -469,9 +484,10 @@ export default function AbaSaude() {
             <p className="text-sm text-slate-400">Nenhum ASO registrado.</p>
           )}
           {asosFiltradas.map((a) => {
-            const st = statusAsoDe(
-              (typeof a.colaborador === 'object' ? a.colaborador : null)?.aso_validade,
-            )
+            // aso_validade vem do cadastro (sst_colaborador) — o relation expandido
+            // só expõe {id, nome}; busca o colaborador completo na lista carregada.
+            const colabId = colabIdDe(a.colaborador)
+            const st = statusAsoDe(colabs.find((c) => c.id === colabId)?.aso_validade)
             return (
               <CartaoEquip
                 key={a.id}
