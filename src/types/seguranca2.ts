@@ -232,6 +232,8 @@ export interface Pt {
   fechamento_irregularidades: string
   fechamento_responsavel: string
   assinatura_responsavel: string
+  /** Assinatura manuscrita ("risco") — PNG em data URL (mig 0040). */
+  assinatura_risco?: string
   criado_por: string
   created: string
   updated: string

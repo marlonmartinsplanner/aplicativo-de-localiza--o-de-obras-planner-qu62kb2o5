@@ -49,6 +49,9 @@ import type { Apr, ItemVersoPt, Pt, TipoPt } from '@/types/seguranca2'
 import { TIPOS_PT } from '@/types/seguranca2'
 import type { ColaboradorSst, EntregaEpi } from '@/types/seguranca'
 import { CabecalhoSst } from './CabecalhoSst'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
+import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 import { CartaoEquip as CartaoSst, Rotulo as RotuloSst, inputCls as inputSst } from './uiSst'
 
 const idDe = (v: string | { id: string }): string => (typeof v === 'object' ? v.id : v)
@@ -793,7 +796,7 @@ export default function AbaPt({
                   </div>
                 </div>
               )}
-              <div>
+              <div className="print:hidden">
                 <RotuloSst>Executantes da PT</RotuloSst>
                 <ul className="space-y-1 text-sm text-slate-200">
                   {executantesDe(ptExec).map((id) => (
@@ -804,7 +807,17 @@ export default function AbaPt({
                   )}
                 </ul>
               </div>
-              <div>
+              <AssinaturaRisco
+                colecao="sst_pt"
+                fichaId={ptExec.id}
+                papel="Emitente da PT"
+                assinatura={ptExec.assinatura_risco || ''}
+                podeAssinar={podeEditarRegistro(ptExec.criado_por)}
+                avisoSemAlcada="Sem alçada de edição nesta PT: você pode consultar a assinatura, mas não assinar."
+                aoAssinar={() => void carregar()}
+                className="border-slate-700 bg-slate-900/60"
+              />
+              <div className="print:hidden">
                 <RotuloSst>Checklist do verso</RotuloSst>
                 <ul className="space-y-1 text-sm">
                   {(ptExec.versos instanceof Array ? ptExec.versos : []).length === 0 && (
@@ -828,7 +841,82 @@ export default function AbaPt({
               </div>
             </div>
           )}
-          <DialogFooter>
+          <div className="hidden print:block print:text-slate-900">
+            <CabecalhoImpressao
+              titulo="Permissão de Trabalho (PT)"
+              subtitulo="Formulário FOR-SST-07 · rev.00"
+            />
+            {ptExec && (
+              <div>
+                <div className="grid grid-cols-2 gap-1 text-xs">
+                  <span>
+                    <strong>PT:</strong> {ptExec.codigo || ptExec.numero || '—'}
+                  </span>
+                  <span>
+                    <strong>Tipo:</strong> {ptExec.tipo}
+                  </span>
+                  <span>
+                    <strong>Obra:</strong> {nomeObra(idDe(ptExec.obra || ''))}
+                  </span>
+                  <span>
+                    <strong>Data:</strong> {dataBR(ptExec.data)}{' '}
+                    {ptExec.hora_inicio ? `${ptExec.hora_inicio}–${ptExec.hora_fim}` : ''}
+                  </span>
+                  <span>
+                    <strong>Emitente:</strong> {ptExec.emitente || '—'}
+                  </span>
+                  <span>
+                    <strong>Resp. equipe:</strong> {ptExec.responsavel_equipe || '—'}
+                  </span>
+                  <span className="col-span-2">
+                    <strong>Atividade:</strong> {ptExec.descricao}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs">
+                  <strong>APR vinculada:</strong> {codigoApr(ptExec)} · <strong>Status:</strong>{' '}
+                  {ptExec.status}
+                </p>
+                <p className="mt-1 text-xs">
+                  <strong>Executantes:</strong>{' '}
+                  {executantesDe(ptExec)
+                    .map((id) => colabs.find((c) => c.id === id)?.nome || id)
+                    .join(', ') || '—'}
+                </p>
+                <div className="mt-2">
+                  <strong className="text-xs">Checklist do verso:</strong>
+                  <ul className="list-inside list-disc text-xs">
+                    {((ptExec.versos instanceof Array ? ptExec.versos : []) as ItemVersoPt[]).map(
+                      (v, i) => (
+                        <li key={i}>
+                          <span className="mr-1 font-mono">{v.resposta}</span>
+                          <span className="mr-1 text-[10px] uppercase">{v.grupo}</span>
+                          {v.pergunta}
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                </div>
+                {ptExec.fechamento_irregularidades && (
+                  <p className="mt-1 text-xs">
+                    <strong>Irregularidades:</strong> {ptExec.fechamento_irregularidades}
+                  </p>
+                )}
+                <ImagemAssinaturaImpressa
+                  registro={ptExec}
+                  rotulo="Assinatura do emitente (risco)"
+                  legenda={ptExec.emitente || undefined}
+                />
+              </div>
+            )}
+          </div>
+          <DialogFooter className="print:hidden">
+            <Button
+              variant="outline"
+              className="border-slate-600 print:hidden"
+              onClick={() => window.print()}
+            >
+              Imprimir PT
+            </Button>
             <Button variant="outline" className="border-slate-600" onClick={() => setPtExec(null)}>
               Voltar
             </Button>

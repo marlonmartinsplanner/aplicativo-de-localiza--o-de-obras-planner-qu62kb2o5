@@ -227,6 +227,7 @@ export default function AbaDds() {
         temas={temas}
         obras={obras}
         editando={editando}
+        podeAssinar={editando ? podeEditarRegistro(editando.criado_por) : false}
         onSalvo={carregar}
       />
       <FichaDds dds={ficha} open={!!ficha} onOpenChange={(v) => !v && setFicha(null)} />

@@ -14,6 +14,7 @@ import {
 import { toast } from '@/hooks/use-toast'
 import type { Usuario } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
 import { criarDdsSst, atualizarDdsSst, hojeISO, urlAnexoDdsSst } from '@/services/seguranca'
 import type { DdsSst, PresencaDds, TemaDdsSst } from '@/types/seguranca'
 import { Rotulo, inputCls } from './uiSst'
@@ -28,10 +29,20 @@ interface Props {
   obras: { id: string; nome: string }[]
   /** DDS em edição (null = novo lançamento). */
   editando: DdsSst | null
+  /** Quem pode editar o registro (mesmo gate da aba — assinatura a risco). */
+  podeAssinar?: boolean
   onSalvo: () => void
 }
 
-export function DialogDds({ open, onOpenChange, temas, obras, editando, onSalvo }: Props) {
+export function DialogDds({
+  open,
+  onOpenChange,
+  temas,
+  obras,
+  editando,
+  podeAssinar,
+  onSalvo,
+}: Props) {
   const { usuario } = useAuth() as { usuario?: (Usuario & { papel?: string }) | null }
   const [obraId, setObraId] = useState('')
   const [data, setData] = useState(hojeISO())
@@ -362,6 +373,19 @@ export function DialogDds({ open, onOpenChange, temas, obras, editando, onSalvo 
               />
             )}
           </div>
+
+          {/* ---------- assinatura manuscrita ("risco") — grava direto no registro ---------- */}
+          {editando && (
+            <AssinaturaRisco
+              colecao="sst_dds"
+              fichaId={editando.id}
+              papel="Condutor do DDS"
+              assinatura={editando.assinatura_risco || ''}
+              podeAssinar={!!podeAssinar}
+              avisoSemAlcada="Sem alçada de edição neste DDS: você pode consultar a assinatura, mas não assinar."
+              aoAssinar={() => onSalvo()}
+            />
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
