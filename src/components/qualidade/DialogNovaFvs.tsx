@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { CartaoEquip, Rotulo, inputCls } from '@/components/equipamentos/uiEquip'
 import { MODELOS_SEED, itemVazio } from '@/utils/regrasQualidade'
+import { MODELOS_ENGENHARIA } from '@/utils/modelosFvsEngenharia'
 import type { Fvs, ItemFvs, ObraResumo } from '@/types/qualidade'
 
 export interface DadosNovaFvs {
@@ -26,6 +27,8 @@ export interface DadosNovaFvs {
   estaca: string
   data_inspecao: string
   verificador: string
+  /** Observações de cabeçalho (preenchidas quando um modelo de norma é escolhido). */
+  observacoes?: string
 }
 
 interface Props {
@@ -79,6 +82,16 @@ export default function DialogNovaFvs({
   const set = (campo: keyof DadosNovaFvs, valor: string) =>
     setForm((f) => ({ ...f, [campo]: valor }))
 
+  // Escolhendo um modelo: se o serviço ainda está vazio, sugere o nome do modelo (sem a norma).
+  const aoEscolherModelo = (nome: string) => {
+    setModelo(nome)
+    setForm((f) => {
+      const norma = MODELOS_ENGENHARIA.find((m) => m.nome === nome)
+      if (!norma || f.servico.trim()) return f
+      return { ...f, servico: norma.nome.replace(/\s*\(.*\)\s*$/, '') }
+    })
+  }
+
   const criar = async () => {
     if (!form.obra || !form.servico.trim()) {
       setErro('Preencha os campos obrigatórios: obra e serviço.')
@@ -88,8 +101,13 @@ export default function DialogNovaFvs({
     setErro('')
     try {
       const seed = MODELOS_SEED.find((m) => m.nome === modelo)
-      const itens: ItemFvs[] = (seed?.itens || []).map((i) => ({ ...itemVazio(), ...i }))
-      const nova = await aoCriar(form, itens)
+      const norma = MODELOS_ENGENHARIA.find((m) => m.nome === modelo)
+      const itens: ItemFvs[] = (seed?.itens || norma?.itens || []).map((i) => ({
+        ...itemVazio(),
+        ...i,
+      }))
+      // Modelo de norma também traz observações de cabeçalho (criarFvs grava o campo).
+      const nova = await aoCriar({ ...form, observacoes: norma?.observacoes }, itens)
       if (nova) onAbrirMudou(false)
     } finally {
       setSalvando(false)
@@ -232,14 +250,23 @@ export default function DialogNovaFvs({
                 id="nfvs-modelo"
                 className={inputCls}
                 value={modelo}
-                onChange={(e) => setModelo(e.target.value)}
+                onChange={(e) => aoEscolherModelo(e.target.value)}
               >
                 <option value="">— Em branco, sem itens —</option>
-                {MODELOS_SEED.map((m) => (
-                  <option key={m.nome} value={m.nome}>
-                    {m.nome}
-                  </option>
-                ))}
+                <optgroup label="Modelos por tipo de serviço (normas técnicas)">
+                  {MODELOS_ENGENHARIA.map((m) => (
+                    <option key={m.nome} value={m.nome}>
+                      {m.nome}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Modelos cadastrados">
+                  {MODELOS_SEED.map((m) => (
+                    <option key={m.nome} value={m.nome}>
+                      {m.nome}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </div>
           </div>
