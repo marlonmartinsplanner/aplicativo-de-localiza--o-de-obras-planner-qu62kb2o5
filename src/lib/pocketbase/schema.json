@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T22:38:54.098Z",
+  "generatedAt": "2026-12-10T22:55:33.407Z",
   "collections": [
     {
       "name": "users",
@@ -8396,6 +8396,18 @@
         },
         {
           "name": "referencia",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "afericao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criterio",
           "type": "text",
           "required": false,
           "system": false

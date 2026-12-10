@@ -9,7 +9,7 @@
 // Segurança/RH ou masters Marlon/Carla (ehMaster).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Upload } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -58,6 +58,8 @@ import { CabecalhoSst } from './CabecalhoSst'
 import { CartaoEquip as CartaoSst, inputCls as inputSst } from './uiSst'
 import ComboboxItemSst from './ComboboxItemSst'
 import ComboboxOrigemSst from './ComboboxOrigemSst'
+import DialogItemAvulsoSst from './DialogItemAvulsoSst'
+import { criarItemAvulsoCatalogoSst, type DadosItemAvulsoSst } from '@/services/catalogoSst'
 import DialogImportacaoCatalogoFvs from '@/components/qualidade/DialogImportacaoCatalogoFvs'
 import {
   agruparPorArea,
@@ -233,6 +235,13 @@ export default function AbaInspecoes({
     () => new Set(itensCatalogo.map((i) => i.codigo)),
     [itensCatalogo],
   )
+  const areasCatalogo = useMemo(
+    () =>
+      [...new Set(itensCatalogo.map((i) => areaNormalizada(i.area)))]
+        .filter((a) => a !== '—')
+        .sort(),
+    [itensCatalogo],
+  )
 
   function abrirModalNova() {
     setObraId('')
@@ -288,6 +297,28 @@ export default function AbaInspecoes({
   function removerItem(catId: string) {
     setItens((xs) => xs.filter((x) => x.cat.id !== catId))
   }
+
+  // ----- item avulso: cria no catálogo (código SST-NNN vem do servidor) e
+  // insere no checklist da inspeção em edição, mesma estrutura dos outros.
+  const [avulsoAberto, setAvulsoAberto] = useState(false)
+  const [salvandoCatalogo, setSalvandoCatalogo] = useState(false)
+  async function criarAvulso(dados: DadosItemAvulsoSst) {
+    setSalvandoCatalogo(true)
+    try {
+      const novo = await criarItemAvulsoCatalogoSst(
+        dados,
+        usuario?.name || usuario?.email || 'não identificado',
+      )
+      const cat: ItemCatalogoSst = { ...novo, ativo: true }
+      setItensCatalogo((cs) => [...cs, cat].sort((a, b) => (a.codigo < b.codigo ? -1 : 1)))
+      incluirItem(cat)
+      return cat
+    } finally {
+      setSalvandoCatalogo(false)
+    }
+  }
+  /** Área sugerida no diálogo: a do checklist quando homogênea, senão a primeira. */
+  const areaAtual = itensAgrupadosPorArea.length === 1 ? itensAgrupadosPorArea[0][0] : ''
 
   function editarItem(catId: string, patch: Partial<ItemForm>) {
     setItens((xs) => xs.map((x) => (x.cat.id === catId ? { ...x, ...patch } : x)))
@@ -619,12 +650,31 @@ export default function AbaInspecoes({
               >
                 Item do catálogo (SST)
               </label>
-              <div id="insp-busca-item">
-                <ComboboxItemSst itens={itensCatalogo} valor="" aoEscolher={incluirItem} />
+              <div className="flex items-start gap-2">
+                <div id="insp-busca-item" className="min-w-0 flex-1">
+                  <ComboboxItemSst itens={itensCatalogo} valor="" aoEscolher={incluirItem} />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0 border-sky-300 text-sky-800 hover:bg-sky-50"
+                  disabled={!podeSalvarAba || salvandoCatalogo}
+                  title={podeSalvarAba ? undefined : 'Sem alçada para gravar na aba Segurança'}
+                  onClick={() => setAvulsoAberto(true)}
+                >
+                  <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  Item avulso
+                </Button>
               </div>
+              {!podeSalvarAba && (
+                <p role="note" className="mt-1 text-xs text-amber-700">
+                  Alçada LER na aba Segurança — cadastro de item avulso no catálogo bloqueado.
+                </p>
+              )}
               <p className="mt-1 text-xs text-slate-500">
                 Digite para buscar por código ou descrição — o item entra no checklist agrupado por
-                área.
+                área. Precisa de um requisito que não existe? "Item avulso" cadastra no catálogo com
+                o próximo código SST livre.
               </p>
             </div>
 
@@ -914,6 +964,16 @@ export default function AbaInspecoes({
         aberto={importarAberto}
         onAbrirMudou={setImportarAberto}
         aoImportar={() => void carregar()}
+      />
+
+      {/* -------- item avulso: cadastra no catálogo e entra no checklist -------- */}
+      <DialogItemAvulsoSst
+        aberto={avulsoAberto}
+        onAbrirMudou={setAvulsoAberto}
+        areas={areasCatalogo}
+        areaSugerida={areaAtual}
+        criadoPor={usuario?.name || usuario?.email || ''}
+        aoCriar={criarAvulso}
       />
     </div>
   )

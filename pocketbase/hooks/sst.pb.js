@@ -927,6 +927,43 @@ onRecordUpdate(
   'sst_apr_modelo',
 )
 
+// --------------------------------------- Catálogo SST: item avulso (numeração)
+// Item avulso criado pela inspeção de canteiro (FOR-SST-08): quando o código
+// não vem da tela, o SERVIDOR atribui o próximo SST-NNN livre (após o maior
+// existente — buracos não são preenchidos). À prova de duplo clique: tenta
+// até 10x, re-verificando a existência do candidato antes de gravar, e o
+// índice único de `codigo` (mig 0026) derruba qualquer corrida que escapar.
+onRecordCreate('sst_cat_inspecoes_itens', (e) => {
+  const app = e.app
+  const rec = e.record
+  if (rec.getString('codigo') !== '') {
+    e.next()
+    return
+  }
+  let seq = 0
+  try {
+    const maior = app.findFirstRecordByFilter('sst_cat_inspecoes_itens', "codigo != ''", '-codigo')
+    if (maior) {
+      const m = String(maior.getString('codigo')).match(/(\d+)$/)
+      if (m) seq = parseInt(m[1], 10) || 0
+    }
+  } catch (_) {}
+  for (let i = 0; i < 10; i++) {
+    seq++
+    const candidato = 'SST-' + String(seq).padStart(3, '0')
+    try {
+      app.findFirstRecordByFilter('sst_cat_inspecoes_itens', "codigo = '" + candidato + "'")
+    } catch (_) {
+      rec.set('codigo', candidato)
+      break
+    }
+  }
+  if (rec.getString('codigo') === '') {
+    throw new BadRequestError('Não foi possível gerar o código SST do item avulso — tente de novo.')
+  }
+  e.next()
+})
+
 // --------------------------------------------------------------------- APR
 onRecordCreate(
   'sst_apr',
