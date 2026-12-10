@@ -320,6 +320,55 @@ export default function AbaInspecoes({
   /** Área sugerida no diálogo: a do checklist quando homogênea, senão a primeira. */
   const areaAtual = itensAgrupadosPorArea.length === 1 ? itensAgrupadosPorArea[0][0] : ''
 
+  // ----- item avulso DENTRO da ficha aberta (modal detalhes): cria no catálogo
+  // (código SST-NNN vem do servidor), atualiza o combobox e inclui o item no
+  // JSON gravado da inspeção, com o mesmo formato ItemInspecaoCanteiro.
+  const [avulsoFichaAberto, setAvulsoFichaAberto] = useState(false)
+  const [salvandoAvulsoFicha, setSalvandoAvulsoFicha] = useState(false)
+  // Mesmo gate do resto da ficha: editar registro existente segue
+  // podeEditarRegistro (que já exige podeSalvarAba = podeGravar('Segurança')).
+  const podeEditarFicha = !!detalhe && podeEditarRegistro(detalhe.criado_por)
+  /** Área sugerida no diálogo da ficha: a do primeiro item da ficha que existe
+   * no catálogo; sem match, o diálogo fica sem sugestão. */
+  const areaSugeridaFicha = useMemo(() => {
+    if (!detalhe) return ''
+    const areaPorCodigo = new Map(itensCatalogo.map((i) => [i.codigo, areaNormalizada(i.area)]))
+    for (const it of itensInspecaoDe(detalhe)) {
+      const a = it.codigo ? areaPorCodigo.get(it.codigo) : undefined
+      if (a && a !== '—') return a
+    }
+    return ''
+  }, [detalhe, itensCatalogo])
+
+  async function criarAvulsoNaFicha(dados: DadosItemAvulsoSst) {
+    if (!detalhe) throw new Error('Nenhuma ficha de inspeção aberta')
+    setSalvandoAvulsoFicha(true)
+    try {
+      const novo = await criarItemAvulsoCatalogoSst(
+        dados,
+        usuario?.name || usuario?.email || 'não identificado',
+      )
+      const cat: ItemCatalogoSst = { ...novo, ativo: true }
+      setItensCatalogo((cs) => [...cs, cat].sort((a, b) => (a.codigo < b.codigo ? -1 : 1)))
+      const lista = itensInspecaoDe(detalhe)
+      const atualizado = [
+        ...lista,
+        { codigo: cat.codigo, descricao: cat.descricao || cat.codigo, conforme: true },
+      ]
+      await atualizarInspecaoCanteiro(detalhe.id, { itens: JSON.stringify(atualizado) })
+      const detalheAtualizado = { ...detalhe, itens: atualizado }
+      setDetalhe(detalheAtualizado)
+      setInspecoes((xs) => xs.map((x) => (x.id === detalhe.id ? detalheAtualizado : x)))
+      toast({
+        title: `Item ${cat.codigo} incluído na inspeção`,
+        description: 'Também já aparece no combobox de itens SST.',
+      })
+      return cat
+    } finally {
+      setSalvandoAvulsoFicha(false)
+    }
+  }
+
   function editarItem(catId: string, patch: Partial<ItemForm>) {
     setItens((xs) => xs.map((x) => (x.cat.id === catId ? { ...x, ...patch } : x)))
   }
@@ -835,6 +884,30 @@ export default function AbaInspecoes({
           </DialogHeader>
           {detalhe && (
             <div className="space-y-3">
+              {/* item avulso na ficha aberta: mesmo botão/fluxo do diálogo de
+                  nova inspeção — grava no catálogo e entra no checklist */}
+              <div className="flex items-start gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0 border-sky-300 text-sky-800 hover:bg-sky-50"
+                  disabled={!podeEditarFicha || salvandoAvulsoFicha}
+                  title={
+                    podeEditarFicha
+                      ? undefined
+                      : 'Edição restrita ao criador, Segurança/RH ou master (e exige alçada de gravação)'
+                  }
+                  onClick={() => setAvulsoFichaAberto(true)}
+                >
+                  <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  Item avulso
+                </Button>
+                {!podeEditarFicha && (
+                  <p role="note" className="mt-1 text-xs text-amber-700">
+                    Edição restrita ao criador, Segurança/RH ou master — item avulso bloqueado.
+                  </p>
+                )}
+              </div>
               {itensInspecaoDe(detalhe).length === 0 && (
                 <p className="text-sm text-slate-500">Sem itens gravados.</p>
               )}
@@ -974,6 +1047,16 @@ export default function AbaInspecoes({
         areaSugerida={areaAtual}
         criadoPor={usuario?.name || usuario?.email || ''}
         aoCriar={criarAvulso}
+      />
+
+      {/* -------- item avulso DENTRO da ficha aberta (modal detalhes) -------- */}
+      <DialogItemAvulsoSst
+        aberto={avulsoFichaAberto}
+        onAbrirMudou={setAvulsoFichaAberto}
+        areas={areasCatalogo}
+        areaSugerida={areaSugeridaFicha}
+        criadoPor={usuario?.name || usuario?.email || ''}
+        aoCriar={criarAvulsoNaFicha}
       />
     </div>
   )
