@@ -71,21 +71,87 @@ export function alcadasDoUsuario(idUsuario: string): Promise<AlcadasPorAba> {
     .catch(() => ({}))
 }
 
-export function salvarAlcadas(idUsuario: string, alcadas: AlcadasPorAba): Promise<void> {
+export function salvarAlcadas(
+  idUsuario: string,
+  alcadas: AlcadasPorAba,
+  permissoes?: PermissoesPorAba,
+): Promise<void> {
+  const dados: Record<string, unknown> = { alcadas }
+  if (permissoes) dados.permissoes = permissoes
   return pb
     .collection('alcadas_abas')
     .getFirstListItem(`usuario = "${idUsuario}"`)
-    .then((r) => pb.collection('alcadas_abas').update(r.id, { alcadas }))
+    .then((r) => pb.collection('alcadas_abas').update(r.id, dados))
     .catch((e) => {
       if (String((e as Error).message).includes('The requested resource')) {
         // ainda não existe registro para o usuário — cria
         return pb
           .collection('alcadas_abas')
-          .create({ usuario: idUsuario, alcadas })
+          .create({ usuario: idUsuario, ...dados })
           .then(() => undefined)
       }
       throw e
     })
+}
+
+// ---------- Permissões granulares por aba (ler/editar/criar/excluir) ----------
+// Campo `permissoes` (JSON) em alcadas_abas, criado pela migração 0035.
+
+export type PermAba = 'ler' | 'editar' | 'criar' | 'excluir'
+
+export interface PermsAba {
+  ler: boolean
+  editar: boolean
+  criar: boolean
+  excluir: boolean
+}
+
+export const PERMS_TODAS: PermsAba = { ler: true, editar: true, criar: true, excluir: true }
+export const PERMS_NENHUMA: PermsAba = { ler: false, editar: false, criar: false, excluir: false }
+
+export type PermissoesPorAba = Partial<Record<AbaApp, PermsAba>>
+
+/** Traduz um nível antigo (radio) para o conjunto de permissões equivalente. */
+export function permsDeNivel(n: NivelAlcada): PermsAba {
+  switch (n) {
+    case 'MODIFICAR':
+      return { ...PERMS_TODAS }
+    case 'EDITAR':
+      return { ler: true, editar: true, criar: true, excluir: false }
+    case 'LER':
+      return { ler: true, editar: false, criar: false, excluir: false }
+    default:
+      return { ...PERMS_NENHUMA }
+  }
+}
+
+/** Traduz o conjunto de permissões de volta para o nível antigo (consumido pelas telas). */
+export function nivelDePerms(p: PermsAba): NivelAlcada {
+  if (!p.ler) return 'NAO_ACESSAR'
+  if (p.editar && p.criar && p.excluir) return 'MODIFICAR'
+  if (p.editar || p.criar || p.excluir) return 'EDITAR'
+  return 'LER'
+}
+
+/** Permissões efetivas: MASTER tem tudo; senão o que foi marcado; sem marca, herda o nível antigo. */
+export function permsEfetivas(
+  permissoes: PermissoesPorAba | null | undefined,
+  alcadas: AlcadasPorAba | null | undefined,
+  aba: AbaApp,
+  email: string | null | undefined,
+): PermsAba {
+  if (ehMaster(email)) return { ...PERMS_TODAS }
+  const p = permissoes?.[aba]
+  if (p) return { ...PERMS_NENHUMA, ...p }
+  return permsDeNivel(nivelDe(alcadas, aba))
+}
+
+export function permissoesDoUsuario(idUsuario: string): Promise<PermissoesPorAba> {
+  return pb
+    .collection('alcadas_abas')
+    .getFirstListItem(`usuario = "${idUsuario}"`)
+    .then((r) => (r.permissoes || {}) as PermissoesPorAba)
+    .catch(() => ({}))
 }
 
 export function nivelDe(alcadas: AlcadasPorAba | null | undefined, aba: AbaApp): NivelAlcada {
