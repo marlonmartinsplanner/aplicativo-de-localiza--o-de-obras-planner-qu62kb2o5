@@ -27,7 +27,9 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
@@ -66,6 +68,8 @@ import {
   type ItemChecklistArea,
 } from './ChecklistPorArea'
 import { ImpressaoInspecao } from './ImpressaoInspecao'
+import { MODELOS_INSPECAO_SST, type ItemModeloInspecaoSst } from '@/utils/modelosInspecaoSeguranca'
+import { Wrench } from 'lucide-react'
 
 const ALVO_FOTO_BYTES = 200 * 1024 // ~200 KB por foto (padrão das abas SST)
 
@@ -153,6 +157,7 @@ export default function AbaInspecoes({
   const [obraId, setObraId] = useState('')
   const [data, setData] = useState(hojeISO())
   const [inspetor, setInspetor] = useState('')
+  const [modeloId, setModeloId] = useState('')
   const [itens, setItens] = useState<ItemForm[]>([])
 
   // ----- modal detalhes + verificação de eficácia
@@ -233,8 +238,40 @@ export default function AbaInspecoes({
     setObraId('')
     setData(hojeISO())
     setInspetor('')
+    setModeloId('')
     setItens([])
     setModalNova(true)
+  }
+
+  /** Converte um item de modelo (util) no formato de catálogo que a aba usa —
+   * id próprio `mod:<codigo>` para não colidir com o catálogo SST do banco. */
+  function catDeItemModelo(m: ItemModeloInspecaoSst): ItemCatalogoSst {
+    return {
+      id: `mod:${m.codigo}`,
+      codigo: m.codigo,
+      descricao: m.descricao,
+      area: m.area,
+      ativo: true,
+    }
+  }
+
+  /** Carrega um modelo pronto: substitui os itens do checklist pelos do modelo
+   * (mesma regra dos modelos de FVS — o modelo define a lista inicial e o
+   * usuário ajusta). Gravação segue exatamente o fluxo existente. */
+  function carregarModelo(id: string) {
+    setModeloId(id)
+    const modelo = MODELOS_INSPECAO_SST.find((m) => m.nome === id)
+    if (!modelo) return // '' = em branco — mantém o que já está na tela
+    setItens(
+      modelo.itens.map((m) => ({
+        cat: catDeItemModelo(m),
+        atende: 'SIM' as Atende,
+        obs: '',
+        prazo: '',
+        responsavel: '',
+        origemId: '',
+      })),
+    )
   }
 
   function incluirItem(cat: ItemCatalogoSst) {
@@ -539,6 +576,39 @@ export default function AbaInspecoes({
                   onChange={(e) => setInspetor(e.target.value)}
                 />
               </div>
+            </div>
+
+            {/* modelo pronto por tipo de serviço */}
+            <div>
+              <label
+                htmlFor="insp-modelo"
+                className="mb-1 block text-sm font-medium text-slate-700"
+              >
+                Carregar modelo pronto (opcional)
+              </label>
+              <div className="flex items-center gap-2">
+                <Wrench className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                <Select value={modeloId} onValueChange={carregarModelo}>
+                  <SelectTrigger id="insp-modelo" className={inputSst}>
+                    <SelectValue placeholder="Em branco — itens lançados manualmente" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Em branco</SelectItem>
+                    <SelectGroup>
+                      <SelectLabel>Modelos por tipo de serviço (normas técnicas)</SelectLabel>
+                      {MODELOS_INSPECAO_SST.map((m) => (
+                        <SelectItem key={m.nome} value={m.nome}>
+                          {m.nome}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                Pré-preenche o checklist com os itens de segurança do tipo de serviço, com a norma
+                citada na descrição — dá para remover itens e marcar Atende depois.
+              </p>
             </div>
 
             {/* lançamento de itens pelo catálogo */}
