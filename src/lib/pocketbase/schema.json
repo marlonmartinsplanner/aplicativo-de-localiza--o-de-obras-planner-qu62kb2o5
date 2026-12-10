@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T22:09:27.043Z",
+  "generatedAt": "2026-12-10T22:15:01.206Z",
   "collections": [
     {
       "name": "users",
@@ -8463,8 +8463,8 @@
       "name": "auditoria_logins",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\"",
+        "view": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\"",
         "create": null,
         "update": null,
         "delete": null

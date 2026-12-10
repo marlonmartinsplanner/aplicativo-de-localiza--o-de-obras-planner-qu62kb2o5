@@ -15,7 +15,18 @@
 onRecordAuthWithPasswordRequest((e) => {
   try {
     const temRegistro = !!(e.record && e.record.id)
-    const bateu = temRegistro && e.record.validatePassword(e.password)
+    // validatePassword pode chegar como bool ou como par (bool, erro) na ponte
+    // Go→JS — normaliza antes de decidir o resultado, para nunca marcar uma
+    // senha errada como sucesso.
+    let bateu = false
+    if (temRegistro) {
+      try {
+        const v = e.record.validatePassword(e.password)
+        bateu = Array.isArray(v) ? !!v[0] : !!v
+      } catch (_) {
+        bateu = false
+      }
+    }
 
     const emailTentado = String(
       e.identity || (temRegistro ? e.record.get('email') : '') || '(sem e-mail)',
