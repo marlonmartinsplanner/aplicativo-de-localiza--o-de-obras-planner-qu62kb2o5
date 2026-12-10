@@ -9,6 +9,7 @@
 // Segurança/RH ou masters Marlon/Carla (ehMaster).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Upload } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -55,6 +56,7 @@ import { CabecalhoSst } from './CabecalhoSst'
 import { CartaoEquip as CartaoSst, inputCls as inputSst } from './uiSst'
 import ComboboxItemSst from './ComboboxItemSst'
 import ComboboxOrigemSst from './ComboboxOrigemSst'
+import DialogImportacaoCatalogoFvs from '@/components/qualidade/DialogImportacaoCatalogoFvs'
 import {
   agruparPorArea,
   areaNormalizada,
@@ -161,6 +163,8 @@ export default function AbaInspecoes({
 
   // ----- impressão
   const [imprimir, setImprimir] = useState<InspecaoCanteiro | null>(null)
+
+  const [importarAberto, setImportarAberto] = useState(false)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -375,6 +379,16 @@ export default function AbaInspecoes({
         >
           Nova inspeção
         </Button>
+        {podeSalvarAba && (
+          <Button
+            variant="outline"
+            className="border-sky-300 text-sky-800 hover:bg-sky-50"
+            onClick={() => setImportarAberto(true)}
+          >
+            <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+            Importar planilha
+          </Button>
+        )}
         {!podeSalvarAba && (
           <span className="text-xs text-amber-700">
             Alçada LER na aba Segurança — registro de inspeção e verificação de eficácia bloqueados.
@@ -825,6 +839,12 @@ export default function AbaInspecoes({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <DialogImportacaoCatalogoFvs
+        aberto={importarAberto}
+        onAbrirMudou={setImportarAberto}
+        aoImportar={() => void carregar()}
+      />
     </div>
   )
 }

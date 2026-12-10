@@ -2,11 +2,16 @@
 // Origens de falha (OF-001..OF-026) — listagem com busca, edição de descrição,
 // ativar/desativar e criação de itens novos (código sugerido automaticamente).
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Upload } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
+import { Button } from '@/components/ui/button'
 import { CartaoEquip, Rotulo, inputCls, Vazio } from '@/components/equipamentos/uiEquip'
 import { AZUL_QUAL, FaixaQual, Carregando } from '@/components/qualidade/uiQual'
 import { ComboboxCatalogo } from '@/components/qualidade/ComboboxCatalogo'
 import type { OpcaoCombobox } from '@/components/qualidade/ComboboxCatalogo'
+import { podeGravar } from '@/lib/alcadas'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import DialogImportacaoCatalogoFvs from './DialogImportacaoCatalogoFvs'
 import {
   listarCatalogo,
   criarCatalogo,
@@ -33,6 +38,11 @@ export default function AbaCatalogoQualidade({ tipo }: { tipo: TipoCatalogo }) {
   const [novoCodigo, setNovoCodigo] = useState('')
   const [novaDescricao, setNovaDescricao] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const [importarAberto, setImportarAberto] = useState(false)
+  const { nivel } = useAlcadas()
+  // Alçada: o botão de importação só aparece para quem pode gravar no módulo
+  // Qualidade (EDITAR/MODIFICAR) — masters Marlon/Carla sempre (padrão do app).
+  const podeImportar = podeGravar(nivel('Qualidade'))
 
   const recarregar = useCallback(async () => {
     const rs = await listarCatalogo(tipo)
@@ -131,6 +141,19 @@ export default function AbaCatalogoQualidade({ tipo }: { tipo: TipoCatalogo }) {
           </h3>
         </FaixaQual>
         <div className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {podeImportar && (
+              <Button
+                type="button"
+                variant="outline"
+                className="border-sky-300 text-sky-800 hover:bg-sky-50"
+                onClick={() => setImportarAberto(true)}
+              >
+                <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+                Importar planilha
+              </Button>
+            )}
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[160px_1fr_auto] sm:items-end">
             <div>
               <Rotulo htmlFor={'cat-cod-' + tipo}>Novo código</Rotulo>
@@ -221,6 +244,12 @@ export default function AbaCatalogoQualidade({ tipo }: { tipo: TipoCatalogo }) {
           </ul>
         )}
       </CartaoEquip>
+
+      <DialogImportacaoCatalogoFvs
+        aberto={importarAberto}
+        onAbrirMudou={setImportarAberto}
+        aoImportar={() => void recarregar()}
+      />
     </div>
   )
 }
