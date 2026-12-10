@@ -24,6 +24,7 @@ import {
   atualizarMaterial,
 } from '@/services/almoxarifado'
 import { useToast } from '@/hooks/use-toast'
+import { useAlcadas } from '@/contexts/AlcadasContext'
 import { CartaoAlm, Carregando, Rotulo, Vazio, exportarCsvAlm, inputCls, numeroBR } from './uiAlm'
 import { DialogImportacaoMateriais } from './DialogImportacaoMateriais'
 import { baixarModeloMateriais } from './importacaoMateriais'
@@ -51,6 +52,12 @@ const FORM_VAZIO: FormMaterial = {
 
 export default function AbaMateriais() {
   const { toast } = useToast()
+  const { pode } = useAlcadas()
+  const podeCriar = pode('Almoxarifado', 'criar')
+  const podeEditar = pode('Almoxarifado', 'editar')
+  const podeExcluir = pode('Almoxarifado', 'excluir')
+  const semPermissaoMsg =
+    'Sem permissão para esta ação no Almoxarifado — peça ao MASTER para liberar na aba Usuários.'
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [itens, setItens] = useState<Material[]>([])
@@ -264,7 +271,8 @@ export default function AbaMateriais() {
             type="button"
             className="h-11 min-w-[44px]"
             onClick={() => void salvar()}
-            disabled={salvando}
+            disabled={salvando || (editandoId ? !podeEditar : !podeCriar)}
+            title={!podeCriar || !podeEditar ? semPermissaoMsg : undefined}
           >
             {salvando ? 'Salvando…' : editandoId ? 'Salvar alterações' : 'Cadastrar material'}
           </Button>
@@ -381,6 +389,8 @@ export default function AbaMateriais() {
                     variant="outline"
                     className="h-11 min-w-[44px]"
                     onClick={() => iniciarEdicao(m)}
+                    disabled={!podeEditar}
+                    title={!podeEditar ? semPermissaoMsg : undefined}
                   >
                     Editar
                   </Button>
@@ -390,6 +400,8 @@ export default function AbaMateriais() {
                       variant="destructive"
                       className="h-11 min-w-[44px]"
                       onClick={() => void desativar(m)}
+                      disabled={!podeExcluir}
+                      title={!podeExcluir ? semPermissaoMsg : undefined}
                     >
                       Desativar
                     </Button>

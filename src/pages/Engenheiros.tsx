@@ -35,9 +35,15 @@ import { useToast } from '@/hooks/use-toast'
 import { corAvanco } from '@/utils/corAvanco'
 import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
+import { useAlcadas } from '@/contexts/AlcadasContext'
 
 export default function Engenheiros() {
   const { toast } = useToast()
+  const { pode } = useAlcadas()
+  const podeCriar = pode('Engenheiros', 'criar')
+  const podeEditar = pode('Engenheiros', 'editar')
+  const podeExcluir = pode('Engenheiros', 'excluir')
+  const msgSemPermissao = 'Sem permissão — peça ao MASTER para liberar na aba Usuários.'
 
   const [engenheiros, setEngenheiros] = useState<Engenheiro[]>([])
   const [obras, setObras] = useState<Obra[]>([])
@@ -225,6 +231,8 @@ export default function Engenheiros() {
               <Button
                 onClick={() => setModalNovoEngAberto(true)}
                 size="sm"
+                disabled={!podeCriar}
+                title={!podeCriar ? msgSemPermissao : undefined}
                 className="bg-planner-blue hover:bg-planner-blue-dark text-white text-xs gap-1.5 shadow-xs"
               >
                 <UserPlus className="w-3.5 h-3.5" />
@@ -265,12 +273,13 @@ export default function Engenheiros() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        disabled={!podeEditar}
                         onClick={() => {
                           setEngEditando(eng)
                           setModalEdicaoAberto(true)
                         }}
                         className="h-8 w-8 text-slate-400 hover:text-planner-blue print:hidden"
-                        title="Editar engenheiro"
+                        title={!podeEditar ? msgSemPermissao : 'Editar engenheiro'}
                         aria-label={`Editar ${eng.nome}`}
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -278,9 +287,10 @@ export default function Engenheiros() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        disabled={!podeExcluir}
                         onClick={() => setEngParaRemover(eng)}
                         className="h-8 w-8 text-slate-400 hover:text-planner-red print:hidden"
-                        title="Remover engenheiro"
+                        title={!podeExcluir ? msgSemPermissao : 'Remover engenheiro'}
                         aria-label={`Remover ${eng.nome}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />

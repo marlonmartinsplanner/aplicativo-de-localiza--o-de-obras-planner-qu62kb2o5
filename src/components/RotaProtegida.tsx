@@ -7,12 +7,13 @@ import { HardHat, ShieldAlert } from 'lucide-react'
 
 export function RotaProtegida({ children }: { children: ReactNode }) {
   const { estaAutenticado, carregando } = useAuth()
-  const { nivel, carregando: carregandoAlcadas } = useAlcadas()
+  const { nivel, pode, carregando: carregandoAlcadas } = useAlcadas()
   const location = useLocation()
 
   const aba = ROTA_PARA_ABA[location.pathname]
   const nivelAba = aba ? nivel(aba) : null
-  const bloqueada = aba ? !podeAcessar(nivelAba) : false
+  // Permissão granular (`permissoes`) com fallback para o nível antigo.
+  const bloqueada = aba ? !pode(aba, 'ler') : false
 
   if (carregando) {
     return (

@@ -16,6 +16,7 @@ import type { Obra } from '@/types'
 import { criarSaida, hojeISO, listarMateriais, listarSaidas } from '@/services/almoxarifado'
 import { listarObras } from '@/services/obras'
 import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
 import { useToast } from '@/hooks/use-toast'
 import {
   CartaoAlm,
@@ -49,6 +50,10 @@ const FORM_VAZIO: FormSaida = {
 export default function AbaSaidas() {
   const { usuario } = useAuth()
   const { toast } = useToast()
+  const { pode } = useAlcadas()
+  const podeCriar = pode('Almoxarifado', 'criar')
+  const semPermissaoMsg =
+    'Sem permissão para criar no Almoxarifado — peça ao MASTER para liberar na aba Usuários.'
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [saidas, setSaidas] = useState<SaidaMaterial[]>([])
@@ -149,6 +154,8 @@ export default function AbaSaidas() {
           type="button"
           className="h-11 min-w-[44px]"
           onClick={() => setFormAberto((v) => !v)}
+          disabled={!podeCriar}
+          title={!podeCriar ? semPermissaoMsg : undefined}
         >
           {formAberto ? 'Fechar formulário' : 'Registrar saída'}
         </Button>

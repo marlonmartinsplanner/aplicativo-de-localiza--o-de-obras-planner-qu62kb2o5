@@ -16,6 +16,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
 import type { Obra } from '@/types'
 import { listarObras } from '@/services/obras'
 import { listarMedicoes, criarMedicao, type PaginaMedicoes } from '@/services/medicoes'
@@ -31,6 +32,8 @@ type ModoValor = 'reais' | 'percentual'
 export default function Medicao() {
   const { usuario } = useAuth()
   const { toast } = useToast()
+  const { pode } = useAlcadas()
+  const podeCriar = pode('Medição', 'criar')
 
   const [obras, setObras] = useState<Obra[]>([])
   const [carregandoObras, setCarregandoObras] = useState(true)
@@ -383,7 +386,12 @@ export default function Medicao() {
 
                 <Button
                   onClick={handleRegistrar}
-                  disabled={salvando || carregandoObras}
+                  disabled={salvando || carregandoObras || !podeCriar}
+                  title={
+                    !podeCriar
+                      ? 'Sem permissão de criação — peça ao MASTER para liberar na aba Usuários.'
+                      : undefined
+                  }
                   className="w-full bg-planner-blue hover:bg-planner-blue-dark text-white"
                 >
                   {salvando ? 'Registrando...' : 'Registrar medição'}

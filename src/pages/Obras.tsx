@@ -40,6 +40,7 @@ import { ModalNovaObra } from '@/components/ModalNovaObra'
 import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
 import { useToast } from '@/hooks/use-toast'
 import { useNavigate } from 'react-router-dom'
+import { useAlcadas } from '@/contexts/AlcadasContext'
 import { corAvanco } from '@/utils/corAvanco'
 
 type CampoOrdenacao =
@@ -56,6 +57,10 @@ type DirecaoOrdenacao = 'asc' | 'desc'
 export default function Obras() {
   const { toast } = useToast()
   const navigate = useNavigate()
+  const { pode } = useAlcadas()
+  const podeCriar = pode('Obras', 'criar')
+  const podeEditar = pode('Obras', 'editar')
+  const msgSemPermissao = 'Sem permissão — peça ao MASTER para liberar na aba Usuários.'
 
   // Navega para o Mapa com o pin desta obra em foco (centralizado e destacado)
   const verObraNoMapa = (obraId: string) => {
@@ -198,6 +203,8 @@ export default function Obras() {
             <div className="flex items-center gap-2">
               <Button
                 onClick={() => setModalNovaAberto(true)}
+                disabled={!podeCriar}
+                title={!podeCriar ? msgSemPermissao : undefined}
                 className="bg-planner-blue hover:bg-planner-blue-dark text-white gap-2 text-xs font-semibold shadow-xs"
               >
                 <PlusCircle className="w-4 h-4" />
@@ -582,12 +589,15 @@ export default function Obras() {
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8 text-slate-500 hover:text-planner-blue hover:bg-planner-blue/10 dark:hover:bg-planner-blue/20"
+                              disabled={!podeEditar}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 setObraParaEditar(obra)
                                 setModalEdicaoAberto(true)
                               }}
-                              title="Editar obra e atribuir engenheiro"
+                              title={
+                                !podeEditar ? msgSemPermissao : 'Editar obra e atribuir engenheiro'
+                              }
                             >
                               <Pencil className="w-4 h-4" />
                             </Button>

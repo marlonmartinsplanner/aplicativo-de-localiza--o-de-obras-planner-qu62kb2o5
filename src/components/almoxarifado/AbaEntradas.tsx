@@ -29,6 +29,7 @@ import {
 import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
 import { useToast } from '@/hooks/use-toast'
 import {
   BadgeInspecao,
@@ -97,6 +98,11 @@ const FORM_VAZIO: FormEntrada = {
 export default function AbaEntradas() {
   const { usuario } = useAuth()
   const { toast } = useToast()
+  const { pode } = useAlcadas()
+  const podeCriar = pode('Almoxarifado', 'criar')
+  const podeEditar = pode('Almoxarifado', 'editar')
+  const semPermissaoMsg =
+    'Sem permissão para esta ação no Almoxarifado — peça ao MASTER para liberar na aba Usuários.'
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [entradas, setEntradas] = useState<
@@ -242,6 +248,8 @@ export default function AbaEntradas() {
           type="button"
           className="h-11 min-w-[44px]"
           onClick={() => setFormAberto((v) => !v)}
+          disabled={!podeCriar}
+          title={!podeCriar ? semPermissaoMsg : undefined}
         >
           {formAberto ? 'Fechar formulário' : 'Registrar recebimento'}
         </Button>
@@ -480,6 +488,8 @@ export default function AbaEntradas() {
                           type="button"
                           className="h-11 min-w-[44px] bg-emerald-700 hover:bg-emerald-800"
                           onClick={() => void inspecionar(en, 'Aprovado')}
+                          disabled={!podeEditar}
+                          title={!podeEditar ? semPermissaoMsg : undefined}
                         >
                           Aprovar
                         </Button>
@@ -488,6 +498,8 @@ export default function AbaEntradas() {
                           variant="destructive"
                           className="h-11 min-w-[44px]"
                           onClick={() => void inspecionar(en, 'Reprovado')}
+                          disabled={!podeEditar}
+                          title={!podeEditar ? semPermissaoMsg : undefined}
                         >
                           Reprovar
                         </Button>

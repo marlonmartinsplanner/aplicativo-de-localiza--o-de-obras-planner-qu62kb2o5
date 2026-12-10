@@ -1,29 +1,30 @@
 /// <reference path="../pb_data/types.d.ts" />
 // 0035 — Alçadas granulares por aba (ler/editar/criar/excluir).
 //  - Adiciona o campo JSON `permissoes` à coleção `alcadas_abas` (da 0027),
-//    preenchendo a partir do nível antigo para quem já tinha alçada gravada.
-//  - users: impede autoelevação de papel — só gerente pode trocar o próprio
-//    papel; quem não é não pode enviar o campo.
-//  - alcadas_abas: só gerente grava (create/update/delete); os demais só leem.
-
-function regraLeitura() {
-  return '@request.auth.id != ""'
-}
-
-function regraGravacao() {
-  return '@request.auth.id != "" && @request.auth.papel = "gerente"'
-}
+//    retroalimentando a partir do nível antigo (`alcadas`) para quem já tinha
+//    registro. Idempotente: no-op em banco vazio e para registros já preenchidos.
+//  - Regras de coleção: qualquer autenticado lê; só "gerente" grava.
+//    (Regras não usam @request.data.* — não suportado neste backend.)
+//  - A trava de autoelevação de papel em `users` vive no hook
+//    pocketbase/hooks/usuariosAlcadas.pb.js (onRecordUpdateRequest), não em regra.
 
 migrate(
   (app) => {
     const col = app.findCollectionByNameOrId('alcadas_abas')
+
+    // 1) campo JSON `permissoes`
     if (!col.fields.getByName('permissoes')) {
       col.fields.add(new JSONField({ name: 'permissoes', required: false }))
     }
+    // 2) regras: leitura para autenticados, gravação só para gerente
+    col.listRule = '@request.auth.id != ""'
+    col.viewRule = '@request.auth.id != ""'
+    col.createRule = '@request.auth.id != "" && @request.auth.papel = "gerente"'
+    col.updateRule = '@request.auth.id != "" && @request.auth.papel = "gerente"'
+    col.deleteRule = '@request.auth.id != "" && @request.auth.papel = "gerente"'
     app.save(col)
 
-    // Retroalimenta `permissoes` a partir do nível antigo (idempotente:
-    // só preenche registros sem o campo).
+    // 3) retroalimenta `permissoes` a partir do nível antigo (idempotente)
     const equivalentes = {
       MODIFICAR: { ler: true, editar: true, criar: true, excluir: true },
       EDITAR: { ler: true, editar: true, criar: true, excluir: false },
@@ -31,7 +32,12 @@ migrate(
       NAO_ACESSAR: { ler: false, editar: false, criar: false, excluir: false },
       BLOQUEAR: { ler: false, editar: false, criar: false, excluir: false },
     }
-    const registros = app.findRecordsByFilter('alcadas_abas', '', '', 0, 0)
+    let registros = []
+    try {
+      registros = app.findRecordsByFilter('alcadas_abas', '', '-created', 0, 0)
+    } catch (_) {
+      registros = []
+    }
     registros.forEach((rec) => {
       const permissoes = rec.get('permissoes')
       if (permissoes && typeof permissoes === 'object' && Object.keys(permissoes).length > 0) return
@@ -45,18 +51,10 @@ migrate(
       app.save(rec)
     })
 
-    // Alcadas: regras de gravação restritas ao gerente.
-    col.listRule = regraLeitura()
-    col.viewRule = regraLeitura()
-    col.createRule = regraGravacao()
-    col.updateRule = regraGravacao()
-    col.deleteRule = regraGravacao()
-    app.save(col)
-
-    // users: sem autoelevação de papel — só gerente pode trocar o próprio.
+    // 4) users: regra de update não menciona @request.data (a trava de papel
+    //    é feita pelo hook usuariosAlcadas.pb.js). Mantém "só o próprio edita".
     const users = app.findCollectionByNameOrId('users')
-    users.updateRule =
-      '@request.auth.id != "" && id = @request.auth.id && (@request.auth.papel = "gerente" || (@request.data.papel:isset = false || @request.data.papel = @request.auth.papel))'
+    users.updateRule = 'id = @request.auth.id'
     app.save(users)
   },
   (app) => {

@@ -22,6 +22,7 @@ import {
 import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
 import { useToast } from '@/hooks/use-toast'
 import {
   BadgeRequisicao,
@@ -39,6 +40,11 @@ const FORM_VAZIO = { obra: '', solicitante: '', data: hojeISO(), observacao: '' 
 export default function AbaRequisicoes() {
   const { usuario } = useAuth()
   const { toast } = useToast()
+  const { pode } = useAlcadas()
+  const podeCriar = pode('Almoxarifado', 'criar')
+  const podeEditar = pode('Almoxarifado', 'editar')
+  const semPermissaoMsg =
+    'Sem permissão para esta ação no Almoxarifado — peça ao MASTER para liberar na aba Usuários.'
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [requisicoes, setRequisicoes] = useState<Requisicao[]>([])
@@ -214,6 +220,8 @@ export default function AbaRequisicoes() {
           type="button"
           className="h-11 min-w-[44px]"
           onClick={() => setFormAberto((v) => !v)}
+          disabled={!podeCriar}
+          title={!podeCriar ? semPermissaoMsg : undefined}
         >
           {formAberto ? 'Fechar formulário' : 'Nova requisição'}
         </Button>
@@ -425,7 +433,8 @@ export default function AbaRequisicoes() {
                         <Button
                           type="button"
                           className="h-11 min-w-[44px] bg-emerald-700 hover:bg-emerald-800"
-                          disabled={salvando}
+                          disabled={salvando || !podeEditar}
+                          title={!podeEditar ? semPermissaoMsg : undefined}
                           onClick={() => void atender(req, true)}
                         >
                           Atender total
@@ -434,7 +443,8 @@ export default function AbaRequisicoes() {
                           type="button"
                           variant="outline"
                           className="h-11 min-w-[44px]"
-                          disabled={salvando}
+                          disabled={salvando || !podeEditar}
+                          title={!podeEditar ? semPermissaoMsg : undefined}
                           onClick={() => void atender(req, false)}
                         >
                           Atender parcial
@@ -443,6 +453,8 @@ export default function AbaRequisicoes() {
                           type="button"
                           variant="destructive"
                           className="h-11 min-w-[44px]"
+                          disabled={!podeEditar}
+                          title={!podeEditar ? semPermissaoMsg : undefined}
                           onClick={() => void recusar(req)}
                         >
                           Recusar

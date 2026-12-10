@@ -53,9 +53,14 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
     { label: 'Auditoria', path: '/auditoria', icon: ClipboardList },
   ]
 
-  const { nivel } = useAlcadas()
+  const { nivel, pode } = useAlcadas()
   // Alçada NÃO ACESSAR esconde a aba da navegação (MASTER sempre vê tudo).
-  const visiveis = navItems.filter((i) => podeAcessar(nivel(ROTA_PARA_ABA[i.path] ?? 'Mapa')))
+  // Permissão granular (`permissoes`) com fallback para o nível antigo.
+  const visiveis = navItems.filter((i) => {
+    const aba = ROTA_PARA_ABA[i.path]
+    if (!aba) return podeAcessar(nivel('Mapa'))
+    return pode(aba, 'ler')
+  })
 
   const handleLogout = () => {
     logout()

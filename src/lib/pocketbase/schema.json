@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T10:27:22.523Z",
+  "generatedAt": "2026-12-10T11:55:42.387Z",
   "collections": [
     {
       "name": "users",
@@ -8126,9 +8126,9 @@
       "apiRules": {
         "list": "@request.auth.id != \"\"",
         "view": "@request.auth.id != \"\"",
-        "create": "@request.auth.id != \"\"",
-        "update": "@request.auth.id != \"\"",
-        "delete": "@request.auth.id != \"\""
+        "create": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\"",
+        "update": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
       },
       "fields": [
         {
@@ -8156,6 +8156,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "permissoes",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX `idx_alcadas_usuario` ON `alcadas_abas` (usuario)"]

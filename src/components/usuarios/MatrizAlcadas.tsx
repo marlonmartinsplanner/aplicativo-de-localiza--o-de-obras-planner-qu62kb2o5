@@ -4,6 +4,9 @@ import {
   ABAS_APP,
   ehMaster,
   nivelDePerms,
+  nivelEfetivo,
+  PERMS_NENHUMA,
+  permsDeNivel,
   type AlcadasPorAba,
   type PermsAba,
   type PermissoesPorAba,
@@ -44,10 +47,23 @@ export function MatrizAlcadas({ idUsuario, nomeUsuario, emailUsuario, editavel, 
     setCarregando(true)
     try {
       const r = await pb.collection('alcadas_abas').getFirstListItem(`usuario = "${idUsuario}"`)
-      setMarcas((r.permissoes || {}) as PermissoesPorAba)
+      const gravadas = (r.permissoes || {}) as PermissoesPorAba
+      const legadas = (r.alcadas || {}) as AlcadasPorAba
+      // Aba sem marca granular herda o nível antigo (radio) — mostra como ficará.
+      const completas: PermissoesPorAba = {}
+      ABAS_APP.forEach((aba) => {
+        completas[aba] = gravadas[aba]
+          ? { ...PERMS_NENHUMA, ...gravadas[aba] }
+          : permsDeNivel(nivelEfetivo(legadas, aba, emailUsuario))
+      })
+      setMarcas(completas)
     } catch {
-      // Sem registro ainda: tudo começa desmarcado até o master gravar.
-      setMarcas({})
+      // Sem registro ainda: mostra as permissões padrão até o master gravar.
+      const padrao: PermissoesPorAba = {}
+      ABAS_APP.forEach((aba) => {
+        padrao[aba] = permsDeNivel('MODIFICAR')
+      })
+      setMarcas(padrao)
     } finally {
       setCarregando(false)
     }
