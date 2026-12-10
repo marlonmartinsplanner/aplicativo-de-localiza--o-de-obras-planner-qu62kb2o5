@@ -32,6 +32,10 @@ import {
   gutDe,
 } from '@/services/qualidade'
 import { ehMaster } from '@/lib/alcadas'
+import { podeGravar } from '@/lib/alcadas'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 import { DialogReabrirRnc } from '@/components/qualidade/DialogReabrirRnc'
 import type { ReaberturaRnc, HistoricoQual } from '@/types/qualidade'
 import { podeEncerrarRnc, motivoBloqueioEncerramento } from '@/utils/regrasQualidade'
@@ -163,6 +167,21 @@ export default function AbaRnc({
       ehMaster(usuario.email || '')
     )
   }, [selecionada, usuario])
+
+  // Assinatura manuscrita: mesmo gate das alterações do registro (criador,
+  // superior do setor ou master) + alçada de gravação em Qualidade.
+  const { nivel } = useAlcadas()
+  const podeAssinarRnc =
+    !!selecionada &&
+    selecionada.status !== 'Encerrada' &&
+    podeGravar(nivel('Qualidade')) &&
+    podeReabrir
+  const aoAssinarRnc = (dataUrl: string) => {
+    if (!selecionada) return
+    const nova = { ...selecionada, assinatura_risco: dataUrl }
+    setSelecionada(nova)
+    setRascunho((r) => ({ ...(r || {}), assinatura_risco: dataUrl }))
+  }
 
   const novaRnc = () => {
     setSelecionada(null)
@@ -548,6 +567,7 @@ export default function AbaRnc({
                 )}
 
                 {/* ações */}
+
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -605,6 +625,27 @@ export default function AbaRnc({
                   )}
                 </div>
               </>
+            )}
+
+            {/* assinatura manuscrita ("risco") da RNC — mesmo gate das edições */}
+            {selecionada && (
+              <AssinaturaRisco
+                colecao="qual_rnc"
+                fichaId={selecionada.id}
+                papel="Responsável pelo tratamento"
+                assinatura={selecionada.assinatura_risco || ''}
+                podeAssinar={podeAssinarRnc}
+                avisoSemAlcada="Sem alçada de edição nesta RNC: você pode consultar a assinatura, mas não assinar."
+                aoAssinar={aoAssinarRnc}
+              />
+            )}
+            {/* assinatura no relatório impresso */}
+            {selecionada && (
+              <ImagemAssinaturaImpressa
+                registro={selecionada}
+                rotulo="Assinatura do responsável pelo tratamento (risco)"
+                legenda={selecionada.criado_por || undefined}
+              />
             )}
 
             {/* histórico de reaberturas + log do registro */}

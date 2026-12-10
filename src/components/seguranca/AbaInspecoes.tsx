@@ -70,6 +70,8 @@ import {
   type ItemChecklistArea,
 } from './ChecklistPorArea'
 import { ImpressaoInspecao } from './ImpressaoInspecao'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 import { MODELOS_INSPECAO_SST, type ItemModeloInspecaoSst } from '@/utils/modelosInspecaoSeguranca'
 import { Wrench } from 'lucide-react'
 
@@ -963,6 +965,21 @@ export default function AbaInspecoes({
                   )}
                 </div>
               ))}
+              {/* assinatura manuscrita ("risco") da ficha de inspeção */}
+              <AssinaturaRisco
+                colecao="sst_inspecao_canteiro"
+                fichaId={detalhe.id}
+                papel="Inspetor / Responsável"
+                assinatura={detalhe.assinatura_risco || ''}
+                podeAssinar={podeEditarFicha}
+                avisoSemAlcada="Edição restrita ao criador, Segurança/RH ou master — assinatura bloqueada."
+                aoAssinar={(dataUrl) => {
+                  const nova = { ...detalhe, assinatura_risco: dataUrl }
+                  setDetalhe(nova)
+                  setInspecoes((xs) => xs.map((x) => (x.id === nova.id ? nova : x)))
+                }}
+              />
+
               {verifIdx !== null && itensInspecaoDe(detalhe)[verifIdx] && (
                 <div className="rounded-lg border border-sky-300 bg-sky-50 p-3">
                   <p className="text-sm font-semibold text-slate-800">

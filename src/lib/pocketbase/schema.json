@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T22:58:31.905Z",
+  "generatedAt": "2026-12-10T23:39:16.814Z",
   "collections": [
     {
       "name": "users",
@@ -3488,6 +3488,12 @@
           "type": "file",
           "required": false,
           "system": false
+        },
+        {
+          "name": "assinatura_risco",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_equip_os_numero ON equip_os (numero)"]
@@ -3703,6 +3709,12 @@
         },
         {
           "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_risco",
           "type": "text",
           "required": false,
           "system": false
@@ -4107,6 +4119,12 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "assinatura_risco",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_equip_medicao_contrato ON equip_medicoes (contrato)"]
@@ -4360,6 +4378,12 @@
         },
         {
           "name": "numero_fvs",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_risco",
           "type": "text",
           "required": false,
           "system": false
@@ -4719,6 +4743,12 @@
         },
         {
           "name": "reaberta_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_risco",
           "type": "text",
           "required": false,
           "system": false
@@ -5995,6 +6025,12 @@
           "type": "file",
           "required": false,
           "system": false
+        },
+        {
+          "name": "assinatura_risco",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_sst_dds_obra_data ON sst_dds (obra, data)"]
@@ -6804,6 +6840,12 @@
           "required": false,
           "system": false,
           "collectionRef": "sst_os_operacional"
+        },
+        {
+          "name": "assinatura_risco",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_sst_apr_obra ON sst_apr (obra, numero)"]
@@ -7088,6 +7130,12 @@
           "required": false,
           "system": false,
           "collectionRef": "sst_pt"
+        },
+        {
+          "name": "assinatura_risco",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_sst_osop_obra ON sst_os_operacional (obra, numero)"]
@@ -7291,6 +7339,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "assinatura_risco",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_sst_pt_obra ON sst_pt (obra, numero)"]
@@ -7431,6 +7485,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "assinatura_risco",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_sst_inspc_obra ON sst_inspecao_canteiro (obra, data)"]
@@ -7605,6 +7665,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "assinatura_risco",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_sst3_turma_obra ON sst_fase3_turmas (obra, inicio)"]
@@ -7954,6 +8020,12 @@
         {
           "name": "anexo",
           "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assinatura_risco",
+          "type": "text",
           "required": false,
           "system": false
         }

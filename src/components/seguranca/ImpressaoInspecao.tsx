@@ -9,6 +9,7 @@ import { itensInspecaoDe } from '@/services/seguranca2'
 import { dataBR, dataHoraBR } from '@/services/seguranca'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import type { InspecaoCanteiro } from '@/types/seguranca2'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 
 export function textoItemInspecao(codigo?: string, descricao?: string): string {
   if (codigo && descricao) return `${codigo} — ${descricao}`
@@ -133,6 +134,11 @@ export function ImpressaoInspecao({
       <p className="mt-2 text-[10px]">
         Resultado: {nc.length} não conformidade(s) em {itens.length} item(ns) inspecionado(s).
       </p>
+      <ImagemAssinaturaImpressa
+        registro={inspecao}
+        rotulo="Assinatura do inspetor (risco)"
+        legenda={inspecao.inspetor}
+      />
       <p className="mt-3 text-[8px] text-slate-400">
         FOR-SST-08 rev.00 · Documento controlado pelo PGR da Construtora Planner Engenharia ·
         Emitida em {dataHoraBR(inspecao.created)}

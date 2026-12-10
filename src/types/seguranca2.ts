@@ -306,6 +306,8 @@ export interface InspecaoCanteiro {
   conforme: boolean
   fotos: string[]
   criado_por: string
+  /** Assinatura manuscrita ("risco") — PNG em data URL (mig 0040). */
+  assinatura_risco?: string
   created: string
   updated: string
   expand?: { obra?: { id: string; nome: string } }

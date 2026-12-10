@@ -3,8 +3,10 @@ import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { CartaoEquip, Rotulo, inputCls, Vazio, dataBR } from '@/components/equipamentos/uiEquip'
 import { FaixaQual, CarimboFvs, AZUL_QUAL, VERMELHO_NC } from '@/components/qualidade/uiQual'
-import { podeGravar } from '@/lib/alcadas'
+import { podeGravar, ehMaster } from '@/lib/alcadas'
 import { useAlcadas } from '@/contexts/AlcadasContext'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 import { Plus } from 'lucide-react'
 import DialogNovaFvs, { type DadosNovaFvs } from './DialogNovaFvs'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
@@ -96,8 +98,15 @@ export default function AbaFvs() {
   const [novaAberta, setNovaAberta] = useState(false)
   const { nivel } = useAlcadas()
   // Alçada: criar FVS exige gravação no módulo Qualidade (EDITAR/MODIFICAR) —
-  // masters Marlon/Carla sempre (padrão do app).
+  // masters Marlon/Carla sempre (padrão do app). Assinar segue o mesmo gate da
+  // edição de registro: criador, master, ou com alçada de gravação no módulo.
   const podeCriar = podeGravar(nivel('Qualidade'))
+  const podeEditarRegistro = (criadoPor?: string) => {
+    if (!usuario || !podeCriar) return false
+    if (ehMaster(usuario.email)) return true
+    const eu = usuario.name || ''
+    return !!criadoPor && (criadoPor === eu || criadoPor === usuario.email)
+  }
 
   const recarregar = async (): Promise<Fvs[]> => {
     const fs = await listarFvs()
@@ -722,6 +731,19 @@ export default function AbaFvs() {
               />
             </CartaoEquip>
 
+            <AssinaturaRisco
+              colecao="qual_fvs"
+              fichaId={selecionada.id}
+              papel="Verificador / Responsável pela inspeção"
+              assinatura={selecionada.assinatura_risco || ''}
+              podeAssinar={!selecionada.concluida && podeEditarRegistro(selecionada.criado_por)}
+              avisoSemAlcada="Sem alçada de edição nesta FVS: você pode consultar a assinatura, mas não assinar."
+              aoAssinar={(dataUrl) => {
+                setSelecionada({ ...selecionada, assinatura_risco: dataUrl })
+                void recarregar()
+              }}
+            />
+
             <CartaoEquip>
               <h4 className="text-sm font-bold text-slate-700">RNCs abertas por esta ficha</h4>
               {selecionada.rncs && selecionada.rncs.length > 0 ? (
@@ -866,6 +888,12 @@ export default function AbaFvs() {
                     </div>
                   </>
                 )}
+
+                <ImagemAssinaturaImpressa
+                  registro={selecionada}
+                  rotulo="Assinatura do verificador (risco)"
+                  legenda={selecionada.verificador || undefined}
+                />
 
                 <p className="mt-6 text-[11px] text-slate-600">
                   Emitida em {dataBR(new Date().toISOString())} · Verificador:{' '}
