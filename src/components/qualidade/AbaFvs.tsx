@@ -3,6 +3,10 @@ import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { CartaoEquip, Rotulo, inputCls, Vazio, dataBR } from '@/components/equipamentos/uiEquip'
 import { FaixaQual, CarimboFvs, AZUL_QUAL, VERMELHO_NC } from '@/components/qualidade/uiQual'
+import { podeGravar } from '@/lib/alcadas'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { Plus } from 'lucide-react'
+import DialogNovaFvs, { type DadosNovaFvs } from './DialogNovaFvs'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import { urlArquivoDe } from '@/services/qualidade'
 import {
@@ -89,8 +93,13 @@ export default function AbaFvs() {
   const [busca, setBusca] = useState('')
   const [filtroStatus, setFiltroStatus] = useState('')
   const [carregando, setCarregando] = useState(true)
+  const [novaAberta, setNovaAberta] = useState(false)
+  const { nivel } = useAlcadas()
+  // Alçada: criar FVS exige gravação no módulo Qualidade (EDITAR/MODIFICAR) —
+  // masters Marlon/Carla sempre (padrão do app).
+  const podeCriar = podeGravar(nivel('Qualidade'))
 
-  const recarregar = async () => {
+  const recarregar = async (): Promise<Fvs[]> => {
     const fs = await listarFvs()
     setFichas(fs)
     return fs
@@ -145,11 +154,36 @@ export default function AbaFvs() {
     })
   }, [fichas, busca, filtroStatus])
 
+  // Nova FVS: cria a ficha (a numeração FVS.NNNN0 vem do hook de servidor;
+  // a UI só salva e recarrega a lista mostrando o número atribuído).
+  const criarNovaFvs = async (dados: DadosNovaFvs, itens: ItemFvs[]): Promise<Fvs | null> => {
+    try {
+      const nova = await criarFvs(dados, itens)
+      await recarregar()
+      setSelecionada(nova)
+      toast({
+        title: 'FVS criada',
+        description: `Número atribuído: ${nova.numero_fvs || '—'} (em preenchimento).`,
+      })
+      return nova
+    } catch (err) {
+      toast({
+        title: 'Erro ao criar FVS',
+        description: String((err as Error).message),
+        variant: 'destructive',
+      })
+      return null
+    }
+  }
+
   const aoEscolherServico = async (nome: string) => {
     if (!nome) return
     const seed = MODELOS_SEED.find((m) => m.nome === nome)
     const modelo = modelos.find((m) => m.nome === nome)
-    const itens: ItemFvs[] = (seed?.itens || []).map((i) => ({ ...itemVazio(), ...i }))
+    const itens: ItemFvs[] = (seed?.itens || modelo?.itens || []).map((i) => ({
+      ...itemVazio(),
+      ...i,
+    }))
     if (itens.length === 0) {
       toast({
         title: 'Modelo sem itens',
@@ -294,6 +328,28 @@ export default function AbaFvs() {
     <div className="grid gap-4 lg:grid-cols-[minmax(280px,340px)_1fr] print:block">
       {/* lista à esquerda */}
       <div className="space-y-3 print:hidden">
+        {/* Nova FVS: botão evidente no topo da lista, com trava de alçada */}
+        <button
+          type="button"
+          onClick={() => setNovaAberta(true)}
+          disabled={!podeCriar || carregando}
+          aria-label="Nova FVS"
+          title={
+            podeCriar
+              ? 'Criar uma nova FVS em branco'
+              : 'Sem alçada de gravação no módulo Qualidade'
+          }
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-bold uppercase tracking-wide text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          style={{ backgroundColor: podeCriar ? AZUL_QUAL : '#94a3b8' }}
+        >
+          <Plus size={18} aria-hidden="true" />
+          Nova FVS
+        </button>
+        {!podeCriar && (
+          <p role="note" className="text-xs text-amber-700">
+            Sem alçada de gravação em Qualidade: você pode consultar as fichas, mas não criar.
+          </p>
+        )}
         <CartaoEquip>
           <Rotulo htmlFor="fvs-busca">Buscar (nº, obra, serviço, local ou empreiteiro)</Rotulo>
           <input
@@ -355,6 +411,14 @@ export default function AbaFvs() {
             </ul>
           )}
         </CartaoEquip>
+
+        <DialogNovaFvs
+          aberto={novaAberta}
+          onAbrirMudou={setNovaAberta}
+          obras={obras}
+          verificadorPadrao={usuario?.name || ''}
+          aoCriar={criarNovaFvs}
+        />
       </div>
 
       {/* ficha à direita */}
@@ -362,7 +426,8 @@ export default function AbaFvs() {
         {!selecionada ? (
           <CartaoEquip>
             <Vazio>
-              Selecione uma ficha à esquerda ou carregue um modelo pronto na ficha aberta.
+              Selecione uma ficha à esquerda, crie uma Nova FVS ou carregue um modelo pronto na
+              ficha aberta.
             </Vazio>
           </CartaoEquip>
         ) : (
