@@ -27,6 +27,7 @@ export const ABAS_APP = [
   'Almoxarifado',
   'Segurança',
   'Auditoria',
+  'Usuários',
 ] as const
 
 export type AbaApp = (typeof ABAS_APP)[number]
@@ -44,6 +45,7 @@ export const ROTA_PARA_ABA: Record<string, AbaApp> = {
   '/almoxarifado': 'Almoxarifado',
   '/seguranca': 'Segurança',
   '/auditoria': 'Auditoria',
+  '/usuarios': 'Usuários',
 }
 
 export type AlcadasPorAba = Partial<Record<AbaApp, NivelAlcada>>

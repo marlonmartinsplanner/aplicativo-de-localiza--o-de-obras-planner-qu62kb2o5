@@ -13,6 +13,7 @@ import {
   BadgeCheck,
   Package,
   ShieldCheck,
+  UserCog,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -51,6 +52,7 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
     { label: 'Almoxarifado', path: '/almoxarifado', icon: Package },
     { label: 'Segurança', path: '/seguranca', icon: ShieldCheck },
     { label: 'Auditoria', path: '/auditoria', icon: ClipboardList },
+    { label: 'Usuários', path: '/usuarios', icon: UserCog },
   ]
 
   const { nivel, pode } = useAlcadas()
