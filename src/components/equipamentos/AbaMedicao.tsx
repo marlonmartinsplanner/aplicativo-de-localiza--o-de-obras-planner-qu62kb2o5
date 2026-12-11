@@ -30,7 +30,11 @@ import type { EntradaParte } from '@/utils/regrasEquipamentos'
 import { calcularMemoria } from '@/utils/regrasEquipamentos'
 import { statusDivergencia, valorDivergencia, TOLERANCIA_PADRAO_PCT } from '@/utils/regrasGestaoKpi'
 import { useAuth } from '@/contexts/AuthContext'
+import { ehMaster } from '@/lib/alcadas'
 import { useToast } from '@/hooks/use-toast'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
+import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 
 export function AbaMedicao() {
   const { usuario } = useAuth()
@@ -55,6 +59,17 @@ export function AbaMedicao() {
   const [faturaValorInput, setFaturaValorInput] = useState('')
   const [faturaJustInput, setFaturaJustInput] = useState('')
   const [salvandoFatura, setSalvandoFatura] = useState(false)
+
+  // Assinatura a risco: boletim em destaque na lista salvos (último gravado).
+  const [idBoletimAtivo, setIdBoletimAtivo] = useState<string | null>(null)
+  const boletimAtivo = boletins.find((b) => b.id === idBoletimAtivo) || null
+  const podeAssinarBoletim = useCallback(
+    (b: MedicaoEquip) =>
+      !!usuario && (b.criado_por === (usuario.id || usuario.name) || ehMaster(usuario.email || '')),
+    [usuario],
+  )
+  const aoAssinarBoletim = (id: string, dataUrl: string) =>
+    setBoletins((xs) => xs.map((x) => (x.id === id ? { ...x, assinatura_risco: dataUrl } : x)))
 
   const recarregar = useCallback(async () => {
     setCarregando(true)
@@ -512,6 +527,27 @@ export function AbaMedicao() {
 
                   {b.observacao && <p className="text-xs text-slate-500">{b.observacao}</p>}
                   {b.fechado && <p className="text-xs text-emerald-700">Fechado</p>}
+
+                  <AssinaturaRisco
+                    colecao="equip_medicoes"
+                    fichaId={b.id}
+                    papel="Responsável pela medição"
+                    assinatura={b.assinatura_risco || ''}
+                    podeAssinar={podeAssinarBoletim(b)}
+                    avisoSemAlcada="Sem alçada de edição neste boletim: você pode consultar a assinatura, mas não assinar."
+                    aoAssinar={(dataUrl) => aoAssinarBoletim(b.id, dataUrl)}
+                  />
+
+                  <div className="print:hidden">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => setIdBoletimAtivo(b.id)}
+                    >
+                      Imprimir boletim
+                    </Button>
+                  </div>
                 </CartaoEquip>
               )
             })}
@@ -522,6 +558,105 @@ export function AbaMedicao() {
       {!contratoId && (
         <Vazio>Selecione um contrato de locação para montar o boletim do período.</Vazio>
       )}
+
+      {/* Folha de impressão do boletim em destaque (fora do fluxo, padrão folha-apr). */}
+      {boletimAtivo && (
+        <div
+          id="impressao-medicao-equip"
+          className="hidden print:block"
+          role="figure"
+          aria-label="Impressão do boletim de medição"
+        >
+          <CabecalhoImpressao
+            titulo="Boletim de medição de locação"
+            subtitulo={`${dataBR(boletimAtivo.periodo_inicio)} a ${dataBR(boletimAtivo.periodo_fim)}`}
+          />
+          <div className="mt-3 space-y-1 text-[13px] text-slate-900">
+            <p className="font-semibold">
+              {contratos.find((c) => c.id === boletimAtivo.contrato)?.numero || 'Boletim'} —{' '}
+              {contratos.find((c) => c.id === boletimAtivo.contrato)?.locador || ''}
+            </p>
+            <p>
+              Período: {dataBR(boletimAtivo.periodo_inicio)} a {dataBR(boletimAtivo.periodo_fim)} ·
+              Status: {boletimAtivo.fechado ? 'Fechado' : 'Aberto'}
+            </p>
+            <p>
+              Horas faturáveis: {numeroBR(boletimAtivo.horas_faturaveis)} h
+              {boletimAtivo.franquia_periodo
+                ? ` · Franquia do período: ${numeroBR(boletimAtivo.franquia_periodo)} h`
+                : ''}
+              {' · '}Valor: {moedaBR(boletimAtivo.valor)}
+            </p>
+            {boletimAtivo.memoria?.linhas?.length ? (
+              <table className="mt-2 w-full text-[11px]">
+                <caption className="sr-only">Memória de cálculo do boletim, linha a linha</caption>
+                <thead>
+                  <tr className="border-b border-slate-300 text-left">
+                    <th scope="col" className="py-1 pr-2">
+                      Data
+                    </th>
+                    <th scope="col" className="py-1 pr-2">
+                      Tipo
+                    </th>
+                    <th scope="col" className="py-1 pr-2">
+                      Fórmula
+                    </th>
+                    <th scope="col" className="py-1 text-right">
+                      Valor
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {boletimAtivo.memoria.linhas.map((l, i) => (
+                    <tr key={i} className="border-b border-slate-100">
+                      <td className="py-1 pr-2 whitespace-nowrap">{l.data}</td>
+                      <td className="py-1 pr-2">{l.tipo}</td>
+                      <td className="py-1 pr-2 text-slate-600">{l.formula}</td>
+                      <td className="py-1 text-right tabular-nums">{moedaBR(l.valor)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+            {boletimAtivo.observacao ? (
+              <p className="whitespace-pre-line">Observação: {boletimAtivo.observacao}</p>
+            ) : null}
+            <p className="text-[11px] text-slate-600">
+              Fatura do locador:{' '}
+              {boletimAtivo.valor_faturado == null
+                ? 'não informada'
+                : `${moedaBR(boletimAtivo.valor_faturado)} (${statusDivergencia(
+                    boletimAtivo.valor_faturado,
+                    Number(boletimAtivo.valor) || 0,
+                    toleranciaPct,
+                  )})`}
+            </p>
+            <ImagemAssinaturaImpressa
+              registro={boletimAtivo}
+              rotulo="Assinatura do responsável pela medição (risco)"
+            />
+          </div>
+        </div>
+      )}
+
+      <style>{`
+       @media print {
+         body * { visibility: hidden; }
+         #impressao-medicao-equip, #impressao-medicao-equip * { visibility: visible; }
+         #impressao-medicao-equip {
+           position: absolute;
+           inset: 0 auto auto 0;
+           width: 100%;
+           margin: 0;
+           padding: 8mm;
+           background: #fff !important;
+           color: #0f172a !important;
+           -webkit-print-color-adjust: exact;
+           print-color-adjust: exact;
+         }
+         body { background: #fff !important; }
+       }
+     `}</style>
     </div>
   )
 }

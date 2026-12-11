@@ -26,6 +26,9 @@ import {
 } from '@/services/equipamentos'
 import type { Ativo, ContratoLocacao, ParteDiaria } from '@/types/equipamentos'
 import { listarObras } from '@/services/obras'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
+import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import { alertasContratos } from '@/utils/regrasGestaoKpi'
 import type { AlertaContrato } from '@/utils/regrasGestaoKpi'
 import { DialogContratoLocacao, contratoVazio, contratoParaForm } from './DialogContratoLocacao'
@@ -54,6 +57,14 @@ export function AbaLocacao() {
   const [dialogMovto, setDialogMovto] = useState(false)
   const [tipoMovto, setTipoMovto] = useState<'recebimento' | 'devolucao'>('recebimento')
   const [contratoMovto, setContratoMovto] = useState<ContratoLocacao | null>(null)
+  // Assinatura a risco: contrato em destaque na folha de impressão.
+  const [idContratoImpresso, setIdContratoImpresso] = useState<string | null>(null)
+  const contratoImpresso = contratos.find((c) => c.id === idContratoImpresso) || null
+  const [assinaturaImpresso, setAssinaturaImpresso] = useState('')
+  const [idContratoAberto, setIdContratoAberto] = useState<string | null>(null)
+  const [assinaturaAberta, setAssinaturaAberta] = useState('')
+  const aoAssinarContrato = (id: string, dataUrl: string) =>
+    setContratos((xs) => xs.map((x) => (x.id === id ? { ...x, assinatura_risco: dataUrl } : x)))
 
   const recarregar = useCallback(async () => {
     setCarregando(true)
@@ -341,6 +352,20 @@ export function AbaLocacao() {
                       .filter(Boolean)
                       .join(' · ') || 'sem movimentações registradas'}
                   </p>
+                  {idContratoAberto === c.id && (
+                    <AssinaturaRisco
+                      colecao="equip_contratos_locacao"
+                      fichaId={c.id}
+                      papel="Responsável pelo contrato de locação"
+                      assinatura={assinaturaAberta}
+                      podeAssinar={podeEditar(c)}
+                      avisoSemAlcada="Sem alçada de edição neste contrato: você pode consultar a assinatura, mas não assinar."
+                      aoAssinar={(dataUrl) => {
+                        setAssinaturaAberta(dataUrl)
+                        aoAssinarContrato(c.id, dataUrl)
+                      }}
+                    />
+                  )}
                   <div className="mt-2 flex flex-wrap gap-2">
                     {c.status === 'Ativo' && (
                       <>
@@ -364,6 +389,30 @@ export function AbaLocacao() {
                         </Button>
                       </>
                     )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11"
+                      disabled={processando}
+                      onClick={() => {
+                        setIdContratoAberto(c.id)
+                        setAssinaturaAberta(c.assinatura_risco || '')
+                      }}
+                    >
+                      Assinar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11"
+                      disabled={processando}
+                      onClick={() => {
+                        setIdContratoImpresso(c.id)
+                        setAssinaturaImpresso(c.assinatura_risco || '')
+                      }}
+                    >
+                      Imprimir
+                    </Button>
                     <Button
                       size="sm"
                       variant="ghost"
@@ -407,6 +456,91 @@ export function AbaLocacao() {
         salvando={processando}
         erro={null}
       />
+
+      {/* Folha de impressão do contrato em destaque — fora do fluxo (padrão folha-apr). */}
+      {contratoImpresso && (
+        <div
+          id="impressao-contrato-loc"
+          className="hidden print:block"
+          role="figure"
+          aria-label="Impressão do contrato de locação"
+        >
+          <CabecalhoImpressao
+            titulo="Contrato de locação de equipamento"
+            subtitulo={contratoImpresso.numero || ''}
+          />
+          <div className="mt-3 space-y-1 text-[13px] text-slate-900">
+            <p className="font-semibold">
+              {contratoImpresso.numero || 'Contrato'} —{' '}
+              {contratoImpresso.expand?.ativo
+                ? `${contratoImpresso.expand.ativo.codigo_caf} — ${contratoImpresso.expand.ativo.descricao}`
+                : contratoImpresso.descricao_equipamento}
+            </p>
+            <p>
+              Locador: {contratoImpresso.locador} · Obra:{' '}
+              {contratoImpresso.expand?.obra?.nome || contratoImpresso.obra || '—'}
+            </p>
+            <p>
+              Tarifa: {moedaBR(contratoImpresso.tarifa)}/{contratoImpresso.unidade}
+              {contratoImpresso.franquia_horas_mes
+                ? ` · Franquia: ${numeroBR(contratoImpresso.franquia_horas_mes)} h/mês${contratoImpresso.pro_rata ? ' (pro rata)' : ''}`
+                : ''}
+              {contratoImpresso.valor_mobilizacao
+                ? ` · Mobilização: ${moedaBR(contratoImpresso.valor_mobilizacao)}`
+                : ''}
+              {contratoImpresso.valor_desmobilizacao
+                ? ` · Desmobilização: ${moedaBR(contratoImpresso.valor_desmobilizacao)}`
+                : ''}
+            </p>
+            <p>
+              Vigência: {dataBR(contratoImpresso.data_inicio)}
+              {contratoImpresso.data_fim
+                ? ` a ${dataBR(contratoImpresso.data_fim)}`
+                : ' em diante'}{' '}
+              · Status: {contratoImpresso.status}
+            </p>
+            <p className="text-[11px] text-slate-600">
+              {[
+                contratoImpresso.com_operador ? 'com operador' : '',
+                contratoImpresso.com_combustivel ? 'com combustível' : '',
+                contratoImpresso.seguro ? `seguro: ${contratoImpresso.seguro}` : '',
+                contratoImpresso.caucao ? `caução: ${moedaBR(contratoImpresso.caucao)}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ') || '—'}
+            </p>
+            <p className="whitespace-pre-line">
+              Observações do recebimento: {contratoImpresso.recebimento_observacoes || '—'}
+            </p>
+            <p className="whitespace-pre-line">
+              Observações da devolução: {contratoImpresso.devolucao_observacoes || '—'}
+            </p>
+            <ImagemAssinaturaImpressa
+              registro={{ assinatura_risco: assinaturaImpresso }}
+              rotulo="Assinatura do responsável pelo contrato (risco)"
+            />
+          </div>
+        </div>
+      )}
+
+      <style>{`
+       @media print {
+         body * { visibility: hidden; }
+         #impressao-contrato-loc, #impressao-contrato-loc * { visibility: visible; }
+         #impressao-contrato-loc {
+           position: absolute;
+           inset: 0 auto auto 0;
+           width: 100%;
+           margin: 0;
+           padding: 8mm;
+           background: #fff !important;
+           color: #0f172a !important;
+           -webkit-print-color-adjust: exact;
+           print-color-adjust: exact;
+         }
+         body { background: #fff !important; }
+       }
+     `}</style>
     </div>
   )
 }

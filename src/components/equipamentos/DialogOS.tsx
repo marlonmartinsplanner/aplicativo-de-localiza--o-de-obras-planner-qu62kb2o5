@@ -18,13 +18,15 @@ import {
   dataHoraBR,
   moedaBR,
 } from '@/components/equipamentos/uiEquip'
-import { atualizarOS } from '@/services/equipamentos'
-import { urlArquivoDe } from '@/services/equipamentos'
+import { atualizarOS, urlArquivoDe } from '@/services/equipamentos'
 import type { Ativo, OrdemServico } from '@/types/equipamentos'
 import { ehMaster } from '@/lib/alcadas'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePerfis } from '@/hooks/usePerfis'
 import { useToast } from '@/hooks/use-toast'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
+import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 
 interface Props {
   os: OrdemServico
@@ -61,6 +63,10 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
     [papel, usuario],
   )
 
+  // Assinatura a risco: criador da OS ou master (mesma alçada de edição).
+  const podeAssinar = !!usuario && (os.criado_por === usuario.id || ehMaster(usuario.email))
+  const [assinatura, setAssinatura] = useState(os.assinatura_risco || '')
+
   useEffect(() => {
     if (!aberto) return
     setProblema(os.problema || '')
@@ -74,6 +80,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
     setOrcDescricao(os.orcamento_descricao || '')
     setOrcStatus((os.orcamento_status || 'Pendente') as (typeof STATUS_ORC)[number])
     setFotos([])
+    setAssinatura(os.assinatura_risco || '')
   }, [aberto, os])
 
   const anteriores = useMemo(
@@ -130,243 +137,311 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
   }
 
   return (
-    <Dialog open={aberto} onOpenChange={(v) => (!v ? onFechar() : null)}>
-      <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <span className="font-mono">{os.numero}</span>
-            <span className="text-base font-medium">{os.tipo}</span>
-            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-semibold">
-              {os.status}
-            </span>
-            {os.ativo_parado && (
-              <span className="rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
-                ATIVO PARADO
+    <>
+      <Dialog open={aberto} onOpenChange={(v) => (!v ? onFechar() : null)}>
+        <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <span className="font-mono">{os.numero}</span>
+              <span className="text-base font-medium">{os.tipo}</span>
+              <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-semibold">
+                {os.status}
               </span>
-            )}
-          </DialogTitle>
-          <DialogDescription>
-            {ativo ? `${ativo.codigo_caf} — ${ativo.descricao}` : 'Ativo não vinculado'}
-            {recorrencia > 0 && ` · ${recorrencia} OS anteriores deste ativo (recorrência)`}
-          </DialogDescription>
-        </DialogHeader>
+              {os.ativo_parado && (
+                <span className="rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
+                  ATIVO PARADO
+                </span>
+              )}
+            </DialogTitle>
+            <DialogDescription>
+              {ativo ? `${ativo.codigo_caf} — ${ativo.descricao}` : 'Ativo não vinculado'}
+              {recorrencia > 0 && ` · ${recorrencia} OS anteriores deste ativo (recorrência)`}
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="space-y-4">
-          <CartaoEquip>
-            <h3 className="mb-2 font-semibold text-slate-800">Execução</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <Rotulo htmlFor="osx-problema">Descrição do problema *</Rotulo>
-                <textarea
-                  id="osx-problema"
-                  className={inputCls + ' min-h-20'}
-                  value={problema}
-                  onChange={(e) => setProblema(e.target.value)}
-                />
-              </div>
-              <div>
-                <Rotulo htmlFor="osx-causa">Causa diagnosticada</Rotulo>
-                <input
-                  id="osx-causa"
-                  className={inputCls}
-                  value={causa}
-                  onChange={(e) => setCausa(e.target.value)}
-                  autoComplete="off"
-                />
-              </div>
-              <div>
-                <Rotulo htmlFor="osx-exec">Executor</Rotulo>
-                <input
-                  id="osx-exec"
-                  className={inputCls}
-                  value={executor}
-                  onChange={(e) => setExecutor(e.target.value)}
-                  autoComplete="off"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <Rotulo htmlFor="osx-solucao">Solução aplicada</Rotulo>
-                <textarea
-                  id="osx-solucao"
-                  className={inputCls + ' min-h-16'}
-                  value={solucao}
-                  onChange={(e) => setSolucao(e.target.value)}
-                />
-              </div>
-              <div>
-                <Rotulo htmlFor="osx-pecas">Peças aplicadas</Rotulo>
-                <input
-                  id="osx-pecas"
-                  className={inputCls}
-                  value={pecas}
-                  onChange={(e) => setPecas(e.target.value)}
-                  autoComplete="off"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Rotulo htmlFor="osx-horas">Horas</Rotulo>
-                  <input
-                    id="osx-horas"
-                    inputMode="decimal"
-                    className={inputCls}
-                    value={horas}
-                    onChange={(e) => setHoras(e.target.value)}
-                    placeholder="0,0"
+          <div className="space-y-4">
+            <CartaoEquip>
+              <h3 className="mb-2 font-semibold text-slate-800">Execução</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <Rotulo htmlFor="osx-problema">Descrição do problema *</Rotulo>
+                  <textarea
+                    id="osx-problema"
+                    className={inputCls + ' min-h-20'}
+                    value={problema}
+                    onChange={(e) => setProblema(e.target.value)}
                   />
                 </div>
                 <div>
-                  <Rotulo htmlFor="osx-custo">Custo (R$)</Rotulo>
+                  <Rotulo htmlFor="osx-causa">Causa diagnosticada</Rotulo>
                   <input
-                    id="osx-custo"
+                    id="osx-causa"
+                    className={inputCls}
+                    value={causa}
+                    onChange={(e) => setCausa(e.target.value)}
+                    autoComplete="off"
+                  />
+                </div>
+                <div>
+                  <Rotulo htmlFor="osx-exec">Executor</Rotulo>
+                  <input
+                    id="osx-exec"
+                    className={inputCls}
+                    value={executor}
+                    onChange={(e) => setExecutor(e.target.value)}
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Rotulo htmlFor="osx-solucao">Solução aplicada</Rotulo>
+                  <textarea
+                    id="osx-solucao"
+                    className={inputCls + ' min-h-16'}
+                    value={solucao}
+                    onChange={(e) => setSolucao(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <Rotulo htmlFor="osx-pecas">Peças aplicadas</Rotulo>
+                  <input
+                    id="osx-pecas"
+                    className={inputCls}
+                    value={pecas}
+                    onChange={(e) => setPecas(e.target.value)}
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Rotulo htmlFor="osx-horas">Horas</Rotulo>
+                    <input
+                      id="osx-horas"
+                      inputMode="decimal"
+                      className={inputCls}
+                      value={horas}
+                      onChange={(e) => setHoras(e.target.value)}
+                      placeholder="0,0"
+                    />
+                  </div>
+                  <div>
+                    <Rotulo htmlFor="osx-custo">Custo (R$)</Rotulo>
+                    <input
+                      id="osx-custo"
+                      inputMode="decimal"
+                      className={inputCls}
+                      value={custo}
+                      onChange={(e) => setCusto(e.target.value)}
+                      placeholder="0,00"
+                    />
+                  </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <Rotulo htmlFor="osx-fotos">Fotos do problema/serviço</Rotulo>
+                  <input
+                    id="osx-fotos"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="block w-full text-sm text-slate-700"
+                    onChange={(e) => setFotos(e.target.files ? Array.from(e.target.files) : [])}
+                  />
+                </div>
+                {os.fotos && os.fotos.length > 0 && (
+                  <div className="sm:col-span-2 flex flex-wrap gap-2">
+                    {os.fotos.map((fn, i) => (
+                      <img
+                        key={fn}
+                        src={urlArquivoDe(os, fn)}
+                        alt={`Foto ${i + 1} da OS ${os.numero}`}
+                        width={72}
+                        height={72}
+                        className="h-18 w-18 rounded border border-slate-300 object-cover"
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </CartaoEquip>
+
+            <CartaoEquip className="border-sky-300">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-slate-800">Orçamento</h3>
+                {os.orcamento_status === 'Aprovado' && (
+                  <span className="rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                    Aprovado por {os.orcamento_aprovado_por || '—'}
+                  </span>
+                )}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <Rotulo htmlFor="osx-orc-valor">Valor (R$)</Rotulo>
+                  <input
+                    id="osx-orc-valor"
                     inputMode="decimal"
                     className={inputCls}
-                    value={custo}
-                    onChange={(e) => setCusto(e.target.value)}
+                    value={orcValor}
+                    onChange={(e) => setOrcValor(e.target.value)}
                     placeholder="0,00"
                   />
                 </div>
-              </div>
-              <div className="sm:col-span-2">
-                <Rotulo htmlFor="osx-fotos">Fotos do problema/serviço</Rotulo>
-                <input
-                  id="osx-fotos"
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="block w-full text-sm text-slate-700"
-                  onChange={(e) => setFotos(e.target.files ? Array.from(e.target.files) : [])}
-                />
-              </div>
-              {os.fotos && os.fotos.length > 0 && (
-                <div className="sm:col-span-2 flex flex-wrap gap-2">
-                  {os.fotos.map((fn, i) => (
-                    <img
-                      key={fn}
-                      src={urlArquivoDe(os, fn)}
-                      alt={`Foto ${i + 1} da OS ${os.numero}`}
-                      width={72}
-                      height={72}
-                      className="h-18 w-18 rounded border border-slate-300 object-cover"
-                    />
-                  ))}
+                <div className="sm:col-span-2">
+                  <Rotulo htmlFor="osx-orc-desc">Descrição do orçamento</Rotulo>
+                  <input
+                    id="osx-orc-desc"
+                    className={inputCls}
+                    value={orcDescricao}
+                    onChange={(e) => setOrcDescricao(e.target.value)}
+                    autoComplete="off"
+                  />
                 </div>
-              )}
-            </div>
-          </CartaoEquip>
-
-          <CartaoEquip className="border-sky-300">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-slate-800">Orçamento</h3>
-              {os.orcamento_status === 'Aprovado' && (
-                <span className="rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                  Aprovado por {os.orcamento_aprovado_por || '—'}
-                </span>
-              )}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <Rotulo htmlFor="osx-orc-valor">Valor (R$)</Rotulo>
-                <input
-                  id="osx-orc-valor"
-                  inputMode="decimal"
-                  className={inputCls}
-                  value={orcValor}
-                  onChange={(e) => setOrcValor(e.target.value)}
-                  placeholder="0,00"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <Rotulo htmlFor="osx-orc-desc">Descrição do orçamento</Rotulo>
-                <input
-                  id="osx-orc-desc"
-                  className={inputCls}
-                  value={orcDescricao}
-                  onChange={(e) => setOrcDescricao(e.target.value)}
-                  autoComplete="off"
-                />
-              </div>
-              <div className="sm:col-span-3">
-                <Rotulo htmlFor="osx-orc-status">Status do orçamento</Rotulo>
-                <select
-                  id="osx-orc-status"
-                  className={inputCls}
-                  value={orcStatus}
-                  disabled={!podeAprovar && orcStatus !== 'Pendente'}
-                  onChange={(e) => setOrcStatus(e.target.value as (typeof STATUS_ORC)[number])}
-                >
-                  {STATUS_ORC.map((s) => (
-                    <option key={s} value={s} disabled={s !== 'Pendente' && !podeAprovar}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Aprovação/reprovação restrita à Diretoria (ou master).
-                </p>
-              </div>
-            </div>
-          </CartaoEquip>
-
-          <div>
-            <h3 className="mb-2 font-semibold text-slate-800">
-              Histórico do ativo ({anteriores.length})
-            </h3>
-            {anteriores.length === 0 ? (
-              <p className="text-sm text-slate-500">Primeira OS deste ativo — sem recorrência.</p>
-            ) : (
-              <ul className="space-y-1.5">
-                {anteriores.map((h) => (
-                  <li
-                    key={h.id}
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                <div className="sm:col-span-3">
+                  <Rotulo htmlFor="osx-orc-status">Status do orçamento</Rotulo>
+                  <select
+                    id="osx-orc-status"
+                    className={inputCls}
+                    value={orcStatus}
+                    disabled={!podeAprovar && orcStatus !== 'Pendente'}
+                    onChange={(e) => setOrcStatus(e.target.value as (typeof STATUS_ORC)[number])}
                   >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-semibold text-slate-800">{h.numero}</span>
-                      <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-semibold">
-                        {h.tipo}
-                      </span>
-                      <span className="text-slate-700">{h.problema}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500">
-                      aberta em {dataHoraBR(h.aberta_em)} · status {h.status}
-                      {h.custo != null ? ` · custo ${moedaBR(h.custo)}` : ''}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+                    {STATUS_ORC.map((s) => (
+                      <option key={s} value={s} disabled={s !== 'Pendente' && !podeAprovar}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Aprovação/reprovação restrita à Diretoria (ou master).
+                  </p>
+                </div>
+              </div>
+            </CartaoEquip>
 
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              className="min-h-11"
-              onClick={onFechar}
-              disabled={processando}
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="secondary"
-              className="min-h-11"
-              disabled={processando}
-              onClick={() => gravar(false)}
-            >
-              Salvar
-            </Button>
-            {os.status !== 'Concluída' && (
+            <CartaoEquip>
+              <AssinaturaRisco
+                colecao="equip_os"
+                fichaId={os.id}
+                papel="Responsável pela OS"
+                assinatura={assinatura}
+                podeAssinar={podeAssinar}
+                avisoSemAlcada="Sem alçada de edição nesta OS: você pode consultar a assinatura, mas não assinar."
+                aoAssinar={setAssinatura}
+              />
+            </CartaoEquip>
+
+            <div>
+              <h3 className="mb-2 font-semibold text-slate-800">
+                Histórico do ativo ({anteriores.length})
+              </h3>
+              {anteriores.length === 0 ? (
+                <p className="text-sm text-slate-500">Primeira OS deste ativo — sem recorrência.</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {anteriores.map((h) => (
+                    <li
+                      key={h.id}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold text-slate-800">{h.numero}</span>
+                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-semibold">
+                          {h.tipo}
+                        </span>
+                        <span className="text-slate-700">{h.problema}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        aberta em {dataHoraBR(h.aberta_em)} · status {h.status}
+                        {h.custo != null ? ` · custo ${moedaBR(h.custo)}` : ''}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2">
               <Button
+                variant="outline"
                 className="min-h-11"
-                disabled={processando || !solucao.trim()}
-                onClick={() => gravar(true)}
+                onClick={onFechar}
+                disabled={processando}
               >
-                Concluir OS
+                Cancelar
               </Button>
-            )}
+              <Button
+                variant="secondary"
+                className="min-h-11"
+                disabled={processando}
+                onClick={() => gravar(false)}
+              >
+                Salvar
+              </Button>
+              {os.status !== 'Concluída' && (
+                <Button
+                  className="min-h-11"
+                  disabled={processando || !solucao.trim()}
+                  onClick={() => gravar(true)}
+                >
+                  Concluir OS
+                </Button>
+              )}
+            </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Folha de impressão da OS — fora do diálogo (padrão folha-apr) para não
+          sofrer corte de overflow/max-width do modal. Assinatura a risco sai
+          assinada quando gravada; todos podem ver/imprimir. */}
+      <div
+        id="impressao-os-equip"
+        className="hidden print:block"
+        role="figure"
+        aria-label="Impressão da OS de equipamento"
+      >
+        <CabecalhoImpressao titulo="Ordem de Serviço — Equipamentos" subtitulo={os.numero} />
+        <div className="mt-3 space-y-1 text-[13px] text-slate-900">
+          <p className="font-semibold">
+            {os.numero} — {os.tipo} · {os.status}
+            {os.ativo_parado ? ' · ATIVO PARADO' : ''}
+          </p>
+          <p>{ativo ? `${ativo.codigo_caf} — ${ativo.descricao}` : 'Ativo não vinculado'}</p>
+          <p>
+            Aberta em {dataHoraBR(os.aberta_em)}
+            {os.concluida_em ? ` · concluída em ${dataHoraBR(os.concluida_em)}` : ''}
+            {os.executor ? ` · Executor: ${os.executor}` : ''}
+          </p>
+          <p className="whitespace-pre-line">Problema: {os.problema || '—'}</p>
+          <p className="whitespace-pre-line">Solução aplicada: {os.solucao || '—'}</p>
+          <p>
+            Causa: {os.causa || '—'} · Peças: {os.pecas || '—'} · Horas:{' '}
+            {os.horas != null ? String(os.horas) : '—'} · Custo:{' '}
+            {os.custo != null ? moedaBR(os.custo) : '—'}
+          </p>
+          <ImagemAssinaturaImpressa
+            registro={{ assinatura_risco: assinatura }}
+            rotulo="Assinatura do responsável pela OS (risco)"
+          />
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          #impressao-os-equip, #impressao-os-equip * { visibility: visible; }
+          #impressao-os-equip {
+            position: absolute;
+            inset: 0 auto auto 0;
+            width: 100%;
+            margin: 0;
+            padding: 8mm;
+            background: #fff !important;
+            color: #0f172a !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          body { background: #fff !important; }
+        }
+      `}</style>
+    </>
   )
 }
