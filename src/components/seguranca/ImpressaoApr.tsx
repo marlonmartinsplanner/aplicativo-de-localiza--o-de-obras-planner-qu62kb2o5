@@ -9,6 +9,7 @@ import type { ItemAutorizado } from '@/types/seguranca2'
 import { etapasDe, riscosDe, dataBR } from '@/services/seguranca2'
 import { dataHoraBR } from '@/services/seguranca'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 
 function parseLista(v: unknown): string[] {
   if (!v) return []
@@ -307,6 +308,12 @@ export default function TextoApr({
           <p>Válida até {dataBR(apr.valida_ate)}</p>
         </div>
       </div>
+
+      <ImagemAssinaturaImpressa
+        registro={apr}
+        rotulo="Assinatura do responsável técnico (risco)"
+        legenda={apr.aprovado_por_seg || undefined}
+      />
 
       <p className="mt-2 text-[8px] text-slate-400">
         FOR-SST-04 rev.00 · Documento controlado pelo PGR da Construtora Planner Engenharia ·

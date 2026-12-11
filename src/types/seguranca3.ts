@@ -32,6 +32,8 @@ export interface TurmaTreinamento {
   conteudo: string
   itens: TurmaItemPresenca[] | string
   concluida: boolean
+  /** Assinatura manuscrita ("risco") — PNG data URL no próprio registro (mig 0040). */
+  assinatura_risco?: string
   expand?: { obra?: { id: string; nome: string }; treinamento?: { id: string; nome: string } }
 }
 
@@ -116,6 +118,8 @@ export interface Ocorrencia {
   acoes?: AcaoFase3[] | string
   assinaturaHash?: string
   assinaturaDataUrl?: string
+  /** Assinatura manuscrita ("risco") — PNG data URL no próprio registro (mig 0040). */
+  assinatura_risco?: string
   updated?: string
   expand?: { obra?: { id: string; nome: string } }
 }

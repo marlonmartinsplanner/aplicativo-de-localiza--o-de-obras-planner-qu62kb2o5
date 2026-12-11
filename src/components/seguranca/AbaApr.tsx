@@ -48,6 +48,7 @@ import {
 import type { Apr, AprModelo, EtapaApr, RiscoCheck } from '@/types/seguranca2'
 import { CabecalhoSst } from './CabecalhoSst'
 import { CartaoEquip as CartaoSst, Rotulo as RotuloSst, inputCls as inputSst } from './uiSst'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
 import TextoApr from './ImpressaoApr'
 
 const RISCOS_PADRAO: string[] = [
@@ -1025,6 +1026,23 @@ export default function AbaApr() {
           </DialogHeader>
           {aprImprimir && (
             <TextoApr apr={aprImprimir} nomeObra={nomeObra(aprImprimir.obra)} preview />
+          )}
+          {aprImprimir && (
+            <div className="print:hidden">
+              <AssinaturaRisco
+                colecao="sst_apr"
+                fichaId={aprImprimir.id}
+                papel="Responsável técnico"
+                assinatura={aprImprimir.assinatura_risco || ''}
+                podeAssinar={podeEditarRegistro(aprImprimir.criado_por)}
+                avisoSemAlcada="Sem alçada de edição nesta APR: você pode consultar a assinatura, mas não assinar."
+                aoAssinar={(dataUrl) => {
+                  const nova = { ...aprImprimir, assinatura_risco: dataUrl }
+                  setAprImprimir(nova)
+                  setAprs((xs) => xs.map((x) => (x.id === nova.id ? nova : x)))
+                }}
+              />
+            </div>
           )}
           <DialogFooter>
             <Button className="bg-sky-700 hover:bg-sky-600" onClick={() => window.print()}>

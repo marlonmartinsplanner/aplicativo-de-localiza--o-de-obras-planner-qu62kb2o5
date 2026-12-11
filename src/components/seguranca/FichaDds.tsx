@@ -2,6 +2,7 @@
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 import { dataHoraBR, urlAnexoDdsSst } from '@/services/seguranca'
 import type { DdsSst, PresencaDds } from '@/types/seguranca'
 import { Rotulo } from './uiSst'
@@ -128,6 +129,11 @@ export function FichaDds({ dds, open, onOpenChange }: Props) {
                 CANCELADO — {dds.cancelamento_justificativa}
               </p>
             )}
+            <ImagemAssinaturaImpressa
+              registro={dds}
+              rotulo="Assinatura do condutor (risco)"
+              legenda={dds.condutor}
+            />
           </div>
           <div className="flex justify-end print:hidden">
             <Button variant="outline" onClick={() => window.print()} className="border-slate-300">

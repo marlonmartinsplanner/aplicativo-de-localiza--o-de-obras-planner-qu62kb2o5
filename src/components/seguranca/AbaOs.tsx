@@ -54,6 +54,8 @@ import type { Usuario } from '@/types'
 import { CabecalhoSst } from './CabecalhoSst'
 import { CartaoEquip as CartaoSst, Rotulo as RotuloSst, inputCls as inputSst } from './uiSst'
 import { AssinaturaSst } from './AssinaturaSst'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 
 const STATUS_OS: StatusOs[] = ['Aberta', 'Em execução', 'Suspensa', 'Concluída', 'Cancelada']
 
@@ -110,6 +112,15 @@ export default function AbaOs() {
   const { usuario } = useAuth() as { usuario?: (Usuario & { papel?: string }) | null }
   const { nivel } = useAlcadas()
   const podeSalvarAba = podeGravar(nivel('Segurança'))
+  // Alçada de edição de registro (mesma regra da AbaPt/AbaApr): criador, papel
+  // Segurança/RH ou master (Marlon/Carla). Regula quem assina com risco a OS.
+  const podeEditarRegistro = (criadoPor?: string) => {
+    if (!usuario || !podeSalvarAba) return false
+    if (ehMaster(usuario.email)) return true
+    if (usuario.papel === 'Segurança' || usuario.papel === 'RH') return true
+    const eu = usuario.name || ''
+    return !!criadoPor && (criadoPor === eu || criadoPor === usuario.email)
+  }
   const [obras, setObras] = useState<Obra[]>([])
   const [osFuncao, setOsFuncao] = useState<OsFuncao[]>([])
   const [osOp, setOsOp] = useState<OsOperacional[]>([])
@@ -1059,6 +1070,51 @@ export default function AbaOs() {
                   ).length === 0 && <li className="text-slate-400">Nenhum.</li>}
                 </ul>
               </div>
+              <AssinaturaRisco
+                colecao="sst_os_operacional"
+                fichaId={osDetalhe.id}
+                papel="Responsável pela OS"
+                assinatura={osDetalhe.assinatura_risco || ''}
+                podeAssinar={podeEditarRegistro(osDetalhe.criado_por)}
+                avisoSemAlcada="Sem alçada de edição nesta OS: você pode consultar a assinatura, mas não assinar."
+                aoAssinar={(dataUrl) => {
+                  const nova = { ...osDetalhe, assinatura_risco: dataUrl }
+                  setOsDetalhe(nova)
+                  setOsOp((xs) => xs.map((x) => (x.id === nova.id ? nova : x)))
+                }}
+              />
+              <div className="print:hidden">
+                <RotuloSst>Impressão da OS</RotuloSst>
+                <div id="impressao-os-sst" className="rounded-md bg-white p-3 text-slate-900">
+                  <div className="text-xs font-semibold uppercase tracking-wide">
+                    Ordem de Serviço — {osDetalhe.codigo}
+                  </div>
+                  <p className="mt-1 text-xs">
+                    Obra:{' '}
+                    {nomeObra(
+                      typeof osDetalhe.obra === 'string' ? osDetalhe.obra : osDetalhe.obra?.id,
+                    )}{' '}
+                    · Solicitante: {osDetalhe.solicitante || '—'} · Local:{' '}
+                    {osDetalhe.local_frente || '—'}
+                  </p>
+                  <p className="text-xs">
+                    Prevista: {osDetalhe.data_prevista || '—'} de {osDetalhe.hora_inicio || '—'} a{' '}
+                    {osDetalhe.hora_fim || '—'} · Status: {osDetalhe.status}
+                  </p>
+                  <p className="whitespace-pre-line text-xs">{osDetalhe.descricao_servico}</p>
+                  <ImagemAssinaturaImpressa
+                    registro={osDetalhe}
+                    rotulo="Assinatura do responsável pela OS (risco)"
+                  />
+                </div>
+                <Button
+                  variant="outline"
+                  className="border-slate-600"
+                  onClick={() => window.print()}
+                >
+                  Imprimir ficha
+                </Button>
+              </div>
               <div>
                 <RotuloSst>Mudar status</RotuloSst>
                 <Select
@@ -1094,6 +1150,29 @@ export default function AbaOs() {
       <p className="hidden">
         <Label>OS</Label>
       </p>
+      {/* CSS de impressão da ficha da OS: só o bloco #impressao-os-sst sai na
+          folha, com fundo branco e texto escuro (mesma técnica da APR). */}
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          #impressao-os-sst, #impressao-os-sst * { visibility: visible; }
+          #impressao-os-sst {
+            position: absolute;
+            inset: 0 auto auto 0;
+            width: 100%;
+            margin: 0;
+            padding: 8mm;
+            background: #fff !important;
+            color: #0f172a !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          body { background: #fff !important; }
+          nav, aside, [data-slot="dialog-content"], [role="dialog"] {
+            display: none !important;
+          }
+        }
+      `}</style>
     </div>
   )
 }
