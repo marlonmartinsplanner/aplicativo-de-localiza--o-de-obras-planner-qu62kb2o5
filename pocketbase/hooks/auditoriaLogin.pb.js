@@ -44,7 +44,10 @@ onRecordAuthWithPasswordRequest((e) => {
       userAgent = String(e.request.header.get('User-Agent') || '').slice(0, 300)
     } catch (_) {}
 
-    const reg = new Record('auditoria_logins')
+    // Padrão do projeto (almoxarifado/qualidade/sst): new Record(colecao), NUNCA
+    // new Record('nome') — uma string no construtor estoura a ponte Go→JS
+    // (pânico que nenhum try/catch JS captura) e derruba o endpoint com 500.
+    const reg = new Record(e.app.findCollectionByNameOrId('auditoria_logins'))
     reg.set('email', emailTentado)
     reg.set('sucesso', !!bateu)
     reg.set('metodo', 'senha')
@@ -87,7 +90,8 @@ onRecordAuthRequest((e) => {
       userAgent = String(e.request.header.get('User-Agent') || '').slice(0, 300)
     } catch (_) {}
 
-    const reg = new Record('auditoria_logins')
+    // Mesma regra do handler acima: coleção, nunca string (pânico na ponte).
+    const reg = new Record(e.app.findCollectionByNameOrId('auditoria_logins'))
     reg.set('email', String((e.record && e.record.get('email')) || '(sem e-mail)').toLowerCase())
     reg.set('sucesso', true)
     reg.set('metodo', String(e.authMethod || 'desconhecido'))
