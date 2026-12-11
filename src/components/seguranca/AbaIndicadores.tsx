@@ -32,6 +32,10 @@ import {
   VERDE_SST,
   AMBAR_SST,
 } from './uiSst'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { podeGravar } from '@/lib/alcadas'
+import { AssinaturaRascunho } from '@/components/AssinaturaRascunho'
+import { ImpressaoIndicadores } from './ImpressaoIndicadores'
 
 const MESES = [
   'Janeiro',
@@ -137,6 +141,9 @@ function BarrasMensais({
 }
 
 export default function AbaIndicadores() {
+  const { nivel } = useAlcadas()
+  const podeAssinarImpressao = podeGravar(nivel('Segurança'))
+  const [assinaturaRascunho, setAssinaturaRascunho] = useState('')
   const [carregando, setCarregando] = useState(true)
   const [mes, setMes] = useState<string>(String(new Date().getMonth() + 1).padStart(2, '0'))
   const [ano, setAno] = useState<string>(String(new Date().getFullYear()))
@@ -472,6 +479,42 @@ export default function AbaIndicadores() {
 
   const rotuloPeriodo = mes === 'todos' ? `Ano ${ano}` : `${MESES[Number(mes) - 1]}/${ano}`
 
+  // Dados da folha impressa (ImpressaoIndicadores) — mesmos números da tela.
+  const reativosFolha = [
+    { titulo: 'Acidentes c/ afastamento', valor: String(contagens.acidentesAfast) },
+    { titulo: 'Acidentes s/ afastamento', valor: String(contagens.acidentesSemAfast) },
+    { titulo: 'Incidentes', valor: String(contagens.incidentes) },
+    { titulo: 'Quase-acidentes', valor: String(contagens.quaseAcidentes) },
+    { titulo: 'Doença ocupacional', valor: String(contagens.doencas) },
+    { titulo: 'Dias perdidos', valor: String(contagens.diasPerdidos) },
+    { titulo: 'Homem-hora (h.h)', valor: numeroBR(homemHora, 0) },
+    { titulo: 'Taxa de Frequência (TF)', valor: tf === null ? '—' : numeroBR(tf, 2) },
+    { titulo: 'Taxa de Gravidade (TG)', valor: tg === null ? '—' : numeroBR(tg, 2) },
+    {
+      titulo: 'Dias sem acidente c/ afastamento',
+      valor: diasSemAcidente === null ? 'sem registro' : `${diasSemAcidente} dias`,
+    },
+  ]
+  const proativosFolha = [
+    { titulo: 'Colaboradores aptos', valor: `${proativos.pctAptos}%` },
+    { titulo: 'Dias com DDS realizado', valor: `${proativos.pctDds}%` },
+    { titulo: 'Inspeções de canteiro realizadas', valor: String(proativos.inspecoes) },
+    {
+      titulo: 'Não conformidades de inspeção',
+      valor: `${proativos.ncAbertas} abertas · ${proativos.ncVencidas} vencidas`,
+    },
+  ]
+  const porObraFolha = porObra.map(({ nome, cA, sA, inc, qa, doenca, dias, hh }) => ({
+    nome,
+    cA,
+    sA,
+    inc,
+    qa,
+    doenca,
+    dias,
+    hh,
+  }))
+
   return (
     <div className="space-y-4">
       {/* ---------------- Filtros ---------------- */}
@@ -689,13 +732,22 @@ export default function AbaIndicadores() {
       <CartaoEquip
         titulo={`Resumo por obra — ${rotuloPeriodo}`}
         acao={
-          <button
-            type="button"
-            onClick={exportarCsv}
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-sky-600"
-          >
-            Exportar CSV
-          </button>
+          <span className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={exportarCsv}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-sky-600"
+            >
+              Exportar CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="rounded-md border border-slate-400 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-sky-600"
+            >
+              Imprimir indicadores
+            </button>
+          </span>
         }
       >
         {porObra.length === 0 ? (
@@ -768,6 +820,34 @@ export default function AbaIndicadores() {
         envolvido em acidente é mostrado. Fórmulas marcadas como "validar com responsável técnico"
         dependem de parâmetros não confirmados (horas/dia do efetivo e fonte dos dias perdidos).
       </p>
+
+      {/* Assinatura no ato da impressão (EFÊMERA — nada vai para o banco).
+          Na tela: canvas para desenhar; na folha: imagem no rodapé, acima da
+          linha de data/responsável. Fechar/reabrir a aba descarta o desenho. */}
+      <section aria-label="Assinatura do relatório" className="print:hidden">
+        <CartaoEquip titulo="Assinatura da impressão">
+          <AssinaturaRascunho
+            papel="Responsável pelos indicadores"
+            podeAssinar={podeAssinarImpressao}
+            avisoSemAlcada="Sem alçada de gravação em Segurança: você pode imprimir o relatório, mas a área de assinatura sai em branco."
+            aoDesenhar={setAssinaturaRascunho}
+          />
+        </CartaoEquip>
+      </section>
+
+      {/* Folha de impressão dos indicadores (id #impressao-indicadores-sst),
+          com logo Planner e a assinatura desenhada no rodapé. */}
+      <ImpressaoIndicadores
+        periodo={rotuloPeriodo}
+        obra={
+          obraId === 'todas' ? 'Todas as obras' : obras.find((o) => o.id === obraId)?.nome || '—'
+        }
+        reativos={reativosFolha}
+        proativos={proativosFolha}
+        porObra={porObraFolha}
+        assinatura={assinaturaRascunho}
+        hoje={dataBR(hojeISO())}
+      />
     </div>
   )
 }

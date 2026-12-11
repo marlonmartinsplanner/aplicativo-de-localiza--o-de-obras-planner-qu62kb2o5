@@ -5,6 +5,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { podeGravar } from '@/lib/alcadas'
+import { AssinaturaRascunho } from '@/components/AssinaturaRascunho'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import {
   CartaoEquip,
@@ -43,6 +47,9 @@ function situacaoDiv(div: number | null, justificativa: string): string {
 }
 
 export function AbaRelatoriosLocacao() {
+  const { nivel } = useAlcadas()
+  const podeAssinarImpressao = podeGravar(nivel('Equipamentos'))
+  const [assinaturaRascunho, setAssinaturaRascunho] = useState('')
   const [contratos, setContratos] = useState<ContratoLocacao[]>([])
   const [medicoes, setMedicoes] = useState<MedicaoEquip[]>([])
   const [partes, setPartes] = useState<ParteDiaria[]>([])
@@ -176,6 +183,9 @@ export function AbaRelatoriosLocacao() {
             <Button className="min-h-11" onClick={() => window.print()}>
               Imprimir relatório
             </Button>
+            <p className="text-xs text-slate-500">
+              Assinatura apenas na folha impressa — não é gravada no sistema.
+            </p>
           </div>
         </CartaoEquip>
       </section>
@@ -408,6 +418,37 @@ export function AbaRelatoriosLocacao() {
           </div>
         )}
       </section>
+
+      {/* Assinatura no ato da impressão (EFÊMERA — nada vai para o banco).
+         Na tela: canvas para desenhar; na folha: imagem no rodapé, acima da
+         linha de data/responsável. Fechar/reabrir a aba descarta o desenho. */}
+      <section aria-label="Assinatura do relatório" className="print:hidden">
+        <CartaoEquip>
+          <AssinaturaRascunho
+            papel="Responsável pelo relatório"
+            podeAssinar={podeAssinarImpressao}
+            avisoSemAlcada="Sem alçada de gravação em Equipamentos: você pode imprimir o relatório, mas a área de assinatura sai em branco."
+            aoDesenhar={setAssinaturaRascunho}
+          />
+        </CartaoEquip>
+      </section>
+
+      {/* Rodapé da folha impressa: assinatura (se desenhada) + data/responsável */}
+      <div className="hidden print:block">
+        <div className="mt-6 flex justify-end">
+          <ImagemAssinaturaImpressa
+            registro={{ assinatura_risco: assinaturaRascunho }}
+            rotulo="Assinatura do responsável (risco — não registrada)"
+            legenda={`Assinado na emissão em ${dataBR(hoje)}`}
+          />
+        </div>
+        <div className="mt-4 flex items-end justify-between gap-6 text-[11px] text-slate-600">
+          <p>
+            Emitido em {dataBR(hoje)} · Período de {dataBR(de)} a {dataBR(ate)}
+          </p>
+          <p>Responsável: ____________________________________</p>
+        </div>
+      </div>
     </div>
   )
 }
