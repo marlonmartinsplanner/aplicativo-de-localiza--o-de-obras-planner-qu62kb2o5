@@ -34,6 +34,7 @@ export interface TurmaTreinamento {
   concluida: boolean
   /** Assinatura manuscrita ("risco") — PNG data URL no próprio registro (mig 0040). */
   assinatura_risco?: string
+  criado_por?: string
   expand?: { obra?: { id: string; nome: string }; treinamento?: { id: string; nome: string } }
 }
 

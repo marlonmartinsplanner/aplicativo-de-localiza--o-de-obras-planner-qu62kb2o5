@@ -35,6 +35,12 @@ import type { ColaboradorSst } from '@/types/seguranca'
 import { CartaoEquip, Rotulo, inputCls, Carregando, Vazio } from './uiSst'
 import { CabecalhoSst } from './CabecalhoSst'
 import { AssinaturaSst } from './AssinaturaSst'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { useAuth } from '@/contexts/AuthContext'
+import type { Usuario } from '@/types'
+import { podeGravar, ehMaster } from '@/lib/alcadas'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 
 /** Validade de reciclagem: fim da turma + periodicidade (meses). 0 = sem reciclagem. */
 export function validadeDaTurma(t: TurmaTreinamento, periodicidadeMeses: number): string {
@@ -86,6 +92,19 @@ export default function AbaTreinamentos() {
 
   // certificado
   const [certTurma, setCertTurma] = useState<TurmaTreinamento | null>(null)
+
+  // Alçada de assinatura (mesmo gate das outras abas SST): criador do registro,
+  // papel Segurança/RH ou masters Marlon/Carla; assinatura gravada é leitura para todos.
+  const { usuario } = useAuth() as { usuario?: (Usuario & { papel?: string }) | null }
+  const { nivel } = useAlcadas()
+  const podeSalvarAba = podeGravar(nivel('Segurança'))
+  const podeEditarRegistro = (criadoPor?: string) => {
+    if (!usuario || !podeSalvarAba) return false
+    if (ehMaster(usuario.email)) return true
+    if (usuario.papel === 'Segurança' || usuario.papel === 'RH') return true
+    const eu = usuario.name || ''
+    return !!criadoPor && (criadoPor === eu || criadoPor === usuario.email)
+  }
 
   async function carregar() {
     setCarregando(true)
@@ -248,6 +267,8 @@ export default function AbaTreinamentos() {
     () => (obraFiltro ? turmas.filter((t) => String(t.obra) === obraFiltro) : turmas),
     [turmas, obraFiltro],
   )
+  // Turma aberta no formulário (para assinatura e alçada do registro)
+  const turmaEditada = editTurmaId ? turmas.find((t) => t.id === editTurmaId) || null : null
 
   if (carregando) return <Carregando />
 
@@ -669,6 +690,29 @@ export default function AbaTreinamentos() {
                 )}
               </div>
             </div>
+
+            {turmaEditada && (
+              <AssinaturaRisco
+                colecao="sst_fase3_turmas"
+                fichaId={turmaEditada.id}
+                papel="Responsável pela turma"
+                assinatura={turmaEditada.assinatura_risco || ''}
+                podeAssinar={podeEditarRegistro(turmaEditada.criado_por)}
+                avisoSemAlcada="Sem alçada de edição nesta turma: você pode consultar a assinatura, mas não assinar."
+                aoAssinar={(dataUrl) => {
+                  // A gravação em si é update de campo único (salvarAssinatura);
+                  // aqui só atualiza o estado local (lista otimista + certificado aberto).
+                  setTurmas((xs) =>
+                    xs.map((x) =>
+                      x.id === turmaEditada.id ? { ...x, assinatura_risco: dataUrl } : x,
+                    ),
+                  )
+                  setCertTurma((c) =>
+                    c && c.id === turmaEditada.id ? { ...c, assinatura_risco: dataUrl } : c,
+                  )
+                }}
+              />
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDlgTurma(false)}>
@@ -715,7 +759,39 @@ function CertificadoPdf({ turma, treins }: { turma: TurmaTreinamento; treins: Tr
   }
 
   return (
-    <div>
+    <div id="cert-folha">
+      {/* CSS de impressão do certificado: só a folha sai na página, com fundo
+          branco e texto escuro (mesma técnica da APR/OS). */}
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          #cert-folha, #cert-folha * { visibility: visible; }
+          #cert-folha {
+            position: absolute;
+            inset: 0 auto auto 0;
+            width: 100%;
+            margin: 0;
+            padding: 8mm;
+            background: #fff !important;
+            color: #0f172a !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          [data-slot="dialog-content"], [role="dialog"] {
+            background: transparent !important;
+            border: 0 !important;
+            box-shadow: none !important;
+            overflow: visible !important;
+            max-height: none !important;
+            max-width: none !important;
+            inset: auto !important;
+            position: static !important;
+            transform: none !important;
+          }
+          body { background: #fff !important; }
+          nav, aside { display: none !important; }
+        }
+      `}</style>
       <CabecalhoSst
         codigo="FOR-SST-06"
         revisao="rev.00"
@@ -780,6 +856,11 @@ function CertificadoPdf({ turma, treins }: { turma: TurmaTreinamento; treins: Tr
             </div>
           </div>
         </div>
+        <ImagemAssinaturaImpressa
+          registro={turma}
+          rotulo="Assinatura (risco)"
+          legenda="Responsável pelo registro da turma — Planner Engenharia"
+        />
         <p className="text-right text-[10px] text-slate-400">
           Verificação de autenticidade: {dataHoraBR(new Date().toISOString())}
         </p>

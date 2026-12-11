@@ -36,6 +36,9 @@ import type { Usuario } from '@/types'
 import { podeGravar, ehMaster } from '@/lib/alcadas'
 import { urlsFotosOcorrencia, fotosOcorrencia } from '@/services/seguranca3'
 import { CartaoEquip, Rotulo, inputCls, Carregando, Vazio } from './uiSst'
+import { CabecalhoSst } from './CabecalhoSst'
+import { AssinaturaRisco } from '@/components/AssinaturaRisco'
+import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 
 /** Fotos já gravadas (URL do PocketBase) e novas escolhidas no formulário. */
 type FotoExistente = { nome: string; url: string }
@@ -157,6 +160,8 @@ export default function AbaOcorrencias() {
   const [fFotosSalvas, setFFotosSalvas] = useState<FotoExistente[]>([])
   const [fFotosNovas, setFFotosNovas] = useState<FotoNova[]>([])
   const fotoInput = useRef<HTMLInputElement>(null)
+  // Ocorrência aberta no formulário (para assinatura e alçada do registro)
+  const ocEditada = editId ? ocorrencias.find((o) => o.id === editId) || null : null
 
   // Alçada: gravar exige EDITAR/MODIFICAR na aba Segurança; alterar/excluir um
   // registro só pelo criador, superior do setor (papel Segurança/RH) ou master.
@@ -937,6 +942,29 @@ export default function AbaOcorrencias() {
                 </div>
               )}
             </div>
+
+            {/* Assinatura a risco — gravação é update de campo único
+                (salvarAssinatura, só assinatura_risco), não passa pelo FormData
+                das fotos. Fluxo de fotos permanece intocado. */}
+            {ocEditada && (
+              <AssinaturaRisco
+                colecao="sst_fase3_ocorrencias"
+                fichaId={ocEditada.id}
+                papel="Responsável pela investigação"
+                assinatura={ocEditada.assinatura_risco || ''}
+                podeAssinar={podeEditarRegistro(ocEditada.criado_por)}
+                avisoSemAlcada="Sem alçada de edição nesta ocorrência: você pode consultar a assinatura, mas não assinar."
+                aoAssinar={(dataUrl) => {
+                  // A gravação em si é update de campo único (salvarAssinatura);
+                  // aqui só atualiza o estado local (lista otimista + folha).
+                  setOcorrencias((xs) =>
+                    xs.map((x) =>
+                      x.id === ocEditada.id ? { ...x, assinatura_risco: dataUrl } : x,
+                    ),
+                  )
+                }}
+              />
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDlg(false)}>
@@ -946,6 +974,105 @@ export default function AbaOcorrencias() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Folha de impressão da ocorrência — fora do diálogo (padrão folha-apr)
+          para não sofrer corte de overflow/max-width do modal. Assinatura a risco
+          sai impressa quando gravada; todos podem ver/imprimir. */}
+      {ocImpressa && (
+        <div
+          id="impressao-oc-sst"
+          className="hidden print:block"
+          role="figure"
+          aria-label="Impressão da ocorrência"
+        >
+          <CabecalhoSst
+            codigo="FOR-SST-07"
+            revisao="rev.00"
+            titulo="Registro de Ocorrência — Investigação (5 porquês)"
+            subtitulo="Quase-acidente, incidente, acidente (com/sem afastamento) e doença ocupacional"
+          />
+          <div className="mt-3 space-y-1 text-[13px] text-slate-900">
+            <p className="font-semibold">
+              {rotuloTipo(ocImpressa.tipo)}
+              {ocImpressa.local ? ` · ${ocImpressa.local}` : ''}
+            </p>
+            <p>
+              {typeof ocImpressa.obra === 'object' ? ocImpressa.obra?.nome || '—' : '—'} ·{' '}
+              {dataHoraBR(ocImpressa.dataHora)}
+            </p>
+            <p className="whitespace-pre-line">Descrição do fato: {ocImpressa.descricao || '—'}</p>
+            {(ocImpressa.parteCorpo || ocImpressa.agenteCausador) && (
+              <p>
+                Parte do corpo: {ocImpressa.parteCorpo || '—'} · Agente causador:{' '}
+                {ocImpressa.agenteCausador || '—'}
+              </p>
+            )}
+            {ocImpressa.diasPerdidos != null && <p>Dias perdidos: {ocImpressa.diasPerdidos}</p>}
+            {ocImpressa.envolvidos && (
+              <p>
+                Envolvidos:{' '}
+                {ocImpressa.envolvidos
+                  .split(',')
+                  .map((id) => id.trim())
+                  .filter(Boolean)
+                  .map((id) => colabs.find((c) => c.id === id)?.nome || id)
+                  .join(', ')}
+              </p>
+            )}
+            {ocImpressa.testemunhas && <p>Testemunhas: {ocImpressa.testemunhas}</p>}
+            {porquesDe(ocImpressa).length > 0 && (
+              <div>
+                <p className="font-semibold">Investigação — 5 porquês</p>
+                <ol className="ml-4 list-decimal">
+                  {porquesDe(ocImpressa).map((p, i) => (
+                    <li key={i}>{p}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
+            {urlsFotosOcorrencia(ocImpressa).length > 0 && (
+              <div>
+                <p className="font-semibold">Fotos</p>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {urlsFotosOcorrencia(ocImpressa).map((u, i) => (
+                    <img
+                      key={i}
+                      src={u}
+                      alt={`Foto ${i + 1} da ocorrência`}
+                      width={90}
+                      height={90}
+                      className="h-[22mm] w-[22mm] rounded border border-slate-300 object-cover"
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            <ImagemAssinaturaImpressa
+              registro={ocImpressa}
+              rotulo="Assinatura do responsável pela investigação (risco)"
+            />
+          </div>
+        </div>
+      )}
+
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          #impressao-oc-sst, #impressao-oc-sst * { visibility: visible; }
+          #impressao-oc-sst {
+            position: absolute;
+            inset: 0 auto auto 0;
+            width: 100%;
+            margin: 0;
+            padding: 8mm;
+            background: #fff !important;
+            color: #0f172a !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          body { background: #fff !important; }
+        }
+      `}</style>
     </div>
   )
 }
