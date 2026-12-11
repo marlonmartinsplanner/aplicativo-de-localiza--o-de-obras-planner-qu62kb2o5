@@ -133,6 +133,8 @@ export interface DdsSst {
   cancelado: boolean
   cancelamento_justificativa: string
   substitui: string
+  /** Assinatura manuscrita ("risco") — PNG em data URL (mig 0040). */
+  assinatura_risco?: string
   criado_por: string
   expand?: {
     obra?: { id: string; nome: string }

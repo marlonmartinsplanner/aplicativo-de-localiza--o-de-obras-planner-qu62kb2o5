@@ -242,6 +242,8 @@ export interface OrdemServico {
   orcamento_status: 'Pendente' | 'Aprovado' | 'Reprovado' | ''
   orcamento_aprovado_por: string
   fotos: string[]
+  /** Assinatura manuscrita ("risco") — PNG em data URL (mig 0040). */
+  assinatura_risco?: string
 }
 
 export interface ContratoLocacao {
@@ -279,6 +281,8 @@ export interface ContratoLocacao {
   devolucao_por: string
   devolucao_data: string
   criado_por: string
+  /** Assinatura manuscrita ("risco") — PNG em data URL (mig 0040). */
+  assinatura_risco?: string
 }
 
 /** Checklist individual de um ativo (coleção equip_checklists_ativo). */
@@ -386,6 +390,8 @@ export interface MedicaoEquip {
   criado_por: string
   valor_faturado?: number | null
   justificativa_divergencia?: string
+  /** Assinatura manuscrita ("risco") — PNG em data URL (mig 0040). */
+  assinatura_risco?: string
 }
 
 // Classes — descrição de comportamento (UI)

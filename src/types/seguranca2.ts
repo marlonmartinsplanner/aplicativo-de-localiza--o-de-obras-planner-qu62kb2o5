@@ -76,6 +76,8 @@ export interface Apr {
   cancelada: boolean
   cancelamento_justificativa: string
   criado_por: string
+  /** Assinatura manuscrita ("risco") — PNG em data URL (mig 0040). */
+  assinatura_risco?: string
   created: string
   updated: string
   os_vinculada: string | { id: string; codigo: string }
@@ -146,6 +148,8 @@ export interface OsOperacional {
   assinatura_encerramento: string
   motivo_suspensao: string
   criado_por: string
+  /** Assinatura manuscrita ("risco") — PNG em data URL (mig 0040). */
+  assinatura_risco?: string
   created: string
   updated: string
   apr: string | Apr
