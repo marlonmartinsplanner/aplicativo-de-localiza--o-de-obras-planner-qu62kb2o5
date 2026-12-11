@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, Navigate } from 'react-router-dom'
+import { ClientResponseError } from 'pocketbase'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -78,8 +79,11 @@ export default function Login() {
       navigate('/mapa')
     } catch (err: unknown) {
       console.error('Falha de login:', err)
-      const mensagem =
-        err instanceof Error
+      const ehCredenciaisInvalidas =
+        err instanceof ClientResponseError && (err.status === 400 || err.status === 401)
+      const mensagem = ehCredenciaisInvalidas
+        ? 'E-mail ou senha incorretos. Verifique suas credenciais.'
+        : err instanceof Error
           ? err.message
           : 'E-mail ou senha incorretos. Verifique suas credenciais.'
       setErroLogin(mensagem)
