@@ -162,6 +162,9 @@ export default function AbaOcorrencias() {
   const fotoInput = useRef<HTMLInputElement>(null)
   // Ocorrência aberta no formulário (para assinatura e alçada do registro)
   const ocEditada = editId ? ocorrencias.find((o) => o.id === editId) || null : null
+  // Ocorrência alvo da folha de impressão (padrão idBoletimAtivo de AbaMedicao)
+  const [idOcImpressa, setIdOcImpressa] = useState<string | null>(null)
+  const ocImpressa = ocorrencias.find((o) => o.id === idOcImpressa) || null
 
   // Alçada: gravar exige EDITAR/MODIFICAR na aba Segurança; alterar/excluir um
   // registro só pelo criador, superior do setor (papel Segurança/RH) ou master.
@@ -559,6 +562,11 @@ export default function AbaOcorrencias() {
                         Alteração só pelo criador, Segurança/RH ou master
                       </span>
                     )}
+                    <div className="print:hidden">
+                      <Button size="sm" variant="outline" onClick={() => setIdOcImpressa(o.id)}>
+                        Imprimir
+                      </Button>
+                    </div>
                   </div>
                 </div>
               )
