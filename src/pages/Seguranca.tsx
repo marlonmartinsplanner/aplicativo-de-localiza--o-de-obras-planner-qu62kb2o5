@@ -19,6 +19,7 @@ import AbaCipa from '@/components/seguranca/AbaCipa'
 import AbaDocumentos from '@/components/seguranca/AbaDocumentos'
 import AbaPainelSst from '@/components/seguranca/AbaPainelSst'
 import AbaIndicadores from '@/components/seguranca/AbaIndicadores'
+import AbaDashboard from '@/components/seguranca/AbaDashboard'
 import AbaParametrosNormativos from '@/components/seguranca/AbaParametrosNormativos'
 
 const ABAS = [
@@ -38,6 +39,7 @@ const ABAS = [
   { id: 'documentos', rotulo: 'Documentos', componente: AbaDocumentos },
   { id: 'painel', rotulo: 'Painel', componente: AbaPainelSst },
   { id: 'indicadores', rotulo: 'Indicadores', componente: AbaIndicadores },
+  { id: 'dashboard', rotulo: 'Dashboard', componente: AbaDashboard },
   { id: 'parametros', rotulo: 'Parâmetros', componente: AbaParametrosNormativos },
 ] as const
 
