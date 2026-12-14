@@ -51,6 +51,8 @@ import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 import DialogMetasSst from './DialogMetasSst'
 import { listarMetasSst, metaAplicavel, type MetaSst } from '@/services/metasSst'
+import SecaoComparativoMetas from './ComparativoMetasObras'
+import type { DadosComparativo } from '@/services/comparativoMetasSst'
 
 const MESES = [
   'Janeiro',
@@ -346,6 +348,23 @@ export default function AbaDashboard() {
       participantes,
     }
   }, [ocorrencias, atestados, efetivo, dds, inspecoes, turmas, noPeriodo, naObra])
+
+  // ---------- Comparativo de metas entre obras (mesmas fontes, sem obraId) ----------
+  const dadosComparativo: DadosComparativo = useMemo(
+    () => ({
+      ano,
+      mes,
+      obras,
+      ocorrencias,
+      atestados,
+      efetivo,
+      dds,
+      inspecoes,
+      turmas,
+      metas,
+    }),
+    [ano, mes, obras, ocorrencias, atestados, efetivo, dds, inspecoes, turmas, metas],
+  )
 
   // ---------- Gráfico 1: evolução mensal do ano (ocorrências × dias perdidos) ----------
   const evolucao = useMemo(() => {
@@ -807,6 +826,9 @@ export default function AbaDashboard() {
         Dias perdidos usam o campo das ocorrências como fonte primária; atestados de afastamento só
         entram quando nenhuma ocorrência do período tem o campo preenchido.
       </p>
+
+      {/* ---------------- Comparativo de metas entre obras ---------------- */}
+      <SecaoComparativoMetas dados={dadosComparativo} podeAssinar={podeAssinarImpressao} />
 
       {/* Assinatura no ato da impressão (EFÊMERA — nada vai para o banco). */}
       <section aria-label="Assinatura do relatório" className="print:hidden">
