@@ -80,10 +80,30 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
 
   // ----- Gráfico de evolução do KPI escolhido (mesmas fontes dos cartões) -----
   const [kpiGrafico, setKpiGrafico] = useState<ChaveKpi>('tf')
-  const serieGrafico = useMemo(() => evolucaoKpiComparativo(dados, kpiGrafico), [dados, kpiGrafico])
+  // Escopo do gráfico: 'todas' (agregado, comportamento original) ou id de obra.
+  const [obraGrafico, setObraGrafico] = useState('todas')
+  const serieGrafico = useMemo(
+    () => evolucaoKpiComparativo(dados, kpiGrafico, obraGrafico),
+    [dados, kpiGrafico, obraGrafico],
+  )
   const kpiAtual = KPIS_COMPARATIVO.find((k) => k.chave === kpiGrafico) || KPIS_COMPARATIVO[0]
+  const obrasGrafico = useMemo(
+    () => [...dados.obras].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    [dados.obras],
+  )
+  const obraEscolhida =
+    obraGrafico === 'todas' ? null : obrasGrafico.find((o) => o.id === obraGrafico)
+  const nomeObraGrafico = obraEscolhida?.nome || 'Obra'
   const pontosComMeta = serieGrafico.some((p) => p.meta != null)
   const temRealizado = serieGrafico.some((p) => p.realizado != null)
+  /** Aviso quando o gráfico escolhido não tem meta no ano (com obra própria
+   *  ou sem, a regra metaAplicável já decidiu a linha de referência). */
+  const avisoSemMetaGrafico = pontosComMeta
+    ? ''
+    : obraEscolhida
+      ? `${nomeObraGrafico} sem meta em ${dados.ano}: o gráfico mostra apenas o realizado.`
+      : `Sem meta cadastrada para ${dados.ano}: o gráfico mostra apenas o realizado.`
+  const escopoGrafico = obraEscolhida ? `obra ${nomeObraGrafico}` : 'todas as obras do filtro'
   /** recharts não desenha null; para a linha “Realizado” existir sempre, o
    *  ponto sem valor vira ausente (conectNullType mantém o traço contínuo). */
   const pontos: (PontoEvolucao & { realizadoNum: number | null })[] = serieGrafico.map((p) => ({
@@ -160,6 +180,22 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
       {/* ----- Evolução mensal do KPI (gráfico de linhas) ----- */}
       <div className="mt-3 print:hidden">
         <div className="mb-2 flex flex-wrap items-center gap-2">
+          <label htmlFor="obra-evolucao" className="text-sm font-medium text-slate-700">
+            Obra do gráfico
+          </label>
+          <select
+            id="obra-evolucao"
+            value={obraGrafico}
+            onChange={(e) => setObraGrafico(e.target.value)}
+            className="min-h-11 rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900"
+          >
+            <option value="todas">Todas as obras (agregado)</option>
+            {obrasGrafico.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.nome}
+              </option>
+            ))}
+          </select>
           <label htmlFor="kpi-evolucao" className="text-sm font-medium text-slate-700">
             KPI do gráfico de evolução
           </label>
@@ -178,16 +214,18 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
         </div>
         <div
           role="img"
-          aria-label={`Gráfico de linhas: evolução de ${kpiAtual.titulo} mês a mês em ${dados.ano}`}
+          aria-label={`Gráfico de linhas: evolução de ${kpiAtual.titulo} mês a mês em ${dados.ano} (${escopoGrafico})`}
           className="h-64 w-full"
         >
-          {!temRealizado && linhas.length > 0 ? (
-            <p className="flex h-full items-center justify-center text-sm text-slate-500">
-              Nenhum dado de {kpiAtual.titulo.toLowerCase()} no período filtrado.
-            </p>
-          ) : linhas.length === 0 ? (
+          {linhas.length === 0 ? (
             <p className="flex h-full items-center justify-center text-sm text-slate-500">
               Nenhuma obra cadastrada.
+            </p>
+          ) : !temRealizado ? (
+            <p className="flex h-full items-center justify-center text-sm text-slate-500">
+              {obraEscolhida
+                ? `Nenhum dado de ${kpiAtual.titulo.toLowerCase()} para ${nomeObraGrafico} no período filtrado.`
+                : `Nenhum dado de ${kpiAtual.titulo.toLowerCase()} no período filtrado.`}
             </p>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
@@ -236,15 +274,11 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
             </ResponsiveContainer>
           )}
         </div>
-        {!pontosComMeta && (
-          <p className="mt-1 text-[11px] text-amber-700">
-            Sem meta cadastrada para {dados.ano}: o gráfico mostra apenas o realizado.
-          </p>
-        )}
+        {!pontosComMeta && <p className="mt-1 text-[11px] text-amber-700">{avisoSemMetaGrafico}</p>}
         <p className="mt-1 text-[11px] text-slate-500">
           {dados.mes === 'todos'
-            ? `Cada ponto é o valor do mês no ano de ${dados.ano} (todas as obras do filtro).`
-            : `Cada ponto é o acumulado de janeiro até o mês, com corte em ${Number(dados.mes)}/${dados.ano} (todas as obras do filtro).`}
+            ? `Cada ponto é o valor do mês no ano de ${dados.ano} (${escopoGrafico}).`
+            : `Cada ponto é o acumulado de janeiro até o mês, com corte em ${Number(dados.mes)}/${dados.ano} (${escopoGrafico}).`}
           {kpiAtual.menorEhMelhor ? ' Menor é melhor.' : ' Maior é melhor.'}
         </p>
       </div>
@@ -407,12 +441,15 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
         />
         <p className="mt-2 text-[11px] text-slate-700">
           Emitido em {dataBR(hojeISO())} · Responsável: {responsavel} · Período: {rotuloPeriodo}
+          {obraEscolhida
+            ? ` · Gráfico de evolução: ${nomeObraGrafico}`
+            : ' · Gráfico de evolução: todas as obras (agregado)'}
         </p>
         {/* Gráfico de evolução na folha: recharts renderiza SVG e o CSS de
             isolamento só usa visibility (não display), então o SVG sai junto.
             Largura fixa para o ResponsiveContainer não medir 0 no papel. */}
         <h2 className="mt-3 text-[12px] font-bold uppercase tracking-wide text-slate-900">
-          Evolução de {kpiAtual.titulo} em {dados.ano}
+          Evolução de {kpiAtual.titulo} em {dados.ano} — {escopoGrafico}
         </h2>
         <div style={{ width: '700px', height: 200 }}>
           <ResponsiveContainer width="100%" height="100%">
@@ -460,11 +497,7 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
             </LineChart>
           </ResponsiveContainer>
         </div>
-        {!pontosComMeta && (
-          <p className="text-[8px] text-slate-500">
-            Sem meta cadastrada para {dados.ano}: o gráfico mostra apenas o realizado.
-          </p>
-        )}
+        {!pontosComMeta && <p className="text-[8px] text-slate-500">{avisoSemMetaGrafico}</p>}
         <table className="mt-2 w-full text-[11px] text-slate-900">
           <caption className="sr-only">Comparativo de metas entre obras</caption>
           <thead>

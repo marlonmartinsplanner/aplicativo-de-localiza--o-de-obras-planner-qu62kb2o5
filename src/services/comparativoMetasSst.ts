@@ -177,7 +177,11 @@ const NOMES_MESES = [
  *  dashboard está filtrado por uma obra, senão a geral do ano) — a MESMA da
  *  tabela. Cada ponto é o valor DO MÊS; quem quiser a curva acumulada soma
  *  em evolucaoKpiComparativo (abaixo) conforme o filtro. */
-function serieMensalBruta(dados: DadosComparativo, kpi: ChaveKpi): PontoEvolucao[] {
+function serieMensalBruta(
+  dados: DadosComparativo,
+  kpi: ChaveKpi,
+  dentro: (r: { obra: unknown }) => boolean,
+): PontoEvolucao[] {
   return NOMES_MESES.map((nome, i) => {
     const mesStr = String(i + 1).padStart(2, '0')
     const prefixo = `${dados.ano}-${mesStr}`
@@ -186,7 +190,7 @@ function serieMensalBruta(dados: DadosComparativo, kpi: ChaveKpi): PontoEvolucao
       mes: mesStr,
       rotulo: nome.slice(0, 3).toLowerCase(),
       rotuloCompleto: `${nome}/${dados.ano}`,
-      realizado: realizadoKpi(dados, noMes, () => true, kpi),
+      realizado: realizadoKpi(dados, noMes, dentro, kpi),
       meta: null,
     }
   })
@@ -194,14 +198,22 @@ function serieMensalBruta(dados: DadosComparativo, kpi: ChaveKpi): PontoEvolucao
 
 /** Série para o gráfico de evolução do comparativo: jan–dez do ano filtrado.
  *  Ano completo → valor de CADA mês; mês específico → ACUMULADO de janeiro até
- *  o mês filtrado (corte no mês). Meta = a aplicável ao filtro, repetida em
- *  todos os pontos (linha de referência horizontal). */
-export function evolucaoKpiComparativo(dados: DadosComparativo, kpi: ChaveKpi): PontoEvolucao[] {
-  const serie = serieMensalBruta(dados, kpi)
+ *  o mês filtrado (corte no mês). `obraId` escolhe o escopo da série: uma obra
+ *  específica (realizado calculado SÓ com os dados dela; meta = metaAplicavel
+ *  da obra — a própria quando existe, senão a geral do ano, MESMA regra da
+ *  tabela) ou 'todas' (agregado de todas as obras do filtro, comportamento
+ *  original). Meta repetida em todos os pontos (linha de referência). */
+export function evolucaoKpiComparativo(
+  dados: DadosComparativo,
+  kpi: ChaveKpi,
+  obraId = 'todas',
+): PontoEvolucao[] {
+  const dentro = obraId === 'todas' ? () => true : (r: { obra: unknown }) => idObraDe(r) === obraId
+  const serie = serieMensalBruta(dados, kpi, dentro)
   const metaRegistro = metaAplicavel(
     dados.metas,
     Number(dados.ano),
-    dados.obraId === 'todas' ? '' : dados.obraId,
+    obraId === 'todas' ? (dados.obraId === 'todas' ? '' : dados.obraId) : obraId,
   )
   const bruto = metaRegistro ? metaRegistro[CAMPO_META[kpi]] : null
   const meta = bruto == null || Number(bruto) <= 0 ? null : Number(bruto)
@@ -217,7 +229,7 @@ export function evolucaoKpiComparativo(dados: DadosComparativo, kpi: ChaveKpi): 
     const prefixo = `${dados.ano}-${dados.mes}`
     const noAcumulado = (iso?: string | null) =>
       !!iso && iso >= `${dados.ano}-01` && iso.slice(0, prefixo.length) <= prefixo
-    const acumulado = realizadoKpi(dados, noAcumulado, () => true, kpi)
+    const acumulado = realizadoKpi(dados, noAcumulado, dentro, kpi)
     return serie.map((p) => ({
       ...p,
       realizado: p.mes <= dados.mes ? acumulado : null,
