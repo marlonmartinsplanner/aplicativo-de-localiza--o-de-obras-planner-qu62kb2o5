@@ -44,6 +44,7 @@ import {
 } from './uiSst'
 import { useAlcadas } from '@/contexts/AlcadasContext'
 import { useAuth } from '@/contexts/AuthContext'
+import type { Usuario } from '@/types'
 import { podeGravar, ehMaster } from '@/lib/alcadas'
 import { AssinaturaRascunho } from '@/components/AssinaturaRascunho'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
@@ -194,11 +195,14 @@ function Kpi({
 
 export default function AbaDashboard() {
   const { nivel } = useAlcadas()
-  const { usuario } = useAuth()
+  // usuario.papel ('gerente') não existe no tipo Usuario do app — cast no
+  // padrão de AbaDds/AbaOcorrencias até o tipo expor o papel.
+  const { usuario } = useAuth() as { usuario?: (Usuario & { papel?: string }) | null }
   const podeAssinarImpressao = podeGravar(nivel('Segurança'))
-  // Metas: visíveis para todos (leitura), editáveis apenas para masters (Marlon/Carla)
-  // ou papel gerente — mesma regra da coleção sst_metas.
-  const podeEditarMetas = ehMaster(usuario?.email)
+  // Metas: visíveis para todos (leitura); salvar exige papel "gerente" do
+  // usuário (masters Marlon/Carla já são gerentes — mig 0034) — mesma regra
+  // da coleção sst_metas (mig 0041).
+  const podeEditarMetas = !!usuario && (ehMaster(usuario.email) || usuario.papel === 'gerente')
   const [assinaturaRascunho, setAssinaturaRascunho] = useState('')
   const [carregando, setCarregando] = useState(true)
   const [mes, setMes] = useState<string>(String(new Date().getMonth() + 1).padStart(2, '0'))
