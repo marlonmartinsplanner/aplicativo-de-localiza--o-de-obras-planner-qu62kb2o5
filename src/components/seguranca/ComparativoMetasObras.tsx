@@ -7,7 +7,7 @@
  *  folhas do app, com logo Planner e assinatura a risco EFÊMERA
  *  (AssinaturaRascunho — nada é gravado). */
 import { useMemo, useState } from 'react'
-import { Printer, Sheet } from 'lucide-react'
+import { FileDown, Printer, Sheet } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import type { MetaSst } from '@/services/metasSst'
 import {
@@ -84,16 +84,38 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
 
   /** Exporta para .xlsx os MESMOS valores exibidos na tabela acima. Sem nenhuma
    *  meta no ano, avisa com toast em vez de baixar arquivo vazio. */
+  const semMetaAviso = () => {
+    toast({
+      title: 'Nada para exportar',
+      description: `Nenhuma meta cadastrada para ${dados.ano}: use o botão “Metas” para cadastrar antes de exportar.`,
+      variant: 'destructive',
+    })
+  }
+
   const exportar = () => {
     if (!temAlgumaMeta || linhas.length === 0) {
-      toast({
-        title: 'Nada para exportar',
-        description: `Nenhuma meta cadastrada para ${dados.ano}: use o botão “Metas” para cadastrar antes de exportar.`,
-        variant: 'destructive',
-      })
+      semMetaAviso()
       return
     }
     exportarComparativoExcel(linhas, dados.ano, dados.mes)
+  }
+
+  /** Exporta em PDF reusando a MESMA folha de impressão do comparativo
+   *  (#impressao-comparativo-metas): coloca a classe de isolamento no body,
+   *  abre o diálogo de impressão do navegador (aí o usuário escolhe
+   *  "Salvar como PDF") e limpa no afterprint. Mesmo gate e mesmo aviso de
+   *  "Nada para exportar" do Excel. */
+  const exportarPdf = () => {
+    if (!temAlgumaMeta || linhas.length === 0) {
+      semMetaAviso()
+      return
+    }
+    toast({
+      title: 'Escolha "Salvar como PDF"',
+      description:
+        'No diálogo de impressão do navegador, selecione "Salvar como PDF" como destino para gerar o arquivo.',
+    })
+    imprimirComparativo()
   }
 
   return (
@@ -234,6 +256,14 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
           >
             <Sheet size={16} aria-hidden="true" />
             Exportar Excel
+          </button>
+          <button
+            type="button"
+            onClick={exportarPdf}
+            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-400 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-sky-600"
+          >
+            <FileDown size={16} aria-hidden="true" />
+            Exportar PDF
           </button>
           <button
             type="button"
