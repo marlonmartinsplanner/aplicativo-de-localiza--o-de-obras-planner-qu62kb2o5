@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T22:00:37.615Z",
+  "generatedAt": "2026-12-14T09:52:07.027Z",
   "collections": [
     {
       "name": "users",
@@ -8602,6 +8602,99 @@
       "indexes": [
         "CREATE INDEX `idx_audlog_email` ON `auditoria_logins` (email)",
         "CREATE INDEX `idx_audlog_created` ON `auditoria_logins` (created)"
+      ]
+    },
+    {
+      "name": "sst_metas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\"",
+        "update": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\"",
+        "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""
+      },
+      "fields": [
+        {
+          "name": "ano",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "meta_tf",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "meta_tg",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "meta_ocorrencias",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "meta_dias_perdidos",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "meta_inspecoes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "meta_dds",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "meta_treinamentos",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_sst_metas_ano ON sst_metas (ano)",
+        "CREATE INDEX idx_sst_metas_obra ON sst_metas (obra)"
       ]
     }
   ]

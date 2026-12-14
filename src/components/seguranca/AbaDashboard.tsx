@@ -43,10 +43,13 @@ import {
   AMBAR_SST,
 } from './uiSst'
 import { useAlcadas } from '@/contexts/AlcadasContext'
-import { podeGravar } from '@/lib/alcadas'
+import { useAuth } from '@/contexts/AuthContext'
+import { podeGravar, ehMaster } from '@/lib/alcadas'
 import { AssinaturaRascunho } from '@/components/AssinaturaRascunho'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
+import DialogMetasSst from './DialogMetasSst'
+import { listarMetasSst, metaAplicavel, type MetaSst } from '@/services/metasSst'
 
 const MESES = [
   'Janeiro',
@@ -70,6 +73,42 @@ function idObra(r: { obra: unknown }): string {
   return (r.obra as string) || ''
 }
 
+/** Status do KPI contra a meta. Menor é melhor (TF, TG, ocorrências, dias perdidos):
+ *  verde se realizado ≤ meta, amarelo até 20% acima, vermelho acima disso.
+ *  Maior é melhor (inspeções, DDS, treinamentos): verde se realizado ≥ meta,
+ *  amarelo até 20% abaixo, vermelho abaixo. */
+type StatusMeta = 'ok' | 'atencao' | 'critico'
+
+function statusMeta(realizado: number, meta: number, menorEhMelhor: boolean): StatusMeta {
+  if (meta <= 0) return realizado <= 0 ? 'ok' : 'critico'
+  const desvio = ((realizado - meta) / meta) * 100
+  if (menorEhMelhor) {
+    if (realizado <= meta) return 'ok'
+    return desvio <= 20 ? 'atencao' : 'critico'
+  }
+  if (realizado >= meta) return 'ok'
+  return desvio >= -20 ? 'atencao' : 'critico'
+}
+
+const COR_STATUS: Record<StatusMeta, string> = {
+  ok: VERDE_SST,
+  atencao: AMBAR_SST,
+  critico: VERMELHO_SST,
+}
+
+const ROTULO_STATUS: Record<StatusMeta, string> = {
+  ok: 'Na meta',
+  atencao: 'Atenção (até 20% fora)',
+  critico: 'Fora da meta',
+}
+
+/** Rótulos curtos para a coluna Status da folha impressa. */
+const ROTULO_FOLHA_STATUS: Record<StatusMeta, string> = {
+  ok: '✔ Na meta',
+  atencao: '⚠ Atenção',
+  critico: '✖ Fora da meta',
+}
+
 const tooltipCls = {
   contentStyle: {
     background: '#0f172a',
@@ -85,29 +124,81 @@ const tooltipCls = {
 function Kpi({
   titulo,
   valor,
+  realizado,
   formula,
   cor,
+  meta,
+  status,
+  menorEhMelhor,
+  anoMeta,
 }: {
   titulo: string
   valor: string
+  realizado: number
   formula: string
   cor?: string
+  meta?: number | null
+  status?: StatusMeta
+  menorEhMelhor?: boolean
+  anoMeta?: string
 }) {
+  const temMeta = meta != null && meta > 0
+  const corStatus = status ? COR_STATUS[status] : null
+  const pct = temMeta && meta! > 0 ? Math.max(2, Math.min(100, (realizado / meta!) * 100)) : null
   return (
     <div
       className="rounded-xl border border-slate-200 p-3 shadow-sm"
       style={cor ? { backgroundColor: cor, color: '#fff' } : { backgroundColor: '#fff' }}
     >
-      <p className="text-xs font-medium uppercase tracking-wide opacity-80">{titulo}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-medium uppercase tracking-wide opacity-80">{titulo}</p>
+        {status && (
+          <span
+            className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white print:border print:border-slate-400 print:bg-white print:text-slate-900"
+            style={{ backgroundColor: corStatus! }}
+            title={ROTULO_STATUS[status]}
+          >
+            {ROTULO_STATUS[status]}
+          </span>
+        )}
+      </div>
       <p className="mt-1 text-2xl font-bold leading-tight">{valor}</p>
+      {temMeta && (
+        <p className="text-[11px] font-semibold opacity-95">
+          Meta {anoMeta}: {numeroBR(meta!, meta! % 1 !== 0 ? 2 : 0)}
+        </p>
+      )}
+      {temMeta && pct != null && (
+        <div
+          className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-black/15"
+          role="img"
+          aria-label={`Realizado ${valor} contra meta de ${numeroBR(meta!, 2)} — ${
+            status ? ROTULO_STATUS[status] : 'sem status'
+          }`}
+        >
+          <div
+            className="h-full rounded-full"
+            style={{ width: `${pct}%`, backgroundColor: corStatus || '#fff' }}
+          />
+        </div>
+      )}
       <p className="mt-1 text-[11px] leading-snug opacity-80">{formula}</p>
+      {temMeta && (
+        <p className="text-[10px] opacity-70">
+          {menorEhMelhor ? 'Menor é melhor' : 'Maior é melhor'} contra a meta
+        </p>
+      )}
     </div>
   )
 }
 
 export default function AbaDashboard() {
   const { nivel } = useAlcadas()
+  const { usuario } = useAuth()
   const podeAssinarImpressao = podeGravar(nivel('Segurança'))
+  // Metas: visíveis para todos (leitura), editáveis apenas para masters (Marlon/Carla)
+  // ou papel gerente — mesma regra da coleção sst_metas.
+  const podeEditarMetas = ehMaster(usuario?.email)
   const [assinaturaRascunho, setAssinaturaRascunho] = useState('')
   const [carregando, setCarregando] = useState(true)
   const [mes, setMes] = useState<string>(String(new Date().getMonth() + 1).padStart(2, '0'))
@@ -120,6 +211,17 @@ export default function AbaDashboard() {
   const [dds, setDds] = useState<DdsSst[]>([])
   const [inspecoes, setInspecoes] = useState<InspecaoCanteiro[]>([])
   const [turmas, setTurmas] = useState<TurmaTreinamento[]>([])
+  const [metas, setMetas] = useState<MetaSst[]>([])
+  const [dialogoMetas, setDialogoMetas] = useState(false)
+
+  const carregarMetas = async () => {
+    try {
+      const lista = await listarMetasSst(new Date().getFullYear())
+      setMetas(lista)
+    } catch {
+      setMetas([]) // sem metas cadastradas (ou sem acesso) — cartões ficam como estão
+    }
+  }
 
   useEffect(() => {
     void (async () => {
@@ -141,6 +243,7 @@ export default function AbaDashboard() {
         setDds(dd)
         setInspecoes(ins)
         setTurmas(tu)
+        await carregarMetas()
       } catch (e) {
         toast({
           title: 'Erro ao carregar o dashboard',
@@ -293,25 +396,49 @@ export default function AbaDashboard() {
   const rotuloPeriodo = mes === 'todos' ? `Ano ${ano}` : `${MESES[Number(mes) - 1]}/${ano}`
   const nomeObraFiltro =
     obraId === 'todas' ? 'Todas as obras' : obras.find((o) => o.id === obraId)?.nome || '—'
+
+  // ---------- Metas aplicáveis ao filtro (obra específica senão geral do ano) ----------
+  const metaAplic = metaAplicavel(metas, Number(ano), obraId === 'todas' ? '' : obraId)
+  const statusDe = (realizado: number | null, meta: number | null, menorEhMelhor: boolean) =>
+    meta == null || meta <= 0 || realizado == null
+      ? undefined
+      : statusMeta(realizado, meta, menorEhMelhor)
   const totalAcoes = reativoProativo[0].valor + reativoProativo[1].valor
   const pctReativo = totalAcoes > 0 ? Math.round((reativoProativo[0].valor / totalAcoes) * 100) : 0
 
-  // Dados da folha impressa (mesmos números da tela)
-  const kpisFolha = [
-    { titulo: 'Ocorrências no período', valor: String(agg.totalOcorrencias) },
-    { titulo: 'Acidentes c/ afastamento', valor: String(agg.acidentesAfast) },
-    { titulo: 'Dias perdidos', valor: `${agg.diasPerdidos} (fonte: ${agg.fonteDias})` },
-    { titulo: 'Homem-hora (h.h)', valor: numeroBR(agg.homemHora, 0) },
+  // Dados da folha impressa (mesmos números da tela), com coluna de meta
+  const fmtNum = (n: number): string => numeroBR(n, n % 1 !== 0 ? 2 : 0)
+  const linhaMeta = (
+    titulo: string,
+    realizado: number,
+    meta: number | null | undefined,
+    menorEhMelhor: boolean,
+    sufixo = '',
+  ): { titulo: string; valor: string; meta: string; status?: StatusMeta } => {
+    const m = meta == null || meta <= 0 ? null : meta
+    return {
+      titulo,
+      valor: `${realizado}${sufixo}`,
+      meta: m == null ? '—' : fmtNum(m),
+      status: m == null ? undefined : statusMeta(realizado, m, menorEhMelhor),
+    }
+  }
+  const kpisFolha: { titulo: string; valor: string; meta: string; status?: StatusMeta }[] = [
+    linhaMeta('Ocorrências no período', agg.totalOcorrencias, metaAplic?.meta_ocorrencias, true),
+    { titulo: 'Acidentes c/ afastamento', valor: String(agg.acidentesAfast), meta: '—' },
     {
-      titulo: 'Taxa de Frequência (TF)',
-      valor: agg.tf === null ? '—' : numeroBR(agg.tf, 2),
+      titulo: 'Dias perdidos',
+      valor: `${agg.diasPerdidos} (fonte: ${agg.fonteDias})`,
+      meta: metaAplic?.meta_dias_perdidos == null ? '—' : fmtNum(metaAplic.meta_dias_perdidos),
     },
-    { titulo: 'Taxa de Gravidade (TG)', valor: agg.tg === null ? '—' : numeroBR(agg.tg, 2) },
-    { titulo: 'Inspeções de canteiro', valor: String(agg.inspecoes) },
-    { titulo: 'DDS realizados', valor: String(agg.ddsRealizados) },
-    { titulo: 'Treinamentos (turmas)', valor: String(agg.treinamentos) },
-    { titulo: 'Participantes em treinamentos', valor: String(agg.participantes) },
-    { titulo: 'Índice reativo × proativo', valor: `${pctReativo}% reativos` },
+    { titulo: 'Homem-hora (h.h)', valor: numeroBR(agg.homemHora, 0), meta: '—' },
+    linhaMeta('Taxa de Frequência (TF)', agg.tf ?? 0, metaAplic?.meta_tf, true),
+    linhaMeta('Taxa de Gravidade (TG)', agg.tg ?? 0, metaAplic?.meta_tg, true),
+    linhaMeta('Inspeções de canteiro', agg.inspecoes, metaAplic?.meta_inspecoes, false),
+    linhaMeta('DDS realizados', agg.ddsRealizados, metaAplic?.meta_dds, false),
+    linhaMeta('Treinamentos (turmas)', agg.treinamentos, metaAplic?.meta_treinamentos, false),
+    { titulo: 'Participantes em treinamentos', valor: String(agg.participantes), meta: '—' },
+    { titulo: 'Índice reativo × proativo', valor: `${pctReativo}% reativos`, meta: '—' },
   ]
 
   return (
@@ -379,11 +506,34 @@ export default function AbaDashboard() {
           >
             Imprimir dashboard
           </button>
+          {podeEditarMetas && (
+            <button
+              type="button"
+              onClick={() => setDialogoMetas(true)}
+              className="min-h-11 rounded-md border border-slate-400 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-sky-600"
+            >
+              Metas
+            </button>
+          )}
           <p className="text-xs text-slate-500">
             Período: {rotuloPeriodo} · {nomeObraFiltro}
+            {metaAplic && ' · metas carregadas'}
+            {!metaAplic && podeEditarMetas && ' · sem metas — clique em "Metas" para cadastrar'}
           </p>
         </div>
       </CartaoEquip>
+
+      <DialogMetasSst
+        aberto={dialogoMetas}
+        onOpenChange={setDialogoMetas}
+        ano={ano}
+        obraId={obraId}
+        nomeObra={nomeObraFiltro}
+        metaAtual={metaAplic}
+        aoSalvar={() => {
+          void carregarMetas()
+        }}
+      />
 
       {/* ---------------- KPIs ---------------- */}
       <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">
@@ -393,12 +543,22 @@ export default function AbaDashboard() {
         <Kpi
           titulo="Ocorrências"
           valor={String(agg.totalOcorrencias)}
+          realizado={agg.totalOcorrencias}
+          meta={metaAplic?.meta_ocorrencias}
+          status={statusDe(agg.totalOcorrencias, metaAplic?.meta_ocorrencias ?? null, true)}
+          menorEhMelhor
+          anoMeta={ano}
           formula="Total de ocorrências no período/obra filtrados"
           cor={agg.totalOcorrencias > 0 ? VERMELHO_SST : VERDE_SST}
         />
         <Kpi
           titulo="Dias perdidos"
           valor={String(agg.diasPerdidos)}
+          realizado={agg.diasPerdidos}
+          meta={metaAplic?.meta_dias_perdidos}
+          status={statusDe(agg.diasPerdidos, metaAplic?.meta_dias_perdidos ?? null, true)}
+          menorEhMelhor
+          anoMeta={ano}
           formula={
             agg.fonteDias === 'ocorrencias'
               ? 'Soma de diasPerdidos das ocorrências (fonte primária)'
@@ -411,35 +571,61 @@ export default function AbaDashboard() {
         <Kpi
           titulo="Taxa de Frequência (TF)"
           valor={agg.tf === null ? '—' : numeroBR(agg.tf, 2)}
+          realizado={agg.tf ?? 0}
+          meta={metaAplic?.meta_tf}
+          status={statusDe(agg.tf, metaAplic?.meta_tf ?? null, true)}
+          menorEhMelhor
+          anoMeta={ano}
           formula="Acidentes c/ afastamento × 1.000.000 ÷ homem-hora"
           cor={AZUL_SST}
         />
         <Kpi
           titulo="Taxa de Gravidade (TG)"
           valor={agg.tg === null ? '—' : numeroBR(agg.tg, 2)}
+          realizado={agg.tg ?? 0}
+          meta={metaAplic?.meta_tg}
+          status={statusDe(agg.tg, metaAplic?.meta_tg ?? null, true)}
+          menorEhMelhor
+          anoMeta={ano}
           formula="Dias perdidos × 1.000.000 ÷ homem-hora"
           cor={AZUL_SST}
         />
         <Kpi
           titulo="Inspeções de canteiro"
           valor={String(agg.inspecoes)}
+          realizado={agg.inspecoes}
+          meta={metaAplic?.meta_inspecoes}
+          status={statusDe(agg.inspecoes, metaAplic?.meta_inspecoes ?? null, false)}
+          menorEhMelhor={false}
+          anoMeta={ano}
           formula={`${agg.ncAbertas} não conformidade(s) em aberto`}
         />
         <Kpi
           titulo="DDS realizados"
           valor={String(agg.ddsRealizados)}
+          realizado={agg.ddsRealizados}
+          meta={metaAplic?.meta_dds}
+          status={statusDe(agg.ddsRealizados, metaAplic?.meta_dds ?? null, false)}
+          menorEhMelhor={false}
+          anoMeta={ano}
           formula="DDS não cancelados no período"
           cor={VERDE_SST}
         />
         <Kpi
           titulo="Treinamentos"
           valor={String(agg.treinamentos)}
+          realizado={agg.treinamentos}
+          meta={metaAplic?.meta_treinamentos}
+          status={statusDe(agg.treinamentos, metaAplic?.meta_treinamentos ?? null, false)}
+          menorEhMelhor={false}
+          anoMeta={ano}
           formula={`${agg.participantes} participação(ões) registrada(s) nas turmas`}
           cor={VERDE_SST}
         />
         <Kpi
           titulo="Reativo × proativo"
           valor={`${pctReativo}% / ${100 - pctReativo}%`}
+          realizado={pctReativo}
           formula={`${reativoProativo[0].valor} reativos × ${reativoProativo[1].valor} proativos no período`}
           cor={pctReativo > 50 ? VERMELHO_SST : VERDE_SST}
         />
@@ -637,6 +823,22 @@ export default function AbaDashboard() {
         </h2>
         <table className="mt-1 w-full text-[12px] text-slate-900">
           <caption className="sr-only">KPIs de segurança do período</caption>
+          <thead>
+            <tr className="border-b border-slate-300 text-left">
+              <th scope="col" className="py-1 pr-3 font-medium">
+                Indicador
+              </th>
+              <th scope="col" className="py-1 text-right font-medium">
+                Realizado
+              </th>
+              <th scope="col" className="py-1 text-right font-medium">
+                Meta {ano}
+              </th>
+              <th scope="col" className="py-1 text-right font-medium">
+                Status
+              </th>
+            </tr>
+          </thead>
           <tbody>
             {kpisFolha.map((k) => (
               <tr key={k.titulo} className="border-b border-slate-200">
@@ -644,6 +846,10 @@ export default function AbaDashboard() {
                   {k.titulo}
                 </th>
                 <td className="py-1 text-right font-semibold">{k.valor}</td>
+                <td className="py-1 text-right">{k.meta}</td>
+                <td className="py-1 text-right">
+                  {k.status ? ROTULO_FOLHA_STATUS[k.status] : '—'}
+                </td>
               </tr>
             ))}
           </tbody>
