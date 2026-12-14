@@ -7,7 +7,8 @@
  *  folhas do app, com logo Planner e assinatura a risco EFÊMERA
  *  (AssinaturaRascunho — nada é gravado). */
 import { useMemo, useState } from 'react'
-import { Printer } from 'lucide-react'
+import { Printer, Sheet } from 'lucide-react'
+import { toast } from '@/hooks/use-toast'
 import type { MetaSst } from '@/services/metasSst'
 import {
   KPIS_COMPARATIVO,
@@ -24,6 +25,7 @@ import {
   type StatusMeta,
 } from './statusMeta'
 import { CartaoEquip, numeroBR, dataBR } from './uiSst'
+import { exportarComparativoExcel } from './exportarComparativoExcel'
 import { AssinaturaRascunho } from '@/components/AssinaturaRascunho'
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
@@ -77,6 +79,22 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
 
   const temMetaGeral = dados.metas.some((m) => Number(m.ano) === Number(dados.ano) && !m.obra)
   const comStatus = linhas.filter((l) => statusDaLinha(l) !== null).length
+
+  const temAlgumaMeta = linhas.some((l) => l.celulas.some((c) => c.meta != null))
+
+  /** Exporta para .xlsx os MESMOS valores exibidos na tabela acima. Sem nenhuma
+   *  meta no ano, avisa com toast em vez de baixar arquivo vazio. */
+  const exportar = () => {
+    if (!temAlgumaMeta || linhas.length === 0) {
+      toast({
+        title: 'Nada para exportar',
+        description: `Nenhuma meta cadastrada para ${dados.ano}: use o botão “Metas” para cadastrar antes de exportar.`,
+        variant: 'destructive',
+      })
+      return
+    }
+    exportarComparativoExcel(linhas, dados.ano, dados.mes)
+  }
 
   return (
     <CartaoEquip titulo="Comparativo de metas entre obras">
@@ -208,7 +226,15 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
           avisoSemAlcada="Sem alçada de gravação em Segurança: você pode imprimir o comparativo, mas a área de assinatura sai em branco."
           aoDesenhar={setAssinaturaRascunho}
         />
-        <div className="mt-2 flex justify-end">
+        <div className="mt-2 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={exportar}
+            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-400 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-sky-600"
+          >
+            <Sheet size={16} aria-hidden="true" />
+            Exportar Excel
+          </button>
           <button
             type="button"
             onClick={imprimirComparativo}
