@@ -101,15 +101,19 @@ export function DialogPlanoManutencao({
       })
       return
     }
+    // referencia_manual é obrigatório no schema do PocketBase (max 300);
+    // quando só há critério numérico, gravamos um texto de preenchimento
+    // para não estourar 400 de campo required vazio.
+    const referencia = f.referenciaManual.trim() || 'Sem referência manual informada'
     setProcessando(true)
     const body = {
       nome: f.nome.trim(),
       ativo: f.ativo,
-      categoria: f.categoria,
+      categoria: f.categoria || null,
       por_tempo_dias: f.porTempo ? Number(f.porTempo) : null,
       por_horas: f.porHoras ? Number(f.porHoras.replace(',', '.')) : null,
       por_km: f.porKm ? Number(f.porKm.replace(',', '.')) : null,
-      referencia_manual: f.referenciaManual.trim(),
+      referencia_manual: referencia.slice(0, 300),
       antecedencia_dias: f.antecedencia ? Number(f.antecedencia) : null,
       ativo_plano: true,
       responsavel: f.responsavel.trim() || usuario?.name || '—',

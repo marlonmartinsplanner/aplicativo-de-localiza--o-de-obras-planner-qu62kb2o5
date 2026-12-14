@@ -101,7 +101,9 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
       custo: custo ? Number(custo.replace(',', '.')) : null,
       orcamento_valor: orcValor ? Number(orcValor.replace(',', '.')) : null,
       orcamento_descricao: orcDescricao.trim(),
-      orcamento_status: orcValor || orcDescricao ? orcStatus : '',
+      // select do PocketBase rejeita valor vazio: quando não há orçamento
+      // preenchido, gravamos "Pendente" (default da coleção) em vez de ''.
+      orcamento_status: orcValor || orcDescricao ? orcStatus : 'Pendente',
       orcamento_aprovado_por:
         orcStatus === 'Aprovado' || orcStatus === 'Reprovado'
           ? `${usuario?.name || '—'} (Diretoria)`
