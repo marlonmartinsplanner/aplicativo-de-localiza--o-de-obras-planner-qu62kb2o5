@@ -8,14 +8,18 @@
  *  (AssinaturaRascunho — nada é gravado). */
 import { useMemo, useState } from 'react'
 import { FileDown, Printer, Sheet } from 'lucide-react'
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Legend } from 'recharts'
 import { toast } from '@/hooks/use-toast'
 import type { MetaSst } from '@/services/metasSst'
 import {
   KPIS_COMPARATIVO,
   linhasComparativo,
   rotuloPeriodoComparativo,
+  evolucaoKpiComparativo,
   type DadosComparativo,
+  type ChaveKpi,
   type LinhaComparativo,
+  type PontoEvolucao,
 } from '@/services/comparativoMetasSst'
 import {
   statusMeta,
@@ -31,6 +35,20 @@ import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 import { hojeISO } from '@/services/seguranca3'
 import { useAuth } from '@/contexts/AuthContext'
+import { AZUL_SST, VERDE_SST, VERMELHO_SST } from './uiSst'
+
+/** Estilo do tooltip de recharts — mesmo visual dos gráficos do AbaDashboard. */
+const tooltipCls = {
+  contentStyle: {
+    background: '#0f172a',
+    color: '#fff',
+    border: 'none',
+    borderRadius: 8,
+    fontSize: 12,
+  },
+  labelStyle: { color: '#fff' },
+  itemStyle: { color: '#e2e8f0' },
+}
 
 /** Pior status da linha (obra) entre as células com realizados e metas. */
 function statusDaLinha(linha: LinhaComparativo): StatusMeta | null {
@@ -59,6 +77,19 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
   const [assinaturaRascunho, setAssinaturaRascunho] = useState('')
 
   const linhas = useMemo(() => linhasComparativo(dados), [dados])
+
+  // ----- Gráfico de evolução do KPI escolhido (mesmas fontes dos cartões) -----
+  const [kpiGrafico, setKpiGrafico] = useState<ChaveKpi>('tf')
+  const serieGrafico = useMemo(() => evolucaoKpiComparativo(dados, kpiGrafico), [dados, kpiGrafico])
+  const kpiAtual = KPIS_COMPARATIVO.find((k) => k.chave === kpiGrafico) || KPIS_COMPARATIVO[0]
+  const pontosComMeta = serieGrafico.some((p) => p.meta != null)
+  const temRealizado = serieGrafico.some((p) => p.realizado != null)
+  /** recharts não desenha null; para a linha “Realizado” existir sempre, o
+   *  ponto sem valor vira ausente (conectNullType mantém o traço contínuo). */
+  const pontos: (PontoEvolucao & { realizadoNum: number | null })[] = serieGrafico.map((p) => ({
+    ...p,
+    realizadoNum: p.realizado,
+  }))
 
   /** Coloca a classe de isolamento no body e imprime; remove no afterprint
    *  (fallback: timer, para navegadores sem afterprint). */
@@ -125,6 +156,98 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
         própria da obra quando cadastrada, senão a meta geral do ano
         {temMetaGeral ? '' : ' (nenhuma geral neste ano)'}. Obras com ★ têm meta própria.
       </p>
+
+      {/* ----- Evolução mensal do KPI (gráfico de linhas) ----- */}
+      <div className="mt-3 print:hidden">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <label htmlFor="kpi-evolucao" className="text-sm font-medium text-slate-700">
+            KPI do gráfico de evolução
+          </label>
+          <select
+            id="kpi-evolucao"
+            value={kpiGrafico}
+            onChange={(e) => setKpiGrafico(e.target.value as ChaveKpi)}
+            className="min-h-11 rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900"
+          >
+            {KPIS_COMPARATIVO.map((k) => (
+              <option key={k.chave} value={k.chave}>
+                {k.titulo}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div
+          role="img"
+          aria-label={`Gráfico de linhas: evolução de ${kpiAtual.titulo} mês a mês em ${dados.ano}`}
+          className="h-64 w-full"
+        >
+          {!temRealizado && linhas.length > 0 ? (
+            <p className="flex h-full items-center justify-center text-sm text-slate-500">
+              Nenhum dado de {kpiAtual.titulo.toLowerCase()} no período filtrado.
+            </p>
+          ) : linhas.length === 0 ? (
+            <p className="flex h-full items-center justify-center text-sm text-slate-500">
+              Nenhuma obra cadastrada.
+            </p>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={pontos} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+                <XAxis
+                  dataKey="rotulo"
+                  stroke="#888"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  stroke="#888"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  allowDecimals={false}
+                />
+                <Tooltip
+                  {...tooltipCls}
+                  labelFormatter={(_, pl) => pl?.[0]?.payload?.rotuloCompleto || ''}
+                />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Line
+                  type="monotone"
+                  dataKey="realizadoNum"
+                  name="Realizado"
+                  stroke={AZUL_SST}
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                  connectNulls
+                />
+                {pontosComMeta && (
+                  <Line
+                    type="monotone"
+                    dataKey="meta"
+                    name="Meta"
+                    stroke={VERMELHO_SST}
+                    strokeWidth={2}
+                    strokeDasharray="6 4"
+                    dot={false}
+                    connectNulls
+                  />
+                )}
+              </LineChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+        {!pontosComMeta && (
+          <p className="mt-1 text-[11px] text-amber-700">
+            Sem meta cadastrada para {dados.ano}: o gráfico mostra apenas o realizado.
+          </p>
+        )}
+        <p className="mt-1 text-[11px] text-slate-500">
+          {dados.mes === 'todos'
+            ? `Cada ponto é o valor do mês no ano de ${dados.ano} (todas as obras do filtro).`
+            : `Cada ponto é o acumulado de janeiro até o mês, com corte em ${Number(dados.mes)}/${dados.ano} (todas as obras do filtro).`}
+          {kpiAtual.menorEhMelhor ? ' Menor é melhor.' : ' Maior é melhor.'}
+        </p>
+      </div>
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
@@ -285,6 +408,63 @@ export default function SecaoComparativoMetas({ dados, podeAssinar }: Props) {
         <p className="mt-2 text-[11px] text-slate-700">
           Emitido em {dataBR(hojeISO())} · Responsável: {responsavel} · Período: {rotuloPeriodo}
         </p>
+        {/* Gráfico de evolução na folha: recharts renderiza SVG e o CSS de
+            isolamento só usa visibility (não display), então o SVG sai junto.
+            Largura fixa para o ResponsiveContainer não medir 0 no papel. */}
+        <h2 className="mt-3 text-[12px] font-bold uppercase tracking-wide text-slate-900">
+          Evolução de {kpiAtual.titulo} em {dados.ano}
+        </h2>
+        <div style={{ width: '700px', height: 200 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={pontos} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+              <XAxis
+                dataKey="rotulo"
+                stroke="#555"
+                fontSize={9}
+                tickLine={false}
+                axisLine={false}
+              />
+              <YAxis
+                stroke="#555"
+                fontSize={9}
+                tickLine={false}
+                axisLine={false}
+                allowDecimals={false}
+              />
+              <Tooltip
+                {...tooltipCls}
+                labelFormatter={(_, pl) => pl?.[0]?.payload?.rotuloCompleto || ''}
+              />
+              <Legend wrapperStyle={{ fontSize: 9 }} />
+              <Line
+                type="monotone"
+                dataKey="realizadoNum"
+                name="Realizado"
+                stroke={AZUL_SST}
+                strokeWidth={2}
+                dot={{ r: 2 }}
+                connectNulls
+              />
+              {pontosComMeta && (
+                <Line
+                  type="monotone"
+                  dataKey="meta"
+                  name="Meta"
+                  stroke={VERMELHO_SST}
+                  strokeWidth={2}
+                  strokeDasharray="6 4"
+                  dot={false}
+                  connectNulls
+                />
+              )}
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+        {!pontosComMeta && (
+          <p className="text-[8px] text-slate-500">
+            Sem meta cadastrada para {dados.ano}: o gráfico mostra apenas o realizado.
+          </p>
+        )}
         <table className="mt-2 w-full text-[11px] text-slate-900">
           <caption className="sr-only">Comparativo de metas entre obras</caption>
           <thead>

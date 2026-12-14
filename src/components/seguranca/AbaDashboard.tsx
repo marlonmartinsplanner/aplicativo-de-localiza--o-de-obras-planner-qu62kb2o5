@@ -354,6 +354,7 @@ export default function AbaDashboard() {
     () => ({
       ano,
       mes,
+      obraId,
       obras,
       ocorrencias,
       atestados,
@@ -363,7 +364,7 @@ export default function AbaDashboard() {
       turmas,
       metas,
     }),
-    [ano, mes, obras, ocorrencias, atestados, efetivo, dds, inspecoes, turmas, metas],
+    [ano, mes, obraId, obras, ocorrencias, atestados, efetivo, dds, inspecoes, turmas, metas],
   )
 
   // ---------- Gráfico 1: evolução mensal do ano (ocorrências × dias perdidos) ----------

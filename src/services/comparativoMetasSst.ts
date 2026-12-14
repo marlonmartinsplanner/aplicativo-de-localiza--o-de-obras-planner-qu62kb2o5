@@ -14,6 +14,9 @@ import type { InspecaoCanteiro } from '@/types/seguranca2'
 export interface DadosComparativo {
   ano: string
   mes: string // '01'..'12' ou 'todos' (ano completo)
+  /** Filtro de obra do dashboard ('todas' quando não filtrado) — usado para a
+   *  meta de referência do gráfico de evolução (obra filtrada senão geral). */
+  obraId: string
   obras: { id: string; nome: string }[]
   ocorrencias: Ocorrencia[]
   atestados: Atestado[]
@@ -90,15 +93,14 @@ export function rotuloPeriodoComparativo(mes: string, ano: string): string {
   return mes === 'todos' ? `Ano completo ${ano}` : `${Number(mes)}/${ano}`
 }
 
-/** Realizado de UM KPI de UMA obra — mesma matemática dos cartões KPI. */
+/** Realizado de UM KPI — mesma matemática dos cartões KPI. `dentro` filtra a
+ *  obra (um id, ou uma função para agregar todas as obras). */
 function realizadoKpi(
   dados: DadosComparativo,
   noPeriodo: (iso?: string | null) => boolean,
-  obraId: string,
+  dentro: (r: { obra: unknown }) => boolean,
   kpi: ChaveKpi,
 ): number | null {
-  const dentro = (r: { obra: unknown }) => idObraDe(r) === obraId
-
   const oc = dados.ocorrencias.filter((o) => noPeriodo(o.dataHora) && dentro(o))
   const diasOc = oc.reduce((s, o) => s + (o.diasPerdidos == null ? 0 : o.diasPerdidos), 0)
   // Fonte primária: diasPerdidos da ocorrência; atestados SÓ quando nenhuma
@@ -143,6 +145,96 @@ function realizadoKpi(
   }
 }
 
+export interface PontoEvolucao {
+  /** '01'..'12' */
+  mes: string
+  /** Rótulo curto do eixo X: jan, fev… dez. */
+  rotulo: string
+  /** Mês por extenso para o tooltip: "Março/2026". */
+  rotuloCompleto: string
+  realizado: number | null
+  meta: number | null
+}
+
+const NOMES_MESES = [
+  'Janeiro',
+  'Fevereiro',
+  'Março',
+  'Abril',
+  'Maio',
+  'Junho',
+  'Julho',
+  'Agosto',
+  'Setembro',
+  'Outubro',
+  'Novembro',
+  'Dezembro',
+]
+
+/** Evolução MENSAL de UM KPI no ano filtrado, a partir das MESMAS listas que
+ *  alimentam os cartões (mesma segmentação por mês/obra e mesma matemática de
+ *  realizadoKpi). Meta de referência = metaAplicavel (obra do filtro quando o
+ *  dashboard está filtrado por uma obra, senão a geral do ano) — a MESMA da
+ *  tabela. Cada ponto é o valor DO MÊS; quem quiser a curva acumulada soma
+ *  em evolucaoKpiComparativo (abaixo) conforme o filtro. */
+function serieMensalBruta(dados: DadosComparativo, kpi: ChaveKpi): PontoEvolucao[] {
+  return NOMES_MESES.map((nome, i) => {
+    const mesStr = String(i + 1).padStart(2, '0')
+    const prefixo = `${dados.ano}-${mesStr}`
+    const noMes = (iso?: string | null) => !!iso && iso.slice(0, prefixo.length) === prefixo
+    return {
+      mes: mesStr,
+      rotulo: nome.slice(0, 3).toLowerCase(),
+      rotuloCompleto: `${nome}/${dados.ano}`,
+      realizado: realizadoKpi(dados, noMes, () => true, kpi),
+      meta: null,
+    }
+  })
+}
+
+/** Série para o gráfico de evolução do comparativo: jan–dez do ano filtrado.
+ *  Ano completo → valor de CADA mês; mês específico → ACUMULADO de janeiro até
+ *  o mês filtrado (corte no mês). Meta = a aplicável ao filtro, repetida em
+ *  todos os pontos (linha de referência horizontal). */
+export function evolucaoKpiComparativo(dados: DadosComparativo, kpi: ChaveKpi): PontoEvolucao[] {
+  const serie = serieMensalBruta(dados, kpi)
+  const metaRegistro = metaAplicavel(
+    dados.metas,
+    Number(dados.ano),
+    dados.obraId === 'todas' ? '' : dados.obraId,
+  )
+  const bruto = metaRegistro ? metaRegistro[CAMPO_META[kpi]] : null
+  const meta = bruto == null || Number(bruto) <= 0 ? null : Number(bruto)
+
+  if (dados.mes === 'todos') {
+    return serie.map((p) => ({ ...p, meta }))
+  }
+  // Acumulado do realizado de janeiro até o mês filtrado. TF/TG dependem de
+  // homem-hora, então NÃO podem ser somadas mês a mês — recalcula o agregado
+  // do intervalo (mesma regra dos cartões: soma dos numeradores ÷ soma dos
+  // denominadores do período acumulado).
+  if (kpi === 'tf' || kpi === 'tg') {
+    const prefixo = `${dados.ano}-${dados.mes}`
+    const noAcumulado = (iso?: string | null) =>
+      !!iso && iso >= `${dados.ano}-01` && iso.slice(0, prefixo.length) <= prefixo
+    const acumulado = realizadoKpi(dados, noAcumulado, () => true, kpi)
+    return serie.map((p) => ({
+      ...p,
+      realizado: p.mes <= dados.mes ? acumulado : null,
+      meta,
+    }))
+  }
+  let soma = 0
+  return serie.map((p) => {
+    if (p.realizado != null) soma += p.realizado
+    return {
+      ...p,
+      realizado: p.mes <= dados.mes ? soma : null,
+      meta,
+    }
+  })
+}
+
 /** Uma linha por obra (ordenadas por nome) com realizado/meta de cada KPI. */
 export function linhasComparativo(dados: DadosComparativo): LinhaComparativo[] {
   const prefixo = dados.mes === 'todos' ? dados.ano : `${dados.ano}-${dados.mes}`
@@ -156,7 +248,11 @@ export function linhasComparativo(dados: DadosComparativo): LinhaComparativo[] {
       const celulas = KPIS_COMPARATIVO.map((kpi) => {
         const bruto = metaRegistro ? metaRegistro[CAMPO_META[kpi.chave]] : null
         const meta = bruto == null || Number(bruto) <= 0 ? null : Number(bruto)
-        return { kpi, realizado: realizadoKpi(dados, noPeriodo, obra.id, kpi.chave), meta }
+        return {
+          kpi,
+          realizado: realizadoKpi(dados, noPeriodo, (r) => idObraDe(r) === obra.id, kpi.chave),
+          meta,
+        }
       })
       return {
         obra,
