@@ -102,9 +102,9 @@ export function DialogPlanoManutencao({
       return
     }
     // referencia_manual é obrigatório no schema do PocketBase (max 300);
-    // quando só há critério numérico, gravamos um texto de preenchimento
-    // para não estourar 400 de campo required vazio.
-    const referencia = f.referenciaManual.trim() || 'Sem referência manual informada'
+    // quando o campo vem vazio, gravamos o default "N.A" (convenção da
+    // equipe) para não estourar 400 de campo required vazio.
+    const referencia = f.referenciaManual.trim() || 'N.A'
     setProcessando(true)
     const body = {
       nome: f.nome.trim(),
@@ -231,7 +231,9 @@ export function DialogPlanoManutencao({
               />
             </div>
             <div className="sm:col-span-2">
-              <Rotulo htmlFor="pl-ref">Referência manual do fabricante</Rotulo>
+              <Rotulo htmlFor="pl-ref">
+                Referência manual do fabricante <span className="opacity-60">(opcional)</span>
+              </Rotulo>
               <input
                 id="pl-ref"
                 className={inputCls}
@@ -240,6 +242,9 @@ export function DialogPlanoManutencao({
                 placeholder="Ex.: Manual CAT 320D — seção Manutenção a cada 250h (pág. 112)"
                 autoComplete="off"
               />
+              <p className="mt-1 text-xs opacity-60">
+                Se ficar em branco, grava “N.A” automaticamente.
+              </p>
             </div>
             <div>
               <Rotulo htmlFor="pl-resp">Responsável pela execução</Rotulo>

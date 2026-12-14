@@ -128,7 +128,6 @@ export interface Rnc {
   visto_gerente: boolean
   visto_diretoria: boolean
   reabertura_justificativa: string
-  reabertura_por: string
   reaberta_em: string
   reaberta_por: string
   reaberturas: ReaberturaRnc[] | null

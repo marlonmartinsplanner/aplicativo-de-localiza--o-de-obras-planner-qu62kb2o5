@@ -151,10 +151,17 @@ onRecordUpdate('qual_rnc', (e) => {
         'RNC encerrada é somente leitura. Use a reabertura com justificativa.',
       )
     }
-    // dados da reabertura (data e autor), gravados no SERVIDOR
+    // dados da reabertura (data e autor), gravados no SERVIDOR.
+    // O autor é o usuário autenticado no pedido (o mesmo padrão dos demais
+    // hooks) — "reabertura_por" NÃO existe no schema e o PocketBase o
+    // descarta, então cairia sempre no fallback criado_por.
+    const authReabertura = e.requestInfo().auth
+    const por =
+      (authReabertura && (authReabertura.get('name') || authReabertura.get('email'))) ||
+      rec.get('criado_por') ||
+      '(sistema)'
     const agora = new Date().toISOString().replace('T', ' ').slice(0, 19) + 'Z'
     if (!rec.get('reaberta_em')) rec.set('reaberta_em', agora)
-    const por = rec.get('reabertura_por') || rec.get('criado_por') || '(sistema)'
     rec.set('reaberta_por', por)
     // histórico acumulado de reaberturas (json)
     const lista = rec.get('reaberturas') || []

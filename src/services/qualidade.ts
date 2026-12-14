@@ -190,12 +190,12 @@ export async function encerrarRnc(id: string): Promise<Rnc> {
 }
 
 export async function reabrirRnc(id: string, justificativa: string): Promise<Rnc> {
-  const auth = pb.authStore.record as { name?: string; email?: string } | null
+  // data/por gravados no SERVIDOR pelo hook (reaberta_em / reaberta_por /
+  // reaberturas) — a UI NÃO envia reabertura_por: campo não existe na coleção
+  // e o PocketBase o descarta em silêncio.
   return pb.collection(COLECAO.rnc).update(id, {
     status: 'Em tratamento',
     reabertura_justificativa: justificativa,
-    // data/por gravados no SERVIDOR pelo hook (reaberta_em / reaberta_por / reaberturas)
-    reabertura_por: auth?.name || auth?.email || '',
   }) as Promise<Rnc>
 }
 
