@@ -214,9 +214,9 @@ export default function AbaDashboard() {
   const [metas, setMetas] = useState<MetaSst[]>([])
   const [dialogoMetas, setDialogoMetas] = useState(false)
 
-  const carregarMetas = async () => {
+  const carregarMetas = async (anoAlvo: number) => {
     try {
-      const lista = await listarMetasSst(new Date().getFullYear())
+      const lista = await listarMetasSst(anoAlvo)
       setMetas(lista)
     } catch {
       setMetas([]) // sem metas cadastradas (ou sem acesso) — cartões ficam como estão
@@ -243,7 +243,7 @@ export default function AbaDashboard() {
         setDds(dd)
         setInspecoes(ins)
         setTurmas(tu)
-        await carregarMetas()
+        await carregarMetas(new Date().getFullYear())
       } catch (e) {
         toast({
           title: 'Erro ao carregar o dashboard',
@@ -260,6 +260,11 @@ export default function AbaDashboard() {
     const atual = new Date().getFullYear()
     return Array.from({ length: 6 }, (_, i) => String(atual - i))
   }, [])
+
+  // Metas seguem o ano filtrado (a troca de ano recarrega a lista de metas).
+  useEffect(() => {
+    void carregarMetas(Number(ano))
+  }, [ano])
 
   const noPeriodo = useMemo(() => {
     const prefixo = mes === 'todos' ? ano : `${ano}-${mes}`
@@ -531,7 +536,7 @@ export default function AbaDashboard() {
         nomeObra={nomeObraFiltro}
         metaAtual={metaAplic}
         aoSalvar={() => {
-          void carregarMetas()
+          void carregarMetas(Number(ano))
         }}
       />
 
