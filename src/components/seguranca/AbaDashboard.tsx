@@ -536,9 +536,8 @@ export default function AbaDashboard() {
         aberto={dialogoMetas}
         onOpenChange={setDialogoMetas}
         ano={ano}
-        obraId={obraId}
-        nomeObra={nomeObraFiltro}
-        metaAtual={metaAplic}
+        obras={obras}
+        metas={metas}
         aoSalvar={() => {
           void carregarMetas(Number(ano))
         }}
