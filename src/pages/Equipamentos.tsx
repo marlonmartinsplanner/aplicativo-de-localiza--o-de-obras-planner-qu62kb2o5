@@ -14,6 +14,7 @@ import { AbaPartes } from '@/components/equipamentos/AbaPartes'
 import { AbaMedicao } from '@/components/equipamentos/AbaMedicao'
 import AbaParametros from '@/components/equipamentos/AbaParametros'
 import { AbaCustos } from '@/components/equipamentos/AbaCustos'
+import { AbaResumoCustos } from '@/components/equipamentos/AbaResumoCustos'
 import { AbaPainelEquip } from '@/components/equipamentos/AbaPainelEquip'
 import { AbaLicitacao } from '@/components/equipamentos/AbaLicitacao'
 import { AbaTransferencias } from '@/components/equipamentos/AbaTransferencias'
@@ -29,6 +30,7 @@ const SUB_ABAS = [
   { id: 'medicao', rotulo: 'Medição' },
   { id: 'parametros', rotulo: 'Parâmetros' },
   { id: 'custos', rotulo: 'Custos' },
+  { id: 'resumo-custos', rotulo: 'Resumo de custos' },
   { id: 'painel', rotulo: 'Painel' },
   { id: 'licitacao', rotulo: 'Licitação' },
   { id: 'transferencias', rotulo: 'Transferências' },
@@ -74,6 +76,7 @@ export default function Equipamentos() {
         {subAba === 'partes' && <AbaPartes />}
         {subAba === 'medicao' && <AbaMedicao />}
         {subAba === 'custos' && <AbaCustos />}
+        {subAba === 'resumo-custos' && <AbaResumoCustos />}
         {subAba === 'parametros' && <AbaParametros />}
         {subAba === 'painel' && <AbaPainelEquip />}
         {subAba === 'licitacao' && <AbaLicitacao />}

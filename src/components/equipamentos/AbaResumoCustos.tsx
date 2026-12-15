@@ -1,0 +1,344 @@
+// Sub-aba "Resumo de custos" do módulo Equipamentos — consolidação POR
+// EQUIPAMENTO: uma linha por ativo com a soma dos custos das suas OS
+// (campo equip_os.custo, fonte única — o mesmo editado no DialogOS).
+// Somente leitura: nenhuma escrita, nenhuma migration — tudo é agregação
+// dos registros já existentes. A aba "Custos" irmã (AbaCustos.tsx) é a
+// apropriação por obra/competência; esta complementa por ativo.
+import { useEffect, useMemo, useState } from 'react'
+import { Download, Search } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { CartaoEquip, Rotulo, Carregando, Vazio, moedaBR, inputCls, dataHoraBR } from './uiEquip'
+import { baixarXlsxPlanner, type ValorCel } from '@/lib/exportarXlsxPlanner'
+import { listarAtivos, listarOS } from '@/services/equipamentos'
+import { listarObras } from '@/services/obras'
+import type { Ativo, OrdemServico } from '@/types/equipamentos'
+import type { Obra } from '@/types'
+
+const SEM_OBRA = 'Sem obra / Almoxarifado central'
+
+function nomeObraDe(ativo: Ativo): string {
+  return ativo.almoxarifado || !ativo.obra_expanded?.nome ? SEM_OBRA : ativo.obra_expanded.nome
+}
+
+function descAtivo(a: Ativo): string {
+  return a.codigo_caf ? `${a.codigo_caf} — ${a.descricao}` : a.descricao
+}
+
+/** Uma linha do resumo: o ativo com a agregação das OS dele. */
+type LinhaCustoAtivo = {
+  ativo: Ativo
+  obraNome: string
+  /** obra atual do ativo (id; '' = Sem obra / Almoxarifado central) */
+  obraId: string
+  qtdOS: number
+  qtdAbertas: number
+  qtdConcluidas: number
+  /** soma dos custos NÃO nulos das OS (null = nenhuma OS tem custo) */
+  custoTotal: number | null
+  /** data da OS mais recente do ativo */
+  ultimaOSem: string | null
+}
+
+/** Agrega as OS por ativo, mantendo null quando nenhuma OS tem custo. */
+function agregar(ativos: Ativo[], os: OrdemServico[]): LinhaCustoAtivo[] {
+  const porAtivo = new Map<string, OrdemServico[]>()
+  for (const o of os) {
+    if (!o.ativo) continue
+    const lista = porAtivo.get(o.ativo)
+    if (lista) lista.push(o)
+    else porAtivo.set(o.ativo, [o])
+  }
+
+  return ativos.map((a) => {
+    const lista = porAtivo.get(a.id) || []
+    let soma = 0
+    let temCusto = false
+    let abertas = 0
+    let concluidas = 0
+    let ultimaOSem: string | null = null
+    for (const o of lista) {
+      if (o.custo != null) {
+        soma += o.custo
+        temCusto = true
+      }
+      if (o.status === 'Aberta' || o.status === 'Em execução') abertas++
+      if (o.status === 'Concluída') concluidas++
+      const d = o.aberta_em || o.created || ''
+      if (d && (!ultimaOSem || d > ultimaOSem)) ultimaOSem = d
+    }
+    return {
+      ativo: a,
+      obraNome: nomeObraDe(a),
+      obraId: a.almoxarifado ? '' : a.obra || '',
+      qtdOS: lista.length,
+      qtdAbertas: abertas,
+      qtdConcluidas: concluidas,
+      custoTotal: temCusto ? soma : null,
+      ultimaOSem,
+    }
+  })
+}
+
+export function AbaResumoCustos() {
+  const [carregando, setCarregando] = useState(true)
+  const [linhas, setLinhas] = useState<LinhaCustoAtivo[]>([])
+  const [obras, setObras] = useState<Obra[]>([])
+  const [busca, setBusca] = useState('')
+  const [obraFiltro, setObraFiltro] = useState('')
+
+  useEffect(() => {
+    let vivo = true
+    Promise.all([listarAtivos(), listarOS()])
+      .then(([ativos, os]) => {
+        if (vivo) setLinhas(agregar(ativos, os))
+      })
+      .catch(() => {
+        if (vivo) setLinhas([])
+      })
+      .finally(() => {
+        if (vivo) setCarregando(false)
+      })
+    // obras em paralelo — erro lá não derruba o resumo
+    listarObras()
+      .then((o) => {
+        if (vivo) setObras(o)
+      })
+      .catch(() => {
+        if (vivo) setObras([])
+      })
+    return () => {
+      vivo = false
+    }
+  }, [])
+
+  const filtradas = useMemo(() => {
+    const q = busca.trim().toLowerCase()
+    const res = linhas.filter((l) => {
+      if (obraFiltro && l.obraId !== obraFiltro) return false
+      if (!q) return true
+      return descAtivo(l.ativo).toLowerCase().includes(q)
+    })
+    // padrão do pedido: maior custo primeiro; sem custo vai para o fim
+    return res.sort((a, b) => (b.custoTotal ?? -1) - (a.custoTotal ?? -1))
+  }, [linhas, busca, obraFiltro])
+
+  const totalGeral = useMemo(() => {
+    let soma = 0
+    let temCusto = false
+    for (const l of filtradas) {
+      if (l.custoTotal != null) {
+        soma += l.custoTotal
+        temCusto = true
+      }
+    }
+    return temCusto ? soma : null
+  }, [filtradas])
+
+  const exportarXlsx = () => {
+    if (filtradas.length === 0) return
+    const emitidoEm = `Emitido em ${dataHoraBR(new Date().toISOString())}`
+    const filtroTxt = [
+      obraFiltro
+        ? `obra: ${obras.find((o) => o.id === obraFiltro)?.nome || 'Sem obra / Almoxarifado central'}`
+        : '',
+      busca.trim() ? `busca: "${busca.trim()}"` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+
+    const cabecalho = [
+      'Código',
+      'Equipamento',
+      'Classe',
+      'Obra atual',
+      'OS (abertas)',
+      'OS (concluídas)',
+      'OS (total)',
+      'Custo total (R$)',
+      'Aquisição (R$)',
+      'Última OS',
+    ]
+    const linhasXlsx: ValorCel[][] = filtradas.map((l) => [
+      l.ativo.codigo_caf || '',
+      l.ativo.descricao,
+      l.ativo.classe,
+      l.obraNome,
+      l.qtdAbertas,
+      l.qtdConcluidas,
+      l.qtdOS,
+      l.custoTotal != null ? l.custoTotal : '—',
+      l.ativo.valor_aquisicao != null ? l.ativo.valor_aquisicao : '—',
+      l.ultimaOSem ? dataHoraBR(l.ultimaOSem) : '—',
+    ])
+    // TOTAL geral: soma dos custos exibidos ('' quando nenhum custo — nada de zero inventado)
+    linhasXlsx.push(['TOTAL', '', '', '', '', '', '', totalGeral != null ? totalGeral : '', '', ''])
+
+    baixarXlsxPlanner(
+      `resumo-custos-equipamentos-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      'Resumo de custos por equipamento',
+      cabecalho,
+      linhasXlsx,
+      'Resumo de custos',
+      `${emitidoEm} — Planner Engenharia${filtroTxt ? ` · ${filtroTxt}` : ''}`,
+    )
+  }
+
+  if (carregando) return <Carregando />
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
+        Consolidação dos custos de manutenção por equipamento: soma dos custos registrados nas
+        ordens de serviço (campo "Custo" da OS, lançado na aba Manutenção). Aquisição exibida como
+        referência. Somente leitura — para editar um custo, abra a OS na aba Manutenção.
+      </p>
+
+      <CartaoEquip>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <Rotulo htmlFor="resumo-custos-busca">Buscar</Rotulo>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                id="resumo-custos-busca"
+                type="search"
+                className={`${inputCls} pl-9`}
+                placeholder="Nome ou código do equipamento…"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+              />
+            </div>
+          </div>
+          <div>
+            <Rotulo htmlFor="resumo-custos-obra">Obra</Rotulo>
+            <select
+              id="resumo-custos-obra"
+              className={inputCls}
+              value={obraFiltro}
+              onChange={(e) => setObraFiltro(e.target.value)}
+            >
+              <option value="">Todas</option>
+              {obras.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.codigo ? `${o.codigo} — ${o.nome}` : o.nome}
+                </option>
+              ))}
+              <option value="__semobra__">{SEM_OBRA}</option>
+            </select>
+          </div>
+          <div className="flex items-end">
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-9 w-full sm:ml-auto sm:w-auto"
+              disabled={filtradas.length === 0}
+              title={filtradas.length === 0 ? 'Nada para exportar' : undefined}
+              onClick={exportarXlsx}
+            >
+              <Download className="mr-1.5 h-4 w-4" aria-hidden="true" /> Exportar (.xlsx)
+            </Button>
+          </div>
+        </div>
+        {filtradas.length === 0 && linhas.length > 0 && (
+          <p className="mt-2 text-xs text-slate-500" role="status">
+            Nada para exportar com os filtros atuais.
+          </p>
+        )}
+      </CartaoEquip>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-600">
+          {filtradas.length} equipamento{filtradas.length === 1 ? '' : 's'}
+          {linhas.length !== filtradas.length && ` (de ${linhas.length})`}
+        </p>
+      </div>
+
+      {filtradas.length === 0 ? (
+        <Vazio>
+          {linhas.length === 0
+            ? 'Nenhum equipamento cadastrado.'
+            : 'Nenhum equipamento para os filtros aplicados.'}
+        </Vazio>
+      ) : (
+        <CartaoEquip className="overflow-hidden p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <caption className="sr-only">Resumo de custos por equipamento</caption>
+              <thead>
+                <tr className="border-b bg-slate-50 text-left text-xs uppercase text-slate-500">
+                  <th scope="col" className="px-4 py-2">
+                    Equipamento
+                  </th>
+                  <th scope="col" className="px-4 py-2">
+                    Classe
+                  </th>
+                  <th scope="col" className="px-4 py-2">
+                    Obra atual
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right">
+                    OS (abertas)
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right">
+                    OS (concluídas)
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right">
+                    OS (total)
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right">
+                    Custo total
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right">
+                    Aquisição
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right">
+                    Última OS
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtradas.map((l) => (
+                  <tr key={l.ativo.id} className="border-b last:border-0">
+                    <td className="px-4 py-2">
+                      <span className="font-mono text-xs font-semibold text-slate-700">
+                        {l.ativo.codigo_caf || '—'}
+                      </span>{' '}
+                      <span className="font-medium text-slate-800">{l.ativo.descricao}</span>
+                    </td>
+                    <td className="px-4 py-2">{l.ativo.classe}</td>
+                    <td className="px-4 py-2">{l.obraNome}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{l.qtdAbertas}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{l.qtdConcluidas}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{l.qtdOS}</td>
+                    <td className="px-4 py-2 text-right font-mono font-semibold tabular-nums">
+                      {l.custoTotal != null ? moedaBR(l.custoTotal) : '—'}
+                    </td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
+                      {l.ativo.valor_aquisicao != null ? moedaBR(l.ativo.valor_aquisicao) : '—'}
+                    </td>
+                    <td className="px-4 py-2 text-right text-xs text-slate-600">
+                      {l.ultimaOSem ? dataHoraBR(l.ultimaOSem) : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-slate-300 bg-slate-50 font-semibold">
+                  <td className="px-4 py-2" colSpan={6}>
+                    Total geral ({filtradas.length}{' '}
+                    {filtradas.length === 1 ? 'equipamento' : 'equipamentos'})
+                  </td>
+                  <td colSpan={3} className="px-4 py-2 text-right font-mono tabular-nums">
+                    {totalGeral != null ? moedaBR(totalGeral) : '—'}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </CartaoEquip>
+      )}
+    </div>
+  )
+}
