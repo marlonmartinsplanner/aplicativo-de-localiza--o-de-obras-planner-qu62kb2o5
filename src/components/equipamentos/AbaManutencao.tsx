@@ -27,6 +27,7 @@ import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
 import { DialogPlanoManutencao } from '@/components/equipamentos/DialogPlanoManutencao'
 import { ChipObraEquip } from '@/components/equipamentos/ChipObraEquip'
 import { DialogOS } from '@/components/equipamentos/DialogOS'
+import { GraficoOSPorObra } from '@/components/equipamentos/GraficoOSPorObra'
 import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
@@ -285,6 +286,9 @@ export function AbaManutencao() {
           </div>
         </div>
       </CartaoEquip>
+
+      {/* Gráfico: OS em aberto e planos por obra (mesmo filtro de obra + busca) */}
+      <GraficoOSPorObra osAbertas={osAbertas} planosFiltrados={planosFiltrados} />
 
       {/* Planos preventivos */}
       <section>
