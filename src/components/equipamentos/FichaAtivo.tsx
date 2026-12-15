@@ -29,6 +29,8 @@ import {
   listarCautelas,
   criarCautela,
   devolverCautela,
+  listarTransferenciasAtivo,
+  exportarTransferenciasXlsx,
   agoraISO,
 } from '@/services/equipamentos'
 import { DialogBaixaExclusao, type TipoBaixaExclusao } from './DialogBaixaExclusao'
@@ -37,7 +39,7 @@ import { ChecklistsAtivo } from './ChecklistsAtivo'
 import { podeBaixaExclusao } from '@/lib/setores'
 import { usePerfis } from '@/hooks/usePerfis'
 import { listarObras as listarObrasSvc } from '@/services/obras'
-import type { Ativo, Cautela, EventoEquip } from '@/types/equipamentos'
+import type { Ativo, Cautela, EventoEquip, TransferenciaEquip } from '@/types/equipamentos'
 import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
@@ -55,6 +57,7 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
   const { usuario } = useAuth()
   const { toast } = useToast()
   const [eventos, setEventos] = useState<EventoEquip[]>([])
+  const [transferencias, setTransferencias] = useState<TransferenciaEquip[]>([])
   const [cautelas, setCautelas] = useState<Cautela[]>([])
   const [acao, setAcao] = useState<null | 'retirada' | 'devolucao' | 'transferencia'>(null)
   const [pessoa, setPessoa] = useState('')
@@ -70,6 +73,12 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
 
   const cautelaAberta = useMemo(() => cautelas.find((c) => !c.devolvida), [cautelas])
 
+  /** Rótulo de origem/destino na lista de transferências: "Almoxarifado central"
+   * quando o marcador está gravado, senão o nome da obra (ou "—"). */
+  function rotuloLugar(almox: boolean, nomeObra?: string) {
+    return almox || !nomeObra ? 'Almoxarifado central' : nomeObra
+  }
+
   useEffect(() => {
     if (!aberto || !ativo?.id) return
     setPessoa('')
@@ -81,6 +90,9 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
     listarCautelas(`ativo = "${ativo.id}"`)
       .then(setCautelas)
       .catch(() => setCautelas([]))
+    listarTransferenciasAtivo(ativo.id)
+      .then(setTransferencias)
+      .catch(() => setTransferencias([]))
     listarObrasSvc()
       .then(setObras)
       .catch(() => setObras([]))
@@ -412,6 +424,55 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
                 <dt className="text-slate-500">Dispositivos de segurança</dt>
                 <dd className="col-span-2 font-medium">{ativo.dispositivos_seguranca || '—'}</dd>
               </dl>
+            </div>
+
+            {/* Histórico de transferências (coleção equip_transferencias, escrita só no hook) */}
+            <div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-slate-800">Histórico de transferências</h3>
+                {transferencias.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="min-h-9"
+                    onClick={() => exportarTransferenciasXlsx(transferencias, ativo.descricao)}
+                  >
+                    Exportar (.xlsx)
+                  </Button>
+                )}
+              </div>
+              {transferencias.length === 0 ? (
+                <Vazio>Nenhuma transferência registrada.</Vazio>
+              ) : (
+                <ol className="space-y-1.5">
+                  {transferencias.map((t) => (
+                    <li
+                      key={t.id}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-slate-700">
+                          <span className="font-medium">
+                            {rotuloLugar(t.origem_almoxarifado, t.expand?.obra_origem?.nome)}
+                          </span>
+                          <span className="mx-1.5 text-slate-400">→</span>
+                          <span className="font-medium">
+                            {rotuloLugar(t.destino_almoxarifado, t.expand?.obra_destino?.nome)}
+                          </span>
+                        </span>
+                        {t.observacao && (
+                          <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-sky-800">
+                            {t.observacao}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {dataHoraBR(t.data)} · por {t.usuario}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
 
             {/* Histórico — log imutável */}

@@ -143,6 +143,36 @@ export interface EventoEquip {
   foto: string[]
 }
 
+export interface ObraMin {
+  id: string
+  nome: string
+}
+
+/** Registro do histórico de transferências (coleção equip_transferencias).
+ * Gravado SOMENTE pelo hook equipamentos.pb.js — a UI só lê. */
+export interface TransferenciaEquip {
+  id: string
+  ativo: string
+  /** obra de origem; vazio quando a origem é o Almoxarifado central (ou cadastro) */
+  obra_origem: string | ''
+  origem_almoxarifado: boolean
+  /** obra de destino; vazio quando o destino é o Almoxarifado central */
+  obra_destino: string | ''
+  destino_almoxarifado: boolean
+  observacao: string
+  usuario: string
+  usuario_id: string | ''
+  data: string
+  created: string
+  updated: string
+  expand?: {
+    ativo?: Ativo
+    obra_origem?: ObraMin
+    obra_destino?: ObraMin
+    usuario_id?: { id: string; name: string }
+  }
+}
+
 export interface Cautela {
   id: string
   ativo: string

@@ -16,8 +16,11 @@ import type {
   PlanoManutencao,
   RegraParada,
   TipoEventoEquip,
+  TransferenciaEquip,
 } from '@/types/equipamentos'
 import { STATUS_ATIVO } from '@/types/equipamentos'
+import { baixarXlsxPlanner } from '@/lib/exportarXlsxPlanner'
+import { dataHoraBR } from '@/components/equipamentos/uiEquip'
 
 // PocketBase aceita data/hora em ISO com offset; gravamos com -03:00 (America/Sao_Paulo).
 export function agoraISO(): string {
@@ -127,6 +130,45 @@ export async function registrarEvento(ev: {
     return pb.collection('equip_eventos').create(fd)
   }
   return pb.collection('equip_eventos').create(body)
+}
+
+// ---------- Histórico de transferências (coleção equip_transferencias) ----------
+// Gravado somente pelo hook equipamentos.pb.js — a UI só lê.
+export const listarTransferencias = (filtro: string) =>
+  listar<TransferenciaEquip>(
+    'equip_transferencias',
+    filtro,
+    '-data,-created',
+    'ativo,obra_origem,obra_destino,usuario_id',
+  )
+
+export const listarTransferenciasAtivo = (ativoId: string) =>
+  listarTransferencias(`ativo = "${ativoId}"`)
+
+/** Exporta o histórico de transferências em .xlsx com a identidade Planner. */
+export function exportarTransferenciasXlsx(
+  transferencias: TransferenciaEquip[],
+  contexto = 'equipamentos',
+): void {
+  const cabecalho = ['Data/hora', 'De onde', 'Para onde', 'Usuário', 'Observação']
+  const linhas = transferencias.map((t) => [
+    dataHoraBR(t.data),
+    t.origem_almoxarifado || !t.expand?.obra_origem?.nome
+      ? 'Almoxarifado central'
+      : t.expand.obra_origem.nome,
+    t.destino_almoxarifado || !t.expand?.obra_destino?.nome
+      ? 'Almoxarifado central'
+      : t.expand.obra_destino.nome,
+    t.usuario || '—',
+    t.observacao || '',
+  ])
+  baixarXlsxPlanner(
+    `transferencias-${contexto}.xlsx`,
+    'Histórico de transferências — Planner Engenharia',
+    cabecalho,
+    linhas,
+    'Transferências',
+  )
 }
 
 // ---------- Cautelas ----------

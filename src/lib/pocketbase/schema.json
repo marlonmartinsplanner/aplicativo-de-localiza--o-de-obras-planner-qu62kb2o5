@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T10:27:43.481Z",
+  "generatedAt": "2026-12-15T10:44:46.120Z",
   "collections": [
     {
       "name": "users",
@@ -8751,6 +8751,92 @@
         "CREATE INDEX idx_sst_metas_ano ON sst_metas (ano)",
         "CREATE INDEX idx_sst_metas_obra ON sst_metas (obra)"
       ]
+    },
+    {
+      "name": "equip_transferencias",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.papel = \"gerente\" || @request.auth.papel = \"administrativo\" || @request.auth.papel = \"engenheiro\")",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "ativo",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "equip_ativos"
+        },
+        {
+          "name": "obra_origem",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "origem_almoxarifado",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "obra_destino",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "obras"
+        },
+        {
+          "name": "destino_almoxarifado",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "usuario",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "usuario_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_equip_transfer_ativo ON equip_transferencias (ativo, data)"]
     }
   ]
 }

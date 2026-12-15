@@ -16,6 +16,7 @@ import AbaParametros from '@/components/equipamentos/AbaParametros'
 import { AbaCustos } from '@/components/equipamentos/AbaCustos'
 import { AbaPainelEquip } from '@/components/equipamentos/AbaPainelEquip'
 import { AbaLicitacao } from '@/components/equipamentos/AbaLicitacao'
+import { AbaTransferencias } from '@/components/equipamentos/AbaTransferencias'
 
 const SUB_ABAS = [
   { id: 'ativos', rotulo: 'Ativos' },
@@ -30,6 +31,7 @@ const SUB_ABAS = [
   { id: 'custos', rotulo: 'Custos' },
   { id: 'painel', rotulo: 'Painel' },
   { id: 'licitacao', rotulo: 'Licitação' },
+  { id: 'transferencias', rotulo: 'Transferências' },
 ] as const
 
 type SubAba = (typeof SUB_ABAS)[number]['id']
@@ -75,6 +77,7 @@ export default function Equipamentos() {
         {subAba === 'parametros' && <AbaParametros />}
         {subAba === 'painel' && <AbaPainelEquip />}
         {subAba === 'licitacao' && <AbaLicitacao />}
+        {subAba === 'transferencias' && <AbaTransferencias />}
       </main>
     </div>
   )
