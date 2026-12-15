@@ -427,75 +427,6 @@ export function AbaManutencao() {
         </Button>
       </div>
 
-      {/* Planos preventivos */}
-      <section>
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold text-slate-800">
-            Planos preventivos ({planosFiltrados.length})
-          </h2>
-          <Button className="min-h-11" onClick={() => setDialogPlano(true)}>
-            Novo plano
-          </Button>
-        </div>
-        {planos.length === 0 ? (
-          <Vazio>Nenhum plano cadastrado.</Vazio>
-        ) : planosFiltrados.length === 0 ? (
-          <Vazio>Nenhum plano encontrado com os filtros atuais.</Vazio>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {planosFiltrados.map(({ plano, ativo, vencida, ultima }) => (
-              <CartaoEquip key={plano.id} className={vencida ? 'border-red-300 bg-red-50/60' : ''}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-semibold text-slate-900">{plano.nome}</h3>
-                  {vencida ? (
-                    <span className="rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
-                      VENCIDA
-                    </span>
-                  ) : (
-                    <span className="rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                      Em dia
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-sm text-slate-600">
-                  {ativo ? `${ativo.codigo_caf} — ${ativo.descricao}` : 'Sem ativo vinculado'}
-                  {ativo ? ` · horímetro ${numeroBR(ativo.horimetro)} h` : ''}
-                </p>
-                <p className="text-xs text-slate-500">
-                  {[
-                    plano.por_tempo_dias && `a cada ${plano.por_tempo_dias} dias`,
-                    plano.por_horas && `a cada ${plano.por_horas} h`,
-                    plano.por_km && `a cada ${plano.por_km} km`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || 'Sem critério'}
-                  {ultima?.concluida_em
-                    ? ` · última: ${dataHoraBR(ultima.concluida_em)}`
-                    : ' · nunca realizada'}
-                </p>
-                {/* obra do plano (acompanha o ativo) — chip discreto */}
-                <div className="mt-1.5">
-                  <ChipObraEquip idObra={plano.obra} nomeObra={plano.obra_expanded?.nome} />
-                </div>
-                {vencida && (
-                  <div className="mt-2">
-                    <Button
-                      size="sm"
-                      className="min-h-11"
-                      variant="destructive"
-                      disabled={processando || !ativo}
-                      onClick={() => gerarOSPreventiva({ plano, ativo, vencida })}
-                    >
-                      Gerar OS preventiva e bloquear
-                    </Button>
-                  </div>
-                )}
-              </CartaoEquip>
-            ))}
-          </div>
-        )}
-      </section>
-
       {/* Ordens de serviço */}
       <section>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -625,6 +556,75 @@ export function AbaManutencao() {
           </Button>
         </div>
       </CartaoEquip>
+
+      {/* Planos preventivos */}
+      <section>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-slate-800">
+            Planos preventivos ({planosFiltrados.length})
+          </h2>
+          <Button className="min-h-11" onClick={() => setDialogPlano(true)}>
+            Novo plano
+          </Button>
+        </div>
+        {planos.length === 0 ? (
+          <Vazio>Nenhum plano cadastrado.</Vazio>
+        ) : planosFiltrados.length === 0 ? (
+          <Vazio>Nenhum plano encontrado com os filtros atuais.</Vazio>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {planosFiltrados.map(({ plano, ativo, vencida, ultima }) => (
+              <CartaoEquip key={plano.id} className={vencida ? 'border-red-300 bg-red-50/60' : ''}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold text-slate-900">{plano.nome}</h3>
+                  {vencida ? (
+                    <span className="rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
+                      VENCIDA
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                      Em dia
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-sm text-slate-600">
+                  {ativo ? `${ativo.codigo_caf} — ${ativo.descricao}` : 'Sem ativo vinculado'}
+                  {ativo ? ` · horímetro ${numeroBR(ativo.horimetro)} h` : ''}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {[
+                    plano.por_tempo_dias && `a cada ${plano.por_tempo_dias} dias`,
+                    plano.por_horas && `a cada ${plano.por_horas} h`,
+                    plano.por_km && `a cada ${plano.por_km} km`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || 'Sem critério'}
+                  {ultima?.concluida_em
+                    ? ` · última: ${dataHoraBR(ultima.concluida_em)}`
+                    : ' · nunca realizada'}
+                </p>
+                {/* obra do plano (acompanha o ativo) — chip discreto */}
+                <div className="mt-1.5">
+                  <ChipObraEquip idObra={plano.obra} nomeObra={plano.obra_expanded?.nome} />
+                </div>
+                {vencida && (
+                  <div className="mt-2">
+                    <Button
+                      size="sm"
+                      className="min-h-11"
+                      variant="destructive"
+                      disabled={processando || !ativo}
+                      onClick={() => gerarOSPreventiva({ plano, ativo, vencida })}
+                    >
+                      Gerar OS preventiva e bloquear
+                    </Button>
+                  </div>
+                )}
+              </CartaoEquip>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Diálogo completo do plano de manutenção */}
       <DialogPlanoManutencao
