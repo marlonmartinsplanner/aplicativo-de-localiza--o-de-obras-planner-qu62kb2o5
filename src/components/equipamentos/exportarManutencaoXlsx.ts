@@ -3,7 +3,7 @@
 // filtrado atual das listas da tela (obra, busca, status, ativo parado e
 // período dos gráficos). Identidade Planner via baixarXlsxPlannerAbas.
 import { baixarXlsxPlannerAbas, type AbaXlsx, type ValorCel } from '@/lib/exportarXlsxPlanner'
-import { dataHoraBR } from '@/components/equipamentos/uiEquip'
+import { dataHoraBR, moedaBR } from '@/components/equipamentos/uiEquip'
 import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
 
 export type LinhaPlanoRel = {
@@ -44,6 +44,21 @@ function situacaoPlano(vencida: boolean): string {
   return vencida ? 'VENCIDA' : 'Em dia'
 }
 
+/** Custo da OS como texto em moeda (moedaBR já devolve '—' quando nulo). */
+function custoOS(os: OrdemServico): string {
+  return os.custo != null ? moedaBR(os.custo) : '—'
+}
+
+/** Aquisição do ativo como texto em moeda ('—' sem ativo/valor). */
+function aquisicaoAtivo(ativo?: Ativo): string {
+  return ativo?.valor_aquisicao != null ? moedaBR(ativo.valor_aquisicao) : '—'
+}
+
+/** Soma os custos numéricos exibidos (ignora null — não inventa zero na linha). */
+function somarCustos(valores: Array<number | null>): number {
+  return valores.reduce<number>((s, v) => (v != null ? s + v : s), 0)
+}
+
 export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOsRel[]): void {
   const emitidoEm = `Emitido em ${dataHoraBR(new Date().toISOString())}`
   const nomeArquivo = `relatorio-manutencao-${new Date().toISOString().slice(0, 10)}.xlsx`
@@ -60,6 +75,7 @@ export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOs
       'Última execução',
       'Obra',
       'Ativo no plano',
+      'Aquisição do equipamento',
     ],
     linhas: planos.map<ValorCel[]>(({ plano, ativo, vencida, ultimaConcluidaEm }) => [
       plano.nome,
@@ -69,8 +85,13 @@ export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOs
       ultimaConcluidaEm ? dataHoraBR(ultimaConcluidaEm) : 'Nunca realizada',
       nomeObra(plano.obra_expanded),
       plano.ativo_plano ? 'Sim' : 'Não',
+      aquisicaoAtivo(ativo),
     ]),
   }
+  // TOTAL da aba: planos não têm campo de custo no banco (equip_planos_manutencao);
+  // a coluna de aquisição é contextual e o mesmo ativo pode repetir em vários
+  // planos — somá-la inflaria o total, então a linha TOTAL fica só com o rótulo.
+  abaPlanos.linhas.push(['TOTAL', '', '', '', '', '', '', ''])
 
   const abaOS: AbaXlsx = {
     nomeAba: 'Ordens de serviço',
@@ -86,6 +107,8 @@ export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOs
       'Aberta em',
       'Concluída em',
       'Obra',
+      'Custo (R$)',
+      'Aquisição do equipamento',
     ],
     linhas: listaOs.map<ValorCel[]>(({ os, ativo }) => [
       os.numero,
@@ -97,8 +120,14 @@ export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOs
       os.aberta_em ? dataHoraBR(os.aberta_em) : '',
       os.concluida_em ? dataHoraBR(os.concluida_em) : '',
       nomeObra(os.obra_expanded),
+      custoOS(os),
+      aquisicaoAtivo(ativo),
     ]),
   }
+  // TOTAL da aba: soma dos custos de OS preenchidos (— entra como vazio);
+  // sem nenhum custo registrado, a célula fica vazia (nada de zero inventado)
+  const totalOS = somarCustos(listaOs.map(({ os }) => os.custo ?? null))
+  abaOS.linhas.push(['TOTAL', '', '', '', '', '', '', '', '', totalOS ? moedaBR(totalOS) : '', ''])
 
   baixarXlsxPlannerAbas(nomeArquivo, [abaPlanos, abaOS])
 }
