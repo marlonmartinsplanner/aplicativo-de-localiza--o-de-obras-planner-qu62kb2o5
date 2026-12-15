@@ -30,11 +30,14 @@ export function GraficoCustosPorObra({
   linhas,
   obraFiltroNome,
   busca,
+  periodo,
 }: {
   linhas: LinhaCustoAtivo[]
   /** Nome da obra escolhida no filtro ('' = todas) — para o subtítulo. */
   obraFiltroNome?: string
   busca?: string
+  /** Período de datas (De–Até) do recorte — só informativo, exibido no subtítulo. */
+  periodo?: { de: string; ate: string }
 }) {
   const dados = useMemo(() => agregarCustoPorObra(linhas), [linhas])
 
@@ -42,6 +45,7 @@ export function GraficoCustosPorObra({
     obraFiltroNome ? `obra: ${obraFiltroNome}` : '',
     busca ? `busca: "${busca}"` : '',
   ].filter(Boolean)
+  const dataBR = (iso: string) => iso.split('-').reverse().join('/')
 
   return (
     <CartaoEquip>
@@ -53,7 +57,15 @@ export function GraficoCustosPorObra({
           <p className="mb-2 text-sm text-slate-600">
             Custo total (OS + planos) somado por obra, do maior para o menor — {dados.length}{' '}
             {dados.length === 1 ? 'obra/grupo' : 'obras/grupos'} com custo no filtro atual
-            {filtrosAtivos.length > 0 && ` — filtros ativos: ${filtrosAtivos.join(', ')}`}.
+            {filtrosAtivos.length > 0 && ` — filtros ativos: ${filtrosAtivos.join(', ')}`}
+            {/* Subtítulo declara o recorte ativo (padrão da aba Manutenção) */}
+            {periodo?.de ? `, custos de OS e planos de ${dataBR(periodo.de)}` : ''}
+            {periodo?.ate
+              ? periodo?.de
+                ? ` a ${dataBR(periodo.ate)}`
+                : `, custos de OS e planos até ${dataBR(periodo.ate)}`
+              : ''}
+            .
           </p>
           <div
             role="img"

@@ -4,8 +4,8 @@
 // Somente leitura: nenhuma escrita, nenhuma migration — tudo é agregação
 // dos registros já existentes. A aba "Custos" irmã (AbaCustos.tsx) é a
 // apropriação por obra/competência; esta complementa por ativo.
-import { useEffect, useMemo, useState } from 'react'
-import { Download, FileDown, Search } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Download, FileDown, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/hooks/use-toast'
 import { useAlcadas } from '@/contexts/AlcadasContext'
@@ -27,6 +27,17 @@ const SEM_OBRA = 'Sem obra / Almoxarifado central'
 
 function nomeObraDe(ativo: Ativo): string {
   return ativo.almoxarifado || !ativo.obra_expanded?.nome ? SEM_OBRA : ativo.obra_expanded.nome
+}
+
+/** Mesma regra do filtro de período do gráfico da aba Manutenção (v0.0.156):
+ *  compara o dia 'YYYY-MM-DD' (de o.created) lexicograficamente; sem data,
+ *  só passa quando nenhum limite está ativo. */
+function dentroDoPeriodo(iso: string | undefined, de: string, ate: string): boolean {
+  if (!iso) return !de && !ate
+  const dia = iso.slice(0, 10)
+  if (de && dia < de) return false
+  if (ate && dia > ate) return false
+  return true
 }
 
 function descAtivo(a: Ativo): string {
@@ -132,21 +143,35 @@ export function AbaResumoCustos() {
   const { nivel } = useAlcadas()
   const podeAssinarImpressao = podeGravar(nivel('Equipamentos'))
   const [carregando, setCarregando] = useState(true)
-  const [linhas, setLinhas] = useState<LinhaCustoAtivo[]>([])
+  const [ativos, setAtivos] = useState<Ativo[]>([])
+  const [os, setOs] = useState<OrdemServico[]>([])
+  const [planos, setPlanos] = useState<PlanoManutencao[]>([])
   const [obras, setObras] = useState<Obra[]>([])
   const [busca, setBusca] = useState('')
   const [obraFiltro, setObraFiltro] = useState('')
+  // período do GRÁFICO (data de criação da OS/plano) — não afeta a tabela nem
+  // as exportações, mesmo padrão do gráfico da aba Manutenção
+  const [periodoDe, setPeriodoDe] = useState('')
+  const [periodoAte, setPeriodoAte] = useState('')
   /** Assinatura a risco desenhada na tela — EFÊMERA, só na folha impressa. */
   const [assinaturaRascunho, setAssinaturaRascunho] = useState('')
 
   useEffect(() => {
     let vivo = true
     Promise.all([listarAtivos(), listarOS(), listarPlanos()])
-      .then(([ativos, os, planos]) => {
-        if (vivo) setLinhas(agregar(ativos, os, planos))
+      .then(([a, o, p]) => {
+        if (vivo) {
+          setAtivos(a)
+          setOs(o)
+          setPlanos(p)
+        }
       })
       .catch(() => {
-        if (vivo) setLinhas([])
+        if (vivo) {
+          setAtivos([])
+          setOs([])
+          setPlanos([])
+        }
       })
       .finally(() => {
         if (vivo) setCarregando(false)
@@ -164,16 +189,45 @@ export function AbaResumoCustos() {
     }
   }, [])
 
-  const filtradas = useMemo(() => {
-    const q = busca.trim().toLowerCase()
-    const res = linhas.filter((l) => {
+  const linhas = useMemo(() => agregar(ativos, os, planos), [ativos, os, planos])
+
+  /** Predicado de obra + busca — o MESMO para a tabela e para o gráfico. */
+  const casaBuscaObra = useCallback(
+    (l: LinhaCustoAtivo) => {
       if (obraFiltro && l.obraId !== obraFiltro) return false
+      const q = busca.trim().toLowerCase()
       if (!q) return true
       return descAtivo(l.ativo).toLowerCase().includes(q)
-    })
+    },
+    [busca, obraFiltro],
+  )
+
+  const filtradas = useMemo(() => {
+    const res = linhas.filter(casaBuscaObra)
     // padrão do pedido: maior custo primeiro; sem custo vai para o fim
     return res.sort((a, b) => (b.custoTotal ?? -1) - (a.custoTotal ?? -1))
-  }, [linhas, busca, obraFiltro])
+  }, [linhas, casaBuscaObra])
+
+  /** Linhas do recorte do PERÍODO: re-agregação com só as OS/planos criados
+   *  no intervalo (data de criação, mesma data que a Manutenção usa). Só o
+   *  gráfico consome — a tabela, o Excel e o PDF seguem com `filtradas`. */
+  const osPeriodo = useMemo(
+    () => os.filter((o) => dentroDoPeriodo(o.created, periodoDe, periodoAte)),
+    [os, periodoDe, periodoAte],
+  )
+  const planosPeriodo = useMemo(
+    () => planos.filter((p) => dentroDoPeriodo(p.created, periodoDe, periodoAte)),
+    [planos, periodoDe, periodoAte],
+  )
+  const linhasPeriodo = useMemo(
+    () => agregar(ativos, osPeriodo, planosPeriodo),
+    [ativos, osPeriodo, planosPeriodo],
+  )
+  const filtradasGrafico = useMemo(
+    () => linhasPeriodo.filter(casaBuscaObra),
+    [linhasPeriodo, casaBuscaObra],
+  )
+  const periodoAtivo = !!(periodoDe || periodoAte)
 
   const totalGeral = useMemo(() => {
     let soma = 0
@@ -361,13 +415,60 @@ export function AbaResumoCustos() {
               <FileDown className="mr-1.5 h-4 w-4" aria-hidden="true" /> Exportar PDF
             </Button>
           </div>
+          {/* Período do gráfico: data de criação da OS/plano (não afeta a tabela
+              nem as exportações — mesmo padrão da aba Manutenção) */}
+          <div className="mt-1 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+            <div>
+              <label
+                htmlFor="resumo-custos-periodo-de"
+                className="mb-1 block text-sm font-medium text-slate-700"
+              >
+                Período do gráfico — De
+              </label>
+              <input
+                id="resumo-custos-periodo-de"
+                type="date"
+                className={inputCls}
+                value={periodoDe}
+                onChange={(e) => setPeriodoDe(e.target.value)}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="resumo-custos-periodo-ate"
+                className="mb-1 block text-sm font-medium text-slate-700"
+              >
+                Até
+              </label>
+              <input
+                id="resumo-custos-periodo-ate"
+                type="date"
+                className={inputCls}
+                value={periodoAte}
+                onChange={(e) => setPeriodoAte(e.target.value)}
+              />
+            </div>
+            {periodoAtivo && (
+              <Button
+                variant="outline"
+                className="min-h-11"
+                onClick={() => {
+                  setPeriodoDe('')
+                  setPeriodoAte('')
+                }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+                Limpar período
+              </Button>
+            )}
+          </div>
         </div>
-        {filtradas.length === 0 && linhas.length > 0 && (
-          <p className="mt-2 text-xs text-slate-500" role="status">
-            Nada para exportar com os filtros atuais.
-          </p>
-        )}
       </CartaoEquip>
+      {filtradas.length === 0 && linhas.length > 0 && (
+        <p className="mt-2 text-xs text-slate-500" role="status">
+          Nada para exportar com os filtros atuais.
+        </p>
+      )}
 
       {/* Assinatura a risco no ato da impressão (EFÊMERA — nada vai ao banco). */}
       {filtradas.length > 0 && (
@@ -389,11 +490,14 @@ export function AbaResumoCustos() {
       </div>
 
       {/* Gráfico de custos por obra — somente leitura, deriva das MESMAS linhas
-          filtradas da tabela (não toca no banco, na tabela nem nas exportações). */}
+          filtradas da tabela com o recorte de período do gráfico (De/Até). O
+          período afeta SÓ o gráfico: a tabela, o Excel e o PDF seguem com
+          `filtradas` (recorte por obra + busca de hoje), como na Manutenção. */}
       <GraficoCustosPorObra
-        linhas={filtradas}
+        linhas={filtradasGrafico}
         obraFiltroNome={nomeObraFiltro}
         busca={busca.trim()}
+        periodo={{ de: periodoDe, ate: periodoAte }}
       />
 
       {filtradas.length === 0 ? (
