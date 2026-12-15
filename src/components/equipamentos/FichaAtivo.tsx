@@ -32,6 +32,7 @@ import {
   agoraISO,
 } from '@/services/equipamentos'
 import { DialogBaixaExclusao, type TipoBaixaExclusao } from './DialogBaixaExclusao'
+import ComboboxDestinoEquipamento from './ComboboxDestinoEquipamento'
 import { ChecklistsAtivo } from './ChecklistsAtivo'
 import { podeBaixaExclusao } from '@/lib/setores'
 import { usePerfis } from '@/hooks/usePerfis'
@@ -40,6 +41,7 @@ import type { Ativo, Cautela, EventoEquip } from '@/types/equipamentos'
 import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
+import { ALMOX_DESTINO } from './ComboboxDestinoEquipamento'
 
 interface Props {
   ativo: Ativo
@@ -57,6 +59,8 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
   const [acao, setAcao] = useState<null | 'retirada' | 'devolucao' | 'transferencia'>(null)
   const [pessoa, setPessoa] = useState('')
   const [obraDestino, setObraDestino] = useState('')
+  /** destino da transferência: obra (id) ou almoxarifado central ("__almoxarifado__") */
+  const [destino, setDestino] = useState('')
   const [assinatura, setAssinatura] = useState('')
   const [obras, setObras] = useState<Obra[]>([])
   const [processando, setProcessando] = useState(false)
@@ -145,8 +149,9 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
         )
         await atualizarAtivo(ativo.id, { status: 'Disponível', responsavel: '' })
       } else if (acao === 'transferencia') {
-        if (!obraDestino) {
-          toast({ title: 'Escolha a obra de destino.', variant: 'destructive' })
+        const paraAlmox = destino === ALMOX_DESTINO
+        if (!destino) {
+          toast({ title: 'Escolha a obra de destino ou o Almoxarifado.', variant: 'destructive' })
           setProcessando(false)
           return
         }
@@ -157,26 +162,31 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
             assinatura_devolucao: assinatura,
           })
         }
-        const nomeDestino = obras.find((o) => o.id === obraDestino)?.nome || 'obra destino'
+        const nomeDestino = paraAlmox
+          ? 'Almoxarifado central'
+          : (obras.find((o) => o.id === destino)?.nome ?? 'obra destino')
         await criarCautela({
           ativo: ativo.id,
-          obra: obraDestino,
+          obra: paraAlmox ? '' : destino,
           tipo: 'Transferência',
           pessoa,
           data: agoraISO(),
           assinatura,
           devolvida: false,
           criado_por: usuario?.id || '',
+          ...(paraAlmox ? { almoxarifado: true } : {}),
         })
         await registrar(
           'Transferência',
           ativo.obra || '—',
-          obraDestino,
+          paraAlmox ? 'Almoxarifado central' : destino,
           `Transferido para ${nomeDestino}, recebido por ${pessoa} (em trânsito até o aceite)`,
         )
         await atualizarAtivo(ativo.id, {
           status: 'Em trânsito',
-          obra: obraDestino,
+          ...(paraAlmox
+            ? { obra: '', almoxarifado: true }
+            : { obra: destino, almoxarifado: false }),
           responsavel: pessoa,
         })
       }
@@ -186,11 +196,14 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
             ? 'Retirada registrada.'
             : acao === 'devolucao'
               ? 'Devolução registrada.'
-              : 'Transferência registrada (em trânsito).',
+              : destino === ALMOX_DESTINO
+                ? 'Transferência para o Almoxarifado registrada (em trânsito).'
+                : 'Transferência registrada (em trânsito).',
       })
       setAcao(null)
       setAssinatura('')
       setPessoa('')
+      setDestino('')
       aoMudar()
     } catch (e) {
       toast({
@@ -269,7 +282,7 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
                 <h3 className="mb-1 font-semibold text-slate-800">
                   {acao === 'retirada' && 'Termo de responsabilidade — retirada'}
                   {acao === 'devolucao' && 'Devolução do ativo'}
-                  {acao === 'transferencia' && 'Transferência entre obras'}
+                  {acao === 'transferencia' && 'Transferência de equipamento'}
                 </h3>
                 <p className="mb-3 text-xs text-slate-600">
                   Declaro que recebi o ativo <strong>{ativo.descricao}</strong> (
@@ -291,20 +304,14 @@ export function FichaAtivo({ ativo, aberto, onFechar, aoMudar, urlFicha }: Props
                   </div>
                   {acao === 'transferencia' && (
                     <div>
-                      <Rotulo htmlFor="ficha-obra-dest">Obra de destino</Rotulo>
-                      <select
-                        id="ficha-obra-dest"
-                        className={inputCls}
-                        value={obraDestino}
-                        onChange={(e) => setObraDestino(e.target.value)}
-                      >
-                        <option value="">Selecione…</option>
-                        {obras.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.codigo} — {o.nome}
-                          </option>
-                        ))}
-                      </select>
+                      <Rotulo htmlFor="ficha-obra-dest">Destino (obra ou Almoxarifado)</Rotulo>
+                      <ComboboxDestinoEquipamento
+                        obras={obras}
+                        valor={destino}
+                        aoEscolher={(d) =>
+                          setDestino(d.tipo === 'almoxarifado' ? ALMOX_DESTINO : d.id)
+                        }
+                      />
                     </div>
                   )}
                 </div>

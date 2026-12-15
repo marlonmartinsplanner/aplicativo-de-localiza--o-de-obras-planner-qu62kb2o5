@@ -101,10 +101,32 @@ export function BadgeRequisicao({ status }: { status: StatusRequisicao }) {
   )
 }
 
-/** Chip de categoria de material. */
+const COR_CATEGORIA: Partial<Record<CategoriaMaterial, string>> = {
+  Aço: 'bg-slate-100 text-slate-700',
+  Cimento: 'bg-stone-100 text-stone-700',
+  Drenagem: 'bg-sky-50 text-sky-700',
+  Pintura: 'bg-indigo-50 text-indigo-700',
+  EPI: 'bg-emerald-50 text-emerald-700',
+  Outro: 'bg-gray-100 text-gray-600',
+  'Materiais elétricos': 'bg-yellow-50 text-yellow-700',
+  'Materiais hidráulicos': 'bg-cyan-50 text-cyan-700',
+  Impermeabilização: 'bg-blue-50 text-blue-700',
+  'Revestimentos e pisos': 'bg-orange-50 text-orange-700',
+  Esquadrias: 'bg-amber-50 text-amber-700',
+  'Louças e metais sanitários': 'bg-teal-50 text-teal-700',
+  'Ferramentas manuais': 'bg-red-50 text-red-700',
+  'Ferramentas elétricas': 'bg-lime-50 text-lime-700',
+  Equipamentos: 'bg-violet-50 text-violet-700',
+  'Consumíveis operacionais': 'bg-fuchsia-50 text-fuchsia-700',
+  'Combustíveis e lubrificantes': 'bg-rose-50 text-rose-700',
+  Sinalização: 'bg-green-50 text-green-700',
+}
+
+/** Chip de categoria de material (cor por categoria, com fallback neutro). */
 export function ChipCategoria({ c }: { c: CategoriaMaterial }) {
+  const cls = COR_CATEGORIA[c] ?? 'bg-gray-100 text-gray-600'
   return (
-    <Badge variant="outline" className="text-[11px]">
+    <Badge variant="outline" className={cn('text-[11px] border-transparent', cls)}>
       {c}
     </Badge>
   )

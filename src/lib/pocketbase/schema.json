@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T20:50:12.084Z",
+  "generatedAt": "2026-12-15T10:27:43.481Z",
   "collections": [
     {
       "name": "users",
@@ -2738,6 +2738,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "almoxarifado",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -3128,6 +3134,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "almoxarifado",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_equip_cautela_ativo ON equip_cautelas (ativo, data)"]
@@ -5018,7 +5030,26 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["Aço", "Cimento", "Drenagem", "Pintura", "EPI", "Outro"]
+          "selectValues": [
+            "Aço",
+            "Cimento",
+            "Drenagem",
+            "Pintura",
+            "EPI",
+            "Outro",
+            "Materiais elétricos",
+            "Materiais hidráulicos",
+            "Impermeabilização",
+            "Revestimentos e pisos",
+            "Esquadrias",
+            "Louças e metais sanitários",
+            "Ferramentas manuais",
+            "Ferramentas elétricas",
+            "Equipamentos",
+            "Consumíveis operacionais",
+            "Combustíveis e lubrificantes",
+            "Sinalização"
+          ]
         },
         {
           "name": "unidade",

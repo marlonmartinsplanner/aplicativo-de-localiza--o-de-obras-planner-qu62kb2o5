@@ -35,7 +35,31 @@ function normalizaCategoria(v: string): CategoriaMaterial | '' {
   const s = (v || '').trim()
   if (!s) return ''
   const achou = CATEGORIAS_MATERIAL.find((c) => c.toLowerCase() === s.toLowerCase())
-  return achou ?? ''
+  if (achou) return achou
+  // Variações comuns: singular/plural e acentuação ("hidraulica", "lOUÇA", "EPI's"...).
+  const n = s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+  const novas = [
+    'materiais eletricos',
+    'materiais hidraulicos',
+    'impermeabilizacao',
+    'revestimentos e pisos',
+    'esquadrias',
+    'loucas e metais sanitarios',
+    'ferramentas manuais',
+    'ferramentas eletricas',
+    'equipamentos',
+    'consumiveis operacionais',
+    'combustiveis e lubrificantes',
+    'sinalizacao',
+  ] as const
+  const idx = novas.findIndex((c) => c === n || c === n.replace(/s$/, ''))
+  if (idx >= 0) return CATEGORIAS_MATERIAL[6 + idx]
+  if (n === 'ferramenta' || n === 'ferramentas') return 'Ferramentas manuais'
+  if (n === 'eletrica' || n === 'eletrico') return 'Materiais elétricos'
+  return ''
 }
 
 function normalizaUnidade(v: string): UnidadeMaterial {
@@ -99,7 +123,7 @@ export function baixarModeloMateriais() {
     {
       codigo: 'FER-001',
       descricao: 'Disco de corte 7 pol.',
-      categoria: 'Ferramenta',
+      categoria: 'Ferramentas manuais',
       unidade: 'un',
       estoque_minimo: '5',
       estoque_atual: '0',

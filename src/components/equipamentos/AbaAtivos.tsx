@@ -134,6 +134,17 @@ export function AbaAtivos() {
     })
   }, [ativos, busca, filtroClasse])
 
+  // Ativos visíveis nos botões de classe (mesma regra da lista: sem baixados/excluídos)
+  const ativosNaoBaixados = useMemo(
+    () => ativos.filter((a) => !a.deletado && a.status !== 'Baixado'),
+    [ativos],
+  )
+  const contagemPorClasse = useMemo(() => {
+    const m: Partial<Record<ClasseAtivo, number>> = {}
+    for (const a of ativosNaoBaixados) m[a.classe] = (m[a.classe] ?? 0) + 1
+    return m
+  }, [ativosNaoBaixados])
+
   function urlFicha(a: Ativo) {
     return `${window.location.origin}/equipamentos?ativo=${a.id}`
   }
@@ -336,11 +347,12 @@ export function AbaAtivos() {
           onChange={(e) => setBusca(e.target.value)}
           aria-label="Buscar ativos"
         />
-        <div className="flex gap-1.5" role="group" aria-label="Filtrar por classe">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por classe">
           <button
             type="button"
             aria-pressed={filtroClasse === ''}
             onClick={() => setFiltroClasse('')}
+            title="Mostrar equipamentos de todas as classes"
             className={cn(
               'min-h-11 rounded-md border px-3 text-sm font-medium',
               filtroClasse === ''
@@ -348,7 +360,7 @@ export function AbaAtivos() {
                 : 'border-slate-300 bg-white text-slate-700',
             )}
           >
-            Todas
+            Todas ({ativosNaoBaixados.length})
           </button>
           {CLASSES.map((c) => (
             <button
@@ -356,6 +368,7 @@ export function AbaAtivos() {
               type="button"
               aria-pressed={filtroClasse === c}
               onClick={() => setFiltroClasse(c)}
+              title={CLASSES_INFO[c].desc}
               className={cn(
                 'min-h-11 rounded-md border px-3 text-sm font-medium',
                 filtroClasse === c
@@ -363,7 +376,7 @@ export function AbaAtivos() {
                   : 'border-slate-300 bg-white text-slate-700',
               )}
             >
-              {c}
+              {c} ({contagemPorClasse[c] ?? 0})
             </button>
           ))}
         </div>

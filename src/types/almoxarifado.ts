@@ -1,5 +1,23 @@
 // Tipos do módulo ALMOXARIFADO (materiais de canteiro, NÃO equip_*).
-export type CategoriaMaterial = 'Aço' | 'Cimento' | 'Drenagem' | 'Pintura' | 'EPI' | 'Outro'
+export type CategoriaMaterial =
+  | 'Aço'
+  | 'Cimento'
+  | 'Drenagem'
+  | 'Pintura'
+  | 'EPI'
+  | 'Outro'
+  | 'Materiais elétricos'
+  | 'Materiais hidráulicos'
+  | 'Impermeabilização'
+  | 'Revestimentos e pisos'
+  | 'Esquadrias'
+  | 'Louças e metais sanitários'
+  | 'Ferramentas manuais'
+  | 'Ferramentas elétricas'
+  | 'Equipamentos'
+  | 'Consumíveis operacionais'
+  | 'Combustíveis e lubrificantes'
+  | 'Sinalização'
 export type UnidadeMaterial = 'm' | 'm²' | 'kg' | 'saco' | 'un' | 'lt' | 'cx'
 export type StatusInspecao = 'Pendente' | 'Aprovado' | 'Reprovado'
 export type StatusRequisicao = 'Pendente' | 'Atendida' | 'Parcial' | 'Recusada'
@@ -11,6 +29,18 @@ export const CATEGORIAS_MATERIAL: CategoriaMaterial[] = [
   'Pintura',
   'EPI',
   'Outro',
+  'Materiais elétricos',
+  'Materiais hidráulicos',
+  'Impermeabilização',
+  'Revestimentos e pisos',
+  'Esquadrias',
+  'Louças e metais sanitários',
+  'Ferramentas manuais',
+  'Ferramentas elétricas',
+  'Equipamentos',
+  'Consumíveis operacionais',
+  'Combustíveis e lubrificantes',
+  'Sinalização',
 ]
 export const UNIDADES_MATERIAL: UnidadeMaterial[] = ['m', 'm²', 'kg', 'saco', 'un', 'lt', 'cx']
 export const MOTIVOS_REPROVACAO = [

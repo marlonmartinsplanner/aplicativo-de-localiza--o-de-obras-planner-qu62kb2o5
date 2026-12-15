@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
+import { CATEGORIAS_MATERIAL } from '@/types/almoxarifado'
 import { criarMaterial } from '@/services/almoxarifado'
 import {
   baixarModeloMateriais,
@@ -110,6 +111,8 @@ export function DialogImportacaoMateriais({ open, onOpenChange, onImportados }: 
           <DialogTitle>Importar materiais por planilha</DialogTitle>
           <DialogDescription>
             Baixe o modelo, preencha e envie um arquivo Excel (.xlsx) ou CSV.
+            <br />
+            Categorias aceitas: {CATEGORIAS_MATERIAL.join(', ')}.
           </DialogDescription>
         </DialogHeader>
 

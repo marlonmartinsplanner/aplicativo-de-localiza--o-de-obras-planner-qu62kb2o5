@@ -75,6 +75,8 @@ export interface Ativo {
   criticidade: 'A' | 'B' | 'C' | ''
   status: StatusAtivo
   obra: string | ''
+  /** true = ativo está no Almoxarifado central (obra vazia) */
+  almoxarifado: boolean
   obra_expanded?: { id: string; nome: string }
   responsavel: string
   locador: string
@@ -154,6 +156,8 @@ export interface Cautela {
   data_devolucao: string
   assinatura_devolucao: string
   criado_por: string
+  /** true = transferência/destino é o Almoxarifado central (obra vazia) */
+  almoxarifado: boolean
   expand?: { ativo?: Ativo; obra?: { id: string; nome: string } }
 }
 
