@@ -249,6 +249,9 @@ export interface PlanoManutencao {
   itens_plano: ItemPlanoManutencao[] | null
   criado_por: string
   alterado_por: string
+  /** obra atual do ativo — o plano a acompanha (mig 0046/0047) */
+  obra: string | ''
+  obra_expanded?: { id: string; nome: string }
 }
 
 export interface OrdemServico {
@@ -275,6 +278,9 @@ export interface OrdemServico {
   orcamento_descricao: string
   orcamento_status: 'Pendente' | 'Aprovado' | 'Reprovado' | ''
   orcamento_aprovado_por: string
+  /** obra do ativo quando a OS foi aberta — acompanha o ativo em aberto (mig 0046/0047) */
+  obra: string | ''
+  obra_expanded?: { id: string; nome: string }
   fotos: string[]
   /** Assinatura manuscrita ("risco") — PNG em data URL (mig 0040). */
   assinatura_risco?: string

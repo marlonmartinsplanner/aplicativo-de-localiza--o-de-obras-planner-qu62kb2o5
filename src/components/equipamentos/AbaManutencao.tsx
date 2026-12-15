@@ -25,6 +25,7 @@ import {
 import { preventivaVencida } from '@/utils/regrasEquipamentos'
 import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
 import { DialogPlanoManutencao } from '@/components/equipamentos/DialogPlanoManutencao'
+import { ChipObraEquip } from '@/components/equipamentos/ChipObraEquip'
 import { DialogOS } from '@/components/equipamentos/DialogOS'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
@@ -235,6 +236,10 @@ export function AbaManutencao() {
                     ? ` · última: ${dataHoraBR(ultima.concluida_em)}`
                     : ' · nunca realizada'}
                 </p>
+                {/* obra do plano (acompanha o ativo) — chip discreto */}
+                <div className="mt-1.5">
+                  <ChipObraEquip idObra={plano.obra} nomeObra={plano.obra_expanded?.nome} />
+                </div>
                 {vencida && (
                   <div className="mt-2">
                     <Button
@@ -301,6 +306,10 @@ export function AbaManutencao() {
                     aberta em {dataHoraBR(o.aberta_em)}
                     {o.parado_de || o.ativo_parado ? ' · ativo PARADO' : ''}
                   </p>
+                  {/* obra da OS (acompanha o ativo) — chip discreto */}
+                  <div className="mt-1">
+                    <ChipObraEquip idObra={o.obra} nomeObra={o.obra_expanded?.nome} />
+                  </div>
                   <div className="mt-1.5">
                     <Button
                       size="sm"

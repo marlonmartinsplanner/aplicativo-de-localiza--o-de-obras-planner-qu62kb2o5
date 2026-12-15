@@ -107,7 +107,9 @@ export function DialogPlanoManutencao({
     const referencia = f.referenciaManual.trim() || 'N.A'
     setProcessando(true)
     // o plano nasce vinculado à obra atual do ativo — ao transferir o
-    // equipamento, o hook de equipamentos move o plano junto (mig 0046: campo obra)
+    // equipamento, o hook de equipamentos move o plano junto (mig 0046: campo obra).
+    // A partir de 0047 o hook também carimba a obra no create de plano e OS
+    // (cobre qualquer caminho), e criarOS() faz o mesmo na UI das OS.
     const ativoSelecionado = ativos.find((a) => a.id === f.ativo)
     const body = {
       nome: f.nome.trim(),

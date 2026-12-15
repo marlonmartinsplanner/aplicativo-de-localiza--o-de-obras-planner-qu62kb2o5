@@ -17,6 +17,57 @@
 // new Record(e.app.findCollectionByNameOrId(...)) — nunca new Record com string;
 // sempre record.id (nunca .getId()).
 
+// ---------------------------------------------------------------
+// 0) CRIAÇÃO: plano de manutenção e OS nascem com a obra ATUAL do ativo
+//    (cobertura por hook, valendo para qualquer caminho de escrita: UI,
+//    importação em massa, integração). A obra acompanha o ativo (opção
+//    "Acompanhar o ativo") desde o nascimento do registro.
+//    (JSVM: nada no escopo do arquivo — lógica inteira dentro do callback.)
+// ---------------------------------------------------------------
+onRecordAfterCreateSuccess('equip_planos_manutencao', (e) => {
+  const app = e.app
+  const rec = e.record
+  try {
+    const ativoId = rec.getString('ativo') || ''
+    let obra = rec.getString('obra') || ''
+    if (!obra && ativoId) {
+      try {
+        obra = app.findRecordById('equip_ativos', ativoId).getString('obra') || ''
+      } catch (_) {}
+    }
+    if (obra && obra !== (rec.getString('obra') || '')) {
+      rec.set('obra', obra)
+      app.save(rec)
+      console.log('[equipamentos] plano ' + rec.id + ' nasceu com obra ' + obra)
+    }
+  } catch (err) {
+    console.log('[equipamentos] falha ao carimbar obra do plano no create: ' + err)
+  }
+  e.next()
+})
+
+onRecordAfterCreateSuccess('equip_os', (e) => {
+  const app = e.app
+  const rec = e.record
+  try {
+    const ativoId = rec.getString('ativo') || ''
+    let obra = rec.getString('obra') || ''
+    if (!obra && ativoId) {
+      try {
+        obra = app.findRecordById('equip_ativos', ativoId).getString('obra') || ''
+      } catch (_) {}
+    }
+    if (obra && obra !== (rec.getString('obra') || '')) {
+      rec.set('obra', obra)
+      app.save(rec)
+      console.log('[equipamentos] OS ' + rec.id + ' nasceu com obra ' + obra)
+    }
+  } catch (err) {
+    console.log('[equipamentos] falha ao carimbar obra da OS no create: ' + err)
+  }
+  e.next()
+})
+
 onRecordAfterUpdateSuccess(
   'equip_ativos',
   (e) => {
