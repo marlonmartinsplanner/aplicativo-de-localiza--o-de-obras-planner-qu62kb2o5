@@ -37,6 +37,9 @@ import { useToast } from '@/hooks/use-toast'
 /** Valor do select que significa "OS/plano sem obra" (ativo no Almoxarifado central). */
 const SEM_OBRA = '__sem_obra__'
 
+/** Status reais de OS (mesmos valores do tipo OrdemServico, usados na tela). */
+const STATUS_OS = ['Aberta', 'Em execução', 'Concluída', 'Cancelada'] as const
+
 /** true quando a data (ISO) do registro cai no período De–Até (data de
  * criação, campo `created` do PocketBase). Datas vazias = sem filtro. */
 function dentroDoPeriodo(iso: string | undefined, de: string, ate: string): boolean {
@@ -58,6 +61,7 @@ export function AbaManutencao() {
   const [dialogPlano, setDialogPlano] = useState(false)
   const [osSelecionada, setOsSelecionada] = useState<OrdemServico | null>(null)
   const [filtroParado, setFiltroParado] = useState(false)
+  const [statusFiltro, setStatusFiltro] = useState('')
   const [obras, setObras] = useState<Obra[]>([])
   const [busca, setBusca] = useState('')
   const [obraFiltro, setObraFiltro] = useState('')
@@ -244,8 +248,14 @@ export function AbaManutencao() {
 
   if (carregando) return <Carregando />
 
-  const osAbertas = os
-    .filter((o) => o.status === 'Aberta' || o.status === 'Em execução')
+  // Lista-base de OS: sem status escolhido = só as em aberto (comportamento de
+  // sempre); com status escolhido = todas as OS daquele status (inclui
+  // concluídas/canceladas, que hoje não aparecem na lista).
+  const osBase = statusFiltro
+    ? os.filter((o) => o.status === statusFiltro)
+    : os.filter((o) => o.status === 'Aberta' || o.status === 'Em execução')
+
+  const osAbertas = osBase
     .filter((o) => (filtroParado ? o.ativo_parado || !!o.parado_de : true))
     .filter((o) => {
       if (!casaObra(o.obra)) return false
@@ -306,6 +316,24 @@ export function AbaManutencao() {
                 </option>
               ))}
               <option value={SEM_OBRA}>Sem obra / Almoxarifado central</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="manut-status" className="mb-1 block text-sm font-medium text-slate-700">
+              Status da OS
+            </label>
+            <select
+              id="manut-status"
+              className={inputCls}
+              value={statusFiltro}
+              onChange={(e) => setStatusFiltro(e.target.value)}
+            >
+              <option value="">Todos os status</option>
+              {STATUS_OS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
             </select>
           </div>
           {/* Período do gráfico: data de criação da OS/plano (não afeta as listas) */}
@@ -437,7 +465,9 @@ export function AbaManutencao() {
       <section>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-slate-800">
-            Ordens de serviço abertas ({osAbertas.length})
+            {statusFiltro
+              ? `Ordens de serviço — ${statusFiltro} (${osAbertas.length})`
+              : `Ordens de serviço abertas (${osAbertas.length})`}
           </h2>
           <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
             <input
@@ -451,9 +481,15 @@ export function AbaManutencao() {
         </div>
         {osAbertas.length === 0 ? (
           <Vazio>
-            {os.some((o) => o.status === 'Aberta' || o.status === 'Em execução')
-              ? 'Nenhuma OS aberta com os filtros atuais.'
-              : 'Nenhuma OS aberta.'}
+            {(
+              statusFiltro
+                ? os.some((o) => o.status === statusFiltro)
+                : os.some((o) => o.status === 'Aberta' || o.status === 'Em execução')
+            )
+              ? 'Nenhuma OS com os filtros atuais.'
+              : statusFiltro
+                ? `Nenhuma OS ${statusFiltro.toLowerCase()}.`
+                : 'Nenhuma OS aberta.'}
           </Vazio>
         ) : (
           <ul className="space-y-1.5">
