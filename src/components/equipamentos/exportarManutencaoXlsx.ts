@@ -126,8 +126,10 @@ export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOs
   }
   // TOTAL da aba: soma dos custos de OS preenchidos (— entra como vazio);
   // sem nenhum custo registrado, a célula fica vazia (nada de zero inventado)
-  const totalOS = somarCustos(listaOs.map(({ os }) => os.custo ?? null))
-  abaOS.linhas.push(['TOTAL', '', '', '', '', '', '', '', '', totalOS ? moedaBR(totalOS) : '', ''])
+  const custosOS = listaOs.map(({ os }) => (os.custo != null ? os.custo : null))
+  const totalOS = somarCustos(custosOS)
+  const totalOSTxt = custosOS.some((c) => c != null) ? moedaBR(totalOS) : ''
+  abaOS.linhas.push(['TOTAL', '', '', '', '', '', '', '', '', totalOSTxt, ''])
 
   baixarXlsxPlannerAbas(nomeArquivo, [abaPlanos, abaOS])
 }
