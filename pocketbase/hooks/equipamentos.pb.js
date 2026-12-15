@@ -1,14 +1,21 @@
 // Hook do módulo EQUIPAMENTOS (PocketBase / Skip Cloud) — roda no SERVIDOR.
-// Histórico de transferências: sempre que um registro de equip_ativos muda de
-// posição (obra ou almoxarifado), grava em equip_transferencias:
-//   de onde (obra de origem ou "Almoxarifado central"),
-//   para onde (obra de destino ou "Almoxarifado central"),
-//   data/hora e usuário que executou (e.requestInfo().auth).
-// Captura qualquer caminho de escrita (ficha do ativo, importação em massa,
-// integrações), não só o botão "Transferir" da UI.
+// 1) Histórico de transferências: sempre que um registro de equip_ativos muda
+//    de posição (obra ou almoxarifado), grava em equip_transferencias:
+//      de onde (obra de origem ou "Almoxarifado central"),
+//      para onde (obra de destino ou "Almoxarifado central"),
+//      data/hora e usuário que executou (e.requestInfo().auth).
+//    Captura qualquer caminho de escrita (ficha do ativo, importação em massa,
+//    integrações), não só o botão "Transferir" da UI.
+// 2) ACOMPANHAMENTO (opção "Acompanhar o ativo"): na mesma mudança de posição,
+//    o plano de manutenção do ativo e as OS em aberto (Aberta/Em execução)
+//    passam a apontar para o mesmo lugar do equipamento — obra de destino ou
+//    Almoxarifado central (obra vazia). Enviado de volta a uma obra, o vínculo
+//    se restaura. OS concluídas/canceladas e planos não são apagados nem
+//    concluídos por causa da transferência.
 //
 // Regras JSVM do projeto: nada fora de callbacks; sempre
-// new Record(e.app.findCollectionByNameOrId(...)) — nunca new Record com string.
+// new Record(e.app.findCollectionByNameOrId(...)) — nunca new Record com string;
+// sempre record.id (nunca .getId()).
 
 onRecordAfterUpdateSuccess(
   'equip_ativos',
@@ -37,7 +44,7 @@ onRecordAfterUpdateSuccess(
     const destinoObra = rec.getString('obra') || ''
     const destinoAlmox = rec.getBool('almoxarifado') || false
 
-    // sem mudança de posição: nada a registrar
+    // sem mudança de posição: nada a registrar nem a propagar
     const mesmoDestino = origemObra === destinoObra && origemAlmox === destinoAlmox
     const origemVazia = !origemObra && !origemAlmox
     if (mesmoDestino || origemVazia) {
@@ -45,6 +52,54 @@ onRecordAfterUpdateSuccess(
       return
     }
 
+    // ---------------------------------------------------------------
+    // 1) Plano de manutenção + OS em aberto ACOMPANHAM o equipamento.
+    //    Roda ANTES de gravar a transferência (e só se ela ainda não
+    //    existir), para que o estado do plano/OS no registro do histórico
+    //    já reflita a obra de destino. Nunca apaga nem conclui OS.
+    // ---------------------------------------------------------------
+    const destinoIgualOrigem = origemObra === destinoObra // mero toggle de almoxarifado
+    try {
+      // a) planos de manutenção do ativo: apontam para o destino (obra ou vazio=almox)
+      const planos = app.findRecordsByFilter(
+        'equip_planos_manutencao',
+        'ativo = {:id} && obra != {:obra}',
+        '',
+        200,
+        0,
+        { id: rec.id, obra: destinoObra },
+      )
+      planos.forEach(function (p) {
+        p.set('obra', destinoObra)
+        app.save(p)
+      })
+
+      // b) OS em aberto do ativo: mesma coisa (concluídas/canceladas ficam
+      //    com a obra da época, como histórico)
+      const osAbertas = app.findRecordsByFilter(
+        'equip_os',
+        'ativo = {:id} && (status = "Aberta" || status = "Em execução") && obra != {:obra}',
+        '',
+        200,
+        0,
+        { id: rec.id, obra: destinoObra },
+      )
+      osAbertas.forEach(function (o) {
+        o.set('obra', destinoObra)
+        app.save(o)
+      })
+    } catch (err) {
+      console.log(
+        '[equipamentos] falha ao propagar plano/OS na transferência (' +
+          (destinoIgualOrigem ? 'toggle almoxarifado' : 'obra ' + destinoObra) +
+          '): ' +
+          err,
+      )
+    }
+
+    // ---------------------------------------------------------------
+    // 2) Histórico: grava a transferência (comportamento mantido igual).
+    // ---------------------------------------------------------------
     const obsRec = (() => {
       try {
         return rec.getString('obs_transferencia') || ''

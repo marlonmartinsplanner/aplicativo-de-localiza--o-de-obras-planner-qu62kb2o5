@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T10:44:46.120Z",
+  "generatedAt": "2026-12-15T13:05:01.381Z",
   "collections": [
     {
       "name": "users",
@@ -3353,6 +3353,13 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "obras"
         }
       ],
       "indexes": ["CREATE INDEX idx_equip_plano_ativo ON equip_planos_manutencao (ativo)"]
@@ -3530,6 +3537,13 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "obra",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "obras"
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_equip_os_numero ON equip_os (numero)"]

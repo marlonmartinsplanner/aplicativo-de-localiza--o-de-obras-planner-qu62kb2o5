@@ -106,9 +106,13 @@ export function DialogPlanoManutencao({
     // equipe) para não estourar 400 de campo required vazio.
     const referencia = f.referenciaManual.trim() || 'N.A'
     setProcessando(true)
+    // o plano nasce vinculado à obra atual do ativo — ao transferir o
+    // equipamento, o hook de equipamentos move o plano junto (mig 0046: campo obra)
+    const ativoSelecionado = ativos.find((a) => a.id === f.ativo)
     const body = {
       nome: f.nome.trim(),
       ativo: f.ativo,
+      obra: ativoSelecionado?.obra || null,
       categoria: f.categoria || null,
       por_tempo_dias: f.porTempo ? Number(f.porTempo) : null,
       por_horas: f.porHoras ? Number(f.porHoras.replace(',', '.')) : null,
