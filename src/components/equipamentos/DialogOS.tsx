@@ -216,6 +216,21 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
 
   const fotosImpressao = fotosOS(os)
 
+  /** Exporta a OS em PDF reusando a MESMA folha de impressão do diálogo
+   *  (#impressao-os-equip, padrão do comparativo de metas v0.0.144): avisa
+   *  para escolher "Salvar como PDF" e abre o diálogo de impressão do
+   *  navegador. Leitura — sem gate de edição; o CSS @media print do DialogOS
+   *  já isola só a folha. Não disponível em modo criação (a OS ainda não
+   *  existe, não há o que exportar). */
+  const exportarPdf = () => {
+    toast({
+      title: 'Escolha "Salvar como PDF"',
+      description:
+        'No diálogo de impressão do navegador, selecione "Salvar como PDF" como destino para gerar o arquivo.',
+    })
+    window.print()
+  }
+
   return (
     <>
       <Dialog open={aberto} onOpenChange={(v) => (!v ? onFechar() : null)}>
@@ -501,6 +516,16 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
             </div>
 
             <div className="flex justify-end gap-2">
+              {!novo && (
+                <Button
+                  variant="outline"
+                  className="min-h-11 mr-auto"
+                  onClick={exportarPdf}
+                  aria-label={`Exportar OS ${os.numero} em PDF`}
+                >
+                  Exportar PDF
+                </Button>
+              )}
               <Button
                 variant="outline"
                 className="min-h-11"
