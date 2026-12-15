@@ -17,6 +17,7 @@ import {
   FolhaResumoCustos,
   imprimirFolhaResumoCustos,
 } from '@/components/equipamentos/FolhaResumoCustos'
+import { GraficoCustosPorObra } from '@/components/equipamentos/GraficoCustosPorObra'
 import { listarAtivos, listarOS, listarPlanos } from '@/services/equipamentos'
 import { listarObras } from '@/services/obras'
 import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
@@ -386,6 +387,14 @@ export function AbaResumoCustos() {
           {linhas.length !== filtradas.length && ` (de ${linhas.length})`}
         </p>
       </div>
+
+      {/* Gráfico de custos por obra — somente leitura, deriva das MESMAS linhas
+          filtradas da tabela (não toca no banco, na tabela nem nas exportações). */}
+      <GraficoCustosPorObra
+        linhas={filtradas}
+        obraFiltroNome={nomeObraFiltro}
+        busca={busca.trim()}
+      />
 
       {filtradas.length === 0 ? (
         <Vazio>
