@@ -5,10 +5,18 @@
 // dos registros já existentes. A aba "Custos" irmã (AbaCustos.tsx) é a
 // apropriação por obra/competência; esta complementa por ativo.
 import { useEffect, useMemo, useState } from 'react'
-import { Download, Search } from 'lucide-react'
+import { Download, FileDown, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/hooks/use-toast'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { podeGravar } from '@/lib/alcadas'
+import { AssinaturaRascunho } from '@/components/AssinaturaRascunho'
 import { CartaoEquip, Rotulo, Carregando, Vazio, moedaBR, inputCls, dataHoraBR } from './uiEquip'
 import { baixarXlsxPlanner, type ValorCel } from '@/lib/exportarXlsxPlanner'
+import {
+  FolhaResumoCustos,
+  imprimirFolhaResumoCustos,
+} from '@/components/equipamentos/FolhaResumoCustos'
 import { listarAtivos, listarOS, listarPlanos } from '@/services/equipamentos'
 import { listarObras } from '@/services/obras'
 import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
@@ -25,7 +33,7 @@ function descAtivo(a: Ativo): string {
 }
 
 /** Uma linha do resumo: o ativo com a agregação das OS e dos PLANOS dele. */
-type LinhaCustoAtivo = {
+export type LinhaCustoAtivo = {
   ativo: Ativo
   obraNome: string
   /** obra atual do ativo (id; '' = Sem obra / Almoxarifado central) */
@@ -120,11 +128,15 @@ function agregar(
 }
 
 export function AbaResumoCustos() {
+  const { nivel } = useAlcadas()
+  const podeAssinarImpressao = podeGravar(nivel('Equipamentos'))
   const [carregando, setCarregando] = useState(true)
   const [linhas, setLinhas] = useState<LinhaCustoAtivo[]>([])
   const [obras, setObras] = useState<Obra[]>([])
   const [busca, setBusca] = useState('')
   const [obraFiltro, setObraFiltro] = useState('')
+  /** Assinatura a risco desenhada na tela — EFÊMERA, só na folha impressa. */
+  const [assinaturaRascunho, setAssinaturaRascunho] = useState('')
 
   useEffect(() => {
     let vivo = true
@@ -187,13 +199,27 @@ export function AbaResumoCustos() {
     return temCusto ? soma : null
   }, [filtradas])
 
+  /** Nome da obra escolhida no filtro (para a folha e o Excel). */
+  const nomeObraFiltro = obraFiltro ? obras.find((o) => o.id === obraFiltro)?.nome || SEM_OBRA : ''
+
+  /** Soma dos custos de OS (coluna própria na folha impressa). */
+  const totalOsGeral = useMemo(() => {
+    let soma = 0
+    let temCusto = false
+    for (const l of filtradas) {
+      if (l.custoOS != null) {
+        soma += l.custoOS
+        temCusto = true
+      }
+    }
+    return temCusto ? soma : null
+  }, [filtradas])
+
   const exportarXlsx = () => {
     if (filtradas.length === 0) return
-    const emitidoEm = `Emitido em ${dataHoraBR(new Date().toISOString())}`
+    const emitidoEm = dataHoraBR(new Date().toISOString())
     const filtroTxt = [
-      obraFiltro
-        ? `obra: ${obras.find((o) => o.id === obraFiltro)?.nome || 'Sem obra / Almoxarifado central'}`
-        : '',
+      obraFiltro ? `obra: ${nomeObraFiltro}` : '',
       busca.trim() ? `busca: "${busca.trim()}"` : '',
     ]
       .filter(Boolean)
@@ -247,8 +273,22 @@ export function AbaResumoCustos() {
       cabecalho,
       linhasXlsx,
       'Resumo de custos',
-      `${emitidoEm} — Planner Engenharia${filtroTxt ? ` · ${filtroTxt}` : ''}`,
+      `Emitido em ${emitidoEm} — Planner Engenharia${filtroTxt ? ` · ${filtroTxt}` : ''}`,
     )
+  }
+
+  /** Exporta em PDF reusando a folha #impressao-resumo-custos: coloca a classe
+   *  de isolamento no body, abre o diálogo de impressão do navegador (aí o
+   *  usuário escolhe "Salvar como PDF") e limpa no afterprint. Mesmo gate e
+   *  mesmo aviso de "Nada para exportar" do Excel. */
+  const exportarPdf = () => {
+    if (filtradas.length === 0) return
+    toast({
+      title: 'Escolha "Salvar como PDF"',
+      description:
+        'No diálogo de impressão do navegador, selecione "Salvar como PDF" como destino para gerar o arquivo.',
+    })
+    imprimirFolhaResumoCustos()
   }
 
   if (carregando) return <Carregando />
@@ -298,7 +338,7 @@ export function AbaResumoCustos() {
               <option value="__semobra__">{SEM_OBRA}</option>
             </select>
           </div>
-          <div className="flex items-end">
+          <div className="flex items-end gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -309,6 +349,16 @@ export function AbaResumoCustos() {
             >
               <Download className="mr-1.5 h-4 w-4" aria-hidden="true" /> Exportar (.xlsx)
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-9 w-full sm:w-auto"
+              disabled={filtradas.length === 0}
+              title={filtradas.length === 0 ? 'Nada para exportar' : undefined}
+              onClick={exportarPdf}
+            >
+              <FileDown className="mr-1.5 h-4 w-4" aria-hidden="true" /> Exportar PDF
+            </Button>
           </div>
         </div>
         {filtradas.length === 0 && linhas.length > 0 && (
@@ -317,6 +367,18 @@ export function AbaResumoCustos() {
           </p>
         )}
       </CartaoEquip>
+
+      {/* Assinatura a risco no ato da impressão (EFÊMERA — nada vai ao banco). */}
+      {filtradas.length > 0 && (
+        <section aria-label="Assinatura do resumo de custos" className="print:hidden">
+          <AssinaturaRascunho
+            papel="Responsável pelo resumo de custos"
+            podeAssinar={podeAssinarImpressao}
+            avisoSemAlcada="Sem alçada de gravação em Equipamentos: você pode imprimir o resumo, mas a área de assinatura sai em branco."
+            aoDesenhar={setAssinaturaRascunho}
+          />
+        </section>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-600">
@@ -420,6 +482,19 @@ export function AbaResumoCustos() {
           </div>
         </CartaoEquip>
       )}
+
+      {/* Folha de impressão dedicada — print-only, fora da identidade escura da
+          tela; só sai no papel quando o Exportar PDF isola o body. */}
+      <FolhaResumoCustos
+        linhas={filtradas}
+        obraFiltroNome={nomeObraFiltro}
+        busca={busca.trim()}
+        totalOsGeral={totalOsGeral}
+        totalPlanosGeral={totalPlanosGeral}
+        totalGeral={totalGeral}
+        assinatura={assinaturaRascunho}
+        emitidoEm={dataHoraBR(new Date().toISOString())}
+      />
     </div>
   )
 }
