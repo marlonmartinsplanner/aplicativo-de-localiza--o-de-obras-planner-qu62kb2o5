@@ -16,6 +16,8 @@ import { CartaoEquip, Rotulo, inputCls } from '@/components/equipamentos/uiEquip
 import { criarPlano, atualizarPlano } from '@/services/equipamentos'
 import type { Ativo, ItemPlanoManutencao, PlanoManutencao } from '@/types/equipamentos'
 import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { podeGravar } from '@/lib/alcadas'
 import { useToast } from '@/hooks/use-toast'
 
 interface Props {
@@ -35,6 +37,7 @@ const vazio = {
   porHoras: '',
   porKm: '',
   referenciaManual: '',
+  custo: '',
   antecedencia: '',
   responsavel: '',
   observacoes: '',
@@ -51,6 +54,9 @@ export function DialogPlanoManutencao({
 }: Props) {
   const { usuario } = useAuth()
   const { toast } = useToast()
+  // Mesmo gate dos demais campos do plano: alçada de gravação em Equipamentos.
+  const { nivel } = useAlcadas()
+  const podeEditar = podeGravar(nivel('Equipamentos'))
   const [f, setF] = useState(vazio)
   const [processando, setProcessando] = useState(false)
   const editando = !!plano
@@ -68,6 +74,7 @@ export function DialogPlanoManutencao({
             porHoras: base.por_horas != null ? String(base.por_horas) : '',
             porKm: base.por_km != null ? String(base.por_km) : '',
             referenciaManual: base.referencia_manual || '',
+            custo: base.custo != null ? String(base.custo).replace('.', ',') : '',
             antecedencia: base.antecedencia_dias != null ? String(base.antecedencia_dias) : '',
             responsavel: base.responsavel || '',
             observacoes: base.observacoes || '',
@@ -119,6 +126,8 @@ export function DialogPlanoManutencao({
       por_tempo_dias: f.porTempo ? Number(f.porTempo) : null,
       por_horas: f.porHoras ? Number(f.porHoras.replace(',', '.')) : null,
       por_km: f.porKm ? Number(f.porKm.replace(',', '.')) : null,
+      // custo opcional: vazio = sem custo (null) — nunca zero fabricado
+      custo: f.custo.trim() ? Number(f.custo.replace(/\./g, '').replace(',', '.')) : null,
       referencia_manual: referencia.slice(0, 300),
       antecedencia_dias: f.antecedencia ? Number(f.antecedencia) : null,
       ativo_plano: true,
@@ -221,6 +230,23 @@ export function DialogPlanoManutencao({
                 value={f.porKm}
                 onChange={set('porKm')}
                 placeholder="Ex.: 10000"
+              />
+            </div>
+            <div>
+              <Rotulo htmlFor="pl-custo">
+                Custo (R$) <span className="opacity-60">(opcional)</span>
+              </Rotulo>
+              <input
+                id="pl-custo"
+                inputMode="decimal"
+                className={inputCls}
+                value={f.custo}
+                onChange={set('custo')}
+                placeholder="0,00"
+                disabled={!podeEditar}
+                readOnly={!podeEditar}
+                title={podeEditar ? undefined : 'Somente leitura — sem alçada de gravação'}
+                autoComplete="off"
               />
             </div>
             <div>

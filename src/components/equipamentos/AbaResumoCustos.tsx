@@ -9,9 +9,9 @@ import { Download, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CartaoEquip, Rotulo, Carregando, Vazio, moedaBR, inputCls, dataHoraBR } from './uiEquip'
 import { baixarXlsxPlanner, type ValorCel } from '@/lib/exportarXlsxPlanner'
-import { listarAtivos, listarOS } from '@/services/equipamentos'
+import { listarAtivos, listarOS, listarPlanos } from '@/services/equipamentos'
 import { listarObras } from '@/services/obras'
-import type { Ativo, OrdemServico } from '@/types/equipamentos'
+import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
 import type { Obra } from '@/types'
 
 const SEM_OBRA = 'Sem obra / Almoxarifado central'
@@ -24,7 +24,7 @@ function descAtivo(a: Ativo): string {
   return a.codigo_caf ? `${a.codigo_caf} — ${a.descricao}` : a.descricao
 }
 
-/** Uma linha do resumo: o ativo com a agregação das OS dele. */
+/** Uma linha do resumo: o ativo com a agregação das OS e dos PLANOS dele. */
 type LinhaCustoAtivo = {
   ativo: Ativo
   obraNome: string
@@ -34,13 +34,33 @@ type LinhaCustoAtivo = {
   qtdAbertas: number
   qtdConcluidas: number
   /** soma dos custos NÃO nulos das OS (null = nenhuma OS tem custo) */
+  custoOS: number | null
+  /** soma dos custos NÃO nulos dos planos de manutenção do ativo (mig 0048) */
+  custoPlanos: number | null
+  /**
+   * Custo consolidado do equipamento = OS + planos (decisão do pedido:
+   * o resumo passa a incluir o custo real dos planos, que gasta peças/serviço
+   * sem virar OS). null = nem OS nem plano têm custo. "Custo total (R$)" na
+   * tabela/exportação é ESTE valor; "Custo planos (R$)" existe como coluna
+   * de desdobramento para não ficar confuso de onde vem a soma.
+   */
   custoTotal: number | null
   /** data da OS mais recente do ativo */
   ultimaOSem: string | null
 }
 
-/** Agrega as OS por ativo, mantendo null quando nenhuma OS tem custo. */
-function agregar(ativos: Ativo[], os: OrdemServico[]): LinhaCustoAtivo[] {
+/** Some dois "custos opcionais" (null = sem custo) sem fabricar zero. */
+function somarOpcionais(a: number | null, b: number | null): number | null {
+  if (a == null && b == null) return null
+  return (a ?? 0) + (b ?? 0)
+}
+
+/** Agrega OS e planos de manutenção por ativo, mantendo null quando nada tem custo. */
+function agregar(
+  ativos: Ativo[],
+  os: OrdemServico[],
+  planos: PlanoManutencao[],
+): LinhaCustoAtivo[] {
   const porAtivo = new Map<string, OrdemServico[]>()
   for (const o of os) {
     if (!o.ativo) continue
@@ -48,24 +68,42 @@ function agregar(ativos: Ativo[], os: OrdemServico[]): LinhaCustoAtivo[] {
     if (lista) lista.push(o)
     else porAtivo.set(o.ativo, [o])
   }
+  const planosPorAtivo = new Map<string, PlanoManutencao[]>()
+  for (const p of planos) {
+    if (!p.ativo) continue
+    const lista = planosPorAtivo.get(p.ativo)
+    if (lista) lista.push(p)
+    else planosPorAtivo.set(p.ativo, [p])
+  }
 
   return ativos.map((a) => {
     const lista = porAtivo.get(a.id) || []
-    let soma = 0
-    let temCusto = false
+    let somaOS = 0
+    let temCustoOS = false
     let abertas = 0
     let concluidas = 0
     let ultimaOSem: string | null = null
     for (const o of lista) {
       if (o.custo != null) {
-        soma += o.custo
-        temCusto = true
+        somaOS += o.custo
+        temCustoOS = true
       }
       if (o.status === 'Aberta' || o.status === 'Em execução') abertas++
       if (o.status === 'Concluída') concluidas++
       const d = o.aberta_em || o.created || ''
       if (d && (!ultimaOSem || d > ultimaOSem)) ultimaOSem = d
     }
+    // custos dos planos do ativo (opcional; null = nenhum plano tem custo)
+    let somaPlanos = 0
+    let temCustoPlanos = false
+    for (const p of planosPorAtivo.get(a.id) || []) {
+      if (p.custo != null) {
+        somaPlanos += p.custo
+        temCustoPlanos = true
+      }
+    }
+    const custoOS = temCustoOS ? somaOS : null
+    const custoPlanos = temCustoPlanos ? somaPlanos : null
     return {
       ativo: a,
       obraNome: nomeObraDe(a),
@@ -73,7 +111,9 @@ function agregar(ativos: Ativo[], os: OrdemServico[]): LinhaCustoAtivo[] {
       qtdOS: lista.length,
       qtdAbertas: abertas,
       qtdConcluidas: concluidas,
-      custoTotal: temCusto ? soma : null,
+      custoOS,
+      custoPlanos,
+      custoTotal: somarOpcionais(custoOS, custoPlanos),
       ultimaOSem,
     }
   })
@@ -88,9 +128,9 @@ export function AbaResumoCustos() {
 
   useEffect(() => {
     let vivo = true
-    Promise.all([listarAtivos(), listarOS()])
-      .then(([ativos, os]) => {
-        if (vivo) setLinhas(agregar(ativos, os))
+    Promise.all([listarAtivos(), listarOS(), listarPlanos()])
+      .then(([ativos, os, planos]) => {
+        if (vivo) setLinhas(agregar(ativos, os, planos))
       })
       .catch(() => {
         if (vivo) setLinhas([])
@@ -134,6 +174,19 @@ export function AbaResumoCustos() {
     return temCusto ? soma : null
   }, [filtradas])
 
+  /** Soma dos custos dos planos (desdobramento exibido ao lado do total). */
+  const totalPlanosGeral = useMemo(() => {
+    let soma = 0
+    let temCusto = false
+    for (const l of filtradas) {
+      if (l.custoPlanos != null) {
+        soma += l.custoPlanos
+        temCusto = true
+      }
+    }
+    return temCusto ? soma : null
+  }, [filtradas])
+
   const exportarXlsx = () => {
     if (filtradas.length === 0) return
     const emitidoEm = `Emitido em ${dataHoraBR(new Date().toISOString())}`
@@ -155,6 +208,7 @@ export function AbaResumoCustos() {
       'OS (concluídas)',
       'OS (total)',
       'Custo total (R$)',
+      'Custo planos (R$)',
       'Aquisição (R$)',
       'Última OS',
     ]
@@ -167,11 +221,25 @@ export function AbaResumoCustos() {
       l.qtdConcluidas,
       l.qtdOS,
       l.custoTotal != null ? l.custoTotal : '—',
+      l.custoPlanos != null ? l.custoPlanos : '—',
       l.ativo.valor_aquisicao != null ? l.ativo.valor_aquisicao : '—',
       l.ultimaOSem ? dataHoraBR(l.ultimaOSem) : '—',
     ])
-    // TOTAL geral: soma dos custos exibidos ('' quando nenhum custo — nada de zero inventado)
-    linhasXlsx.push(['TOTAL', '', '', '', '', '', '', totalGeral != null ? totalGeral : '', '', ''])
+    // TOTAL geral: soma dos custos exibidos ('' quando nenhum custo — nada de zero inventado);
+    // custoTotal já inclui OS + planos; desdobramento dos planos na coluna própria
+    linhasXlsx.push([
+      'TOTAL',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      totalGeral != null ? totalGeral : '',
+      totalPlanosGeral != null ? totalPlanosGeral : '',
+      '',
+      '',
+    ])
 
     baixarXlsxPlanner(
       `resumo-custos-equipamentos-${new Date().toISOString().slice(0, 10)}.xlsx`,
@@ -189,8 +257,9 @@ export function AbaResumoCustos() {
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
         Consolidação dos custos de manutenção por equipamento: soma dos custos registrados nas
-        ordens de serviço (campo "Custo" da OS, lançado na aba Manutenção). Aquisição exibida como
-        referência. Somente leitura — para editar um custo, abra a OS na aba Manutenção.
+        ordens de serviço (campo "Custo" da OS) e nos planos de manutenção (campo "Custo (R$)" do
+        plano — peças/serviço que não viraram OS). Aquisição exibida como referência. Somente
+        leitura — para editar um custo, abra a OS ou o plano na aba Manutenção.
       </p>
 
       <CartaoEquip>
@@ -291,6 +360,9 @@ export function AbaResumoCustos() {
                     Custo total
                   </th>
                   <th scope="col" className="px-4 py-2 text-right">
+                    Custo planos
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right">
                     Aquisição
                   </th>
                   <th scope="col" className="px-4 py-2 text-right">
@@ -316,6 +388,9 @@ export function AbaResumoCustos() {
                       {l.custoTotal != null ? moedaBR(l.custoTotal) : '—'}
                     </td>
                     <td className="px-4 py-2 text-right font-mono tabular-nums">
+                      {l.custoPlanos != null ? moedaBR(l.custoPlanos) : '—'}
+                    </td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {l.ativo.valor_aquisicao != null ? moedaBR(l.ativo.valor_aquisicao) : '—'}
                     </td>
                     <td className="px-4 py-2 text-right text-xs text-slate-600">
@@ -330,8 +405,14 @@ export function AbaResumoCustos() {
                     Total geral ({filtradas.length}{' '}
                     {filtradas.length === 1 ? 'equipamento' : 'equipamentos'})
                   </td>
-                  <td colSpan={3} className="px-4 py-2 text-right font-mono tabular-nums">
+                  <td className="px-4 py-2 text-right font-mono tabular-nums">
                     {totalGeral != null ? moedaBR(totalGeral) : '—'}
+                  </td>
+                  <td className="px-4 py-2 text-right font-mono tabular-nums">
+                    {totalPlanosGeral != null ? moedaBR(totalPlanosGeral) : '—'}
+                  </td>
+                  <td colSpan={2} className="px-4 py-2 text-right font-mono tabular-nums">
+                    {/* Aquisição não entra em soma — célula vazia, padrão da tabela */}
                   </td>
                 </tr>
               </tfoot>

@@ -75,6 +75,7 @@ export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOs
       'Última execução',
       'Obra',
       'Ativo no plano',
+      'Custo (R$)',
       'Aquisição do equipamento',
     ],
     linhas: planos.map<ValorCel[]>(({ plano, ativo, vencida, ultimaConcluidaEm }) => [
@@ -85,13 +86,19 @@ export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOs
       ultimaConcluidaEm ? dataHoraBR(ultimaConcluidaEm) : 'Nunca realizada',
       nomeObra(plano.obra_expanded),
       plano.ativo_plano ? 'Sim' : 'Não',
+      plano.custo != null ? moedaBR(plano.custo) : '—',
       aquisicaoAtivo(ativo),
     ]),
   }
-  // TOTAL da aba: planos não têm campo de custo no banco (equip_planos_manutencao);
-  // a coluna de aquisição é contextual e o mesmo ativo pode repetir em vários
-  // planos — somá-la inflaria o total, então a linha TOTAL fica só com o rótulo.
-  abaPlanos.linhas.push(['TOTAL', '', '', '', '', '', '', ''])
+  // TOTAL da aba de planos: soma dos custos dos planos exibidos (mesma regra
+  // da aba de OS — a linha só aparece quando algum custo está preenchido; sem
+  // custo nenhum, a célula fica vazia, nada de zero inventado). A coluna
+  // "Aquisição do equipamento" continua fora da soma (contextual; o mesmo
+  // ativo pode repetir em vários planos e inflaria o total).
+  const custosPlanos = planos.map(({ plano }) => (plano.custo != null ? plano.custo : null))
+  const totalPlanos = somarCustos(custosPlanos)
+  const totalPlanosTxt = custosPlanos.some((c) => c != null) ? moedaBR(totalPlanos) : ''
+  abaPlanos.linhas.push(['TOTAL', '', '', '', '', '', '', totalPlanosTxt, ''])
 
   const abaOS: AbaXlsx = {
     nomeAba: 'Ordens de serviço',

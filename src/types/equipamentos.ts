@@ -241,6 +241,8 @@ export interface PlanoManutencao {
   por_tempo_dias: number | null
   por_horas: number | null
   por_km: number | null
+  /** custo real do plano (peças/serviço sem virar OS) — mig 0048; null = sem custo */
+  custo: number | null
   referencia_manual: string
   antecedencia_dias: number | null
   ativo_plano: boolean

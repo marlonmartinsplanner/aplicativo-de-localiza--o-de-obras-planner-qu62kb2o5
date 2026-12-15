@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T23:01:12.650Z",
+  "generatedAt": "2026-12-15T23:08:39.067Z",
   "collections": [
     {
       "name": "users",
@@ -3360,6 +3360,12 @@
           "required": false,
           "system": false,
           "collectionRef": "obras"
+        },
+        {
+          "name": "custo",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_equip_plano_ativo ON equip_planos_manutencao (ativo)"]
