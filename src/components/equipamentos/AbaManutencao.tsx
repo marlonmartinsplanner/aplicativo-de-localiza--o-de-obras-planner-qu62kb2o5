@@ -1,9 +1,10 @@
 // Sub-aba Manutenção — planos preventivos (tempo/horas/km), ordens de serviço
 // preventivas/corretivas. Preventiva vencida bloqueia o ativo e gera OS.
 // Novo plano e execução/conclusão de OS usam os diálogos completos
-// (DialogPlanoManutencao e DialogOS).
+// (DialogPlanoManutencao e DialogOS). A lista de OS tem seleção múltipla por
+// checkbox para exportar várias OS em um único PDF (folhas print-only).
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Download, X } from 'lucide-react'
+import { Download, FileText, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   CartaoEquip,
@@ -28,6 +29,7 @@ import { DialogPlanoManutencao } from '@/components/equipamentos/DialogPlanoManu
 import { ChipObraEquip } from '@/components/equipamentos/ChipObraEquip'
 import { DialogOS } from '@/components/equipamentos/DialogOS'
 import { GraficoOSPorObra } from '@/components/equipamentos/GraficoOSPorObra'
+import { FolhaOSEquip } from '@/components/equipamentos/FolhaOSEquip'
 import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
@@ -60,6 +62,11 @@ export function AbaManutencao() {
   const [processando, setProcessando] = useState(false)
   const [dialogPlano, setDialogPlano] = useState(false)
   const [osSelecionada, setOsSelecionada] = useState<OrdemServico | null>(null)
+  // ids das OS marcadas na lista, para a exportação em lote (um PDF com uma
+  // folha por OS, na ordem da lista)
+  const [selecionadas, setSelecionadas] = useState<string[]>([])
+  // folhas print-only da exportação múltipla montadas só durante o print
+  const [imprimindoMulti, setImprimindoMulti] = useState(false)
   const [filtroParado, setFiltroParado] = useState(false)
   const [statusFiltro, setStatusFiltro] = useState('')
   const [obras, setObras] = useState<Obra[]>([])
@@ -140,6 +147,11 @@ export function AbaManutencao() {
   )
 
   const q = busca.trim().toLowerCase()
+
+  /** Seleção múltipla: limpa quando os filtros mudam (obra/busca/status/parado). */
+  useEffect(() => {
+    setSelecionadas([])
+  }, [busca, obraFiltro, statusFiltro, filtroParado])
 
   /** Planos após o filtro de obra + busca por texto. */
   const planosFiltrados = useMemo(
@@ -262,6 +274,39 @@ export function AbaManutencao() {
   )
   const osPeriodo = osAbertas.filter((o) => dentroDoPeriodo(o.created, periodoDe, periodoAte))
   const periodoAtivo = !!(periodoDe || periodoAte)
+
+  // A seleção vive dentro do resultado dos filtros: quando obra/busca/status/
+  // parado mudam, a lista muda e a seleção é limpa (requisito do usuário).
+  const idsVisiveis = new Set(osAbertas.map((o) => o.id))
+  const idsSelecionadas = selecionadas.filter((id) => idsVisiveis.has(id))
+  const selecionadasOrdenadas = osAbertas.filter((o) => idsSelecionadas.includes(o.id))
+  const todasMarcadas = osAbertas.length > 0 && idsSelecionadas.length === osAbertas.length
+
+  /** Exporta as OS selecionadas em UM documento: uma folha por OS (folhas
+   *  FolhaOSEquip, mesmo padrão da impressão individual do diálogo), com
+   *  quebra de página entre elas. As folhas print-only só entram na árvore no
+   *  clique (e saem depois, para o print CSS do diálogo individual continuar
+   *  valendo quando ele estiver aberto); espera um frame para as fotos
+   *  terminarem de renderizar antes de chamar window.print(). Sem dependência
+   *  nova: o PDF vem do "Salvar como PDF" do navegador. Leitura — qualquer um
+   *  que vê a lista exporta (mesmo critério da impressão individual). */
+  async function exportarSelecionadas() {
+    if (idsSelecionadas.length === 0) {
+      toast({ title: 'Selecione as OS para exportar.', variant: 'destructive' })
+      return
+    }
+    setImprimindoMulti(true)
+    toast({
+      title: 'Escolha "Salvar como PDF"',
+      description: `Um documento com ${idsSelecionadas.length} folha(s), uma por OS. No diálogo de impressão do navegador, selecione "Salvar como PDF" como destino para gerar o arquivo.`,
+    })
+    // deixa o React montar as folhas antes de abrir o diálogo de impressão
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    window.print()
+    setImprimindoMulti(false)
+    // seleção limpa após exportar (requisito do usuário)
+    setSelecionadas([])
+  }
 
   return (
     <div className="space-y-6">
@@ -415,15 +460,47 @@ export function AbaManutencao() {
               ? `Ordens de serviço — ${statusFiltro} (${osAbertas.length})`
               : `Ordens de serviço abertas (${osAbertas.length})`}
           </h2>
-          <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-            <input
-              type="checkbox"
-              checked={filtroParado}
-              onChange={(e) => setFiltroParado(e.target.checked)}
-              className="h-4 w-4"
-            />
-            Somente ativo parado
-          </label>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={filtroParado}
+                onChange={(e) => setFiltroParado(e.target.checked)}
+                className="h-4 w-4"
+              />
+              Somente ativo parado
+            </label>
+            {/* Seleção múltipla + exportação das selecionadas em um único PDF */}
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              <input
+                type="checkbox"
+                aria-label="Selecionar todas as OS listadas"
+                checked={todasMarcadas}
+                onChange={(e) =>
+                  setSelecionadas(e.target.checked ? osAbertas.map((o) => o.id) : [])
+                }
+                className="h-4 w-4"
+              />
+              Selecionar todas
+            </label>
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-11"
+              disabled={idsSelecionadas.length === 0}
+              onClick={exportarSelecionadas}
+              aria-label={
+                idsSelecionadas.length > 0
+                  ? `Exportar PDF de ${idsSelecionadas.length} OS selecionadas`
+                  : 'Selecione as OS para exportar'
+              }
+            >
+              <FileText className="h-4 w-4" aria-hidden="true" />
+              {idsSelecionadas.length > 0
+                ? `Exportar PDF (${idsSelecionadas.length})`
+                : 'Exportar PDF'}
+            </Button>
+          </div>
         </div>
         {osAbertas.length === 0 ? (
           <Vazio>
@@ -441,12 +518,26 @@ export function AbaManutencao() {
           <ul className="space-y-1.5">
             {osAbertas.map((o) => {
               const ativo = ativos.find((a) => a.id === o.ativo)
+              const marcada = idsSelecionadas.includes(o.id)
               return (
                 <li
                   key={o.id}
-                  className="rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-sm"
+                  className={`rounded-lg border px-3 py-2 text-sm ${
+                    marcada ? 'border-sky-300 bg-sky-50/70' : 'border-slate-200 bg-white/95'
+                  }`}
                 >
                   <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="checkbox"
+                      aria-label={`Selecionar OS ${o.numero} para exportar em PDF`}
+                      checked={marcada}
+                      onChange={(e) =>
+                        setSelecionadas((p) =>
+                          e.target.checked ? [...p, o.id] : p.filter((id) => id !== o.id),
+                        )
+                      }
+                      className="h-4 w-4"
+                    />
                     <span className="font-mono font-semibold text-slate-800">{o.numero}</span>
                     <span
                       className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
@@ -625,6 +716,49 @@ export function AbaManutencao() {
           aoGravar={osSelecionada.id ? recarregar : aposGravarOSCorretiva}
         />
       )}
+
+      {/* Folhas de impressão da EXPORTAÇÃO MÚLTIPA — fora do modal, print-only.
+          Uma folha por OS selecionada, na ordem da lista, cada uma idêntica à
+          folha individual (FolhaOSEquip). A seleção é limpa ao exportar. */}
+      {imprimindoMulti && selecionadasOrdenadas.length > 0 && (
+        <div
+          id="impressao-os-equip-multi"
+          className="hidden print:block"
+          role="figure"
+          aria-label={`Impressão de ${selecionadasOrdenadas.length} OS de equipamento`}
+        >
+          {selecionadasOrdenadas.map((o, i) => (
+            <div key={o.id} className="folha-os-multi">
+              <FolhaOSEquip
+                os={o}
+                ativo={ativos.find((a) => a.id === o.ativo)}
+                assinatura={o.assinatura_risco || ''}
+              />
+              {i < selecionadasOrdenadas.length - 1 && <div className="quebra-pagina" />}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          #impressao-os-equip-multi, #impressao-os-equip-multi * { visibility: visible; }
+          #impressao-os-equip-multi {
+            position: absolute;
+            inset: 0 auto auto 0;
+            width: 100%;
+            margin: 0;
+            padding: 8mm;
+            background: #fff !important;
+            color: #0f172a !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          #impressao-os-equip-multi .quebra-pagina { page-break-after: always; }
+          body { background: #fff !important; }
+        }
+      `}</style>
     </div>
   )
 }

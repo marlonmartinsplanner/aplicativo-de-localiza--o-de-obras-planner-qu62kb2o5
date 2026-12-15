@@ -29,8 +29,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { usePerfis } from '@/hooks/usePerfis'
 import { useToast } from '@/hooks/use-toast'
 import { AssinaturaRisco } from '@/components/AssinaturaRisco'
-import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
-import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
+import { FolhaOSEquip } from '@/components/equipamentos/FolhaOSEquip'
 
 interface Props {
   os: OrdemServico
@@ -213,8 +212,6 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
       setProcessando(false)
     }
   }
-
-  const fotosImpressao = fotosOS(os)
 
   /** Exporta a OS em PDF reusando a MESMA folha de impressão do diálogo
    *  (#impressao-os-equip, padrão do comparativo de metas v0.0.144): avisa
@@ -569,55 +566,16 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
       </Dialog>
 
       {/* Folha de impressão da OS — fora do diálogo (padrão folha-apr) para não
-          sofrer corte de overflow/max-width do modal. Fotos anexas e assinatura
-          a risco saem impressas; todos podem ver/imprimir. */}
+          sofrer corte de overflow/max-width do modal. Conteúdo extraído para
+          FolhaOSEquip (compartilhado com a exportação múltipla da lista).
+          Fotos anexas e assinatura a risco saem impressas; todos podem ver. */}
       <div
         id="impressao-os-equip"
         className="hidden print:block"
         role="figure"
         aria-label="Impressão da OS de equipamento"
       >
-        <CabecalhoImpressao titulo="Ordem de Serviço — Equipamentos" subtitulo={os.numero} />
-        <div className="mt-3 space-y-1 text-[13px] text-slate-900">
-          <p className="font-semibold">
-            {os.numero} — {os.tipo} · {os.status}
-            {os.ativo_parado ? ' · ATIVO PARADO' : ''}
-          </p>
-          <p>{ativo ? `${ativo.codigo_caf} — ${ativo.descricao}` : 'Ativo não vinculado'}</p>
-          <p>
-            Aberta em {dataHoraBR(os.aberta_em)}
-            {os.concluida_em ? ` · concluída em ${dataHoraBR(os.concluida_em)}` : ''}
-            {os.executor ? ` · Executor: ${os.executor}` : ''}
-          </p>
-          <p className="whitespace-pre-line">Problema: {os.problema || '—'}</p>
-          <p className="whitespace-pre-line">Solução aplicada: {os.solucao || '—'}</p>
-          <p>
-            Causa: {os.causa || '—'} · Peças: {os.pecas || '—'} · Horas:{' '}
-            {os.horas != null ? String(os.horas) : '—'} · Custo:{' '}
-            {os.custo != null ? moedaBR(os.custo) : '—'}
-          </p>
-          {fotosImpressao.length > 0 && (
-            <div>
-              <p className="font-semibold">Fotos da OS</p>
-              <div className="mt-1 flex flex-wrap gap-2">
-                {fotosImpressao.map((f, i) => (
-                  <img
-                    key={f.nome}
-                    src={f.url}
-                    alt={`Foto ${i + 1} da OS ${os.numero}`}
-                    width={90}
-                    height={90}
-                    className="h-[22mm] w-[22mm] rounded border border-slate-300 object-cover"
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-          <ImagemAssinaturaImpressa
-            registro={{ assinatura_risco: assinatura }}
-            rotulo="Assinatura do responsável pela OS (risco)"
-          />
-        </div>
+        <FolhaOSEquip os={os} ativo={ativo} assinatura={assinatura} />
       </div>
 
       <style>{`
