@@ -50,9 +50,12 @@ export function agregarPorObra(
 export function GraficoOSPorObra({
   osAbertas,
   planosFiltrados,
+  periodo,
 }: {
   osAbertas: OrdemServico[]
   planosFiltrados: { plano: PlanoManutencao }[]
+  /** Período de datas ativo (De–Até) — só informativo, exibido no subtítulo. */
+  periodo?: { de: string; ate: string }
 }) {
   const planos = useMemo(() => planosFiltrados.map(({ plano }) => plano), [planosFiltrados])
   const dados = useMemo(() => agregarPorObra(osAbertas, planos), [osAbertas, planos])
@@ -68,7 +71,11 @@ export function GraficoOSPorObra({
         <>
           <p className="mb-2 text-sm text-slate-600">
             {totalOs} OS em aberto e {totalPlanos} plano(s) de manutenção em {dados.length}{' '}
-            {dados.length === 1 ? 'obra/grupo' : 'obras/grupos'} no filtro atual.
+            {dados.length === 1 ? 'obra/grupo' : 'obras/grupos'} no filtro atual
+            {periodo?.de
+              ? `, criados a partir de ${periodo.de.split('-').reverse().join('/')}`
+              : ''}
+            {periodo?.ate ? `, até ${periodo.ate.split('-').reverse().join('/')}` : ''}.
           </p>
           <div
             role="img"

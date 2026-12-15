@@ -252,6 +252,8 @@ export interface PlanoManutencao {
   /** obra atual do ativo — o plano a acompanha (mig 0046/0047) */
   obra: string | ''
   obra_expanded?: { id: string; nome: string }
+  /** data de criação do registro (PocketBase) — base do filtro de período do gráfico */
+  created?: string
 }
 
 export interface OrdemServico {
@@ -281,6 +283,8 @@ export interface OrdemServico {
   /** obra do ativo quando a OS foi aberta — acompanha o ativo em aberto (mig 0046/0047) */
   obra: string | ''
   obra_expanded?: { id: string; nome: string }
+  /** data de criação do registro (PocketBase) — base do filtro de período do gráfico */
+  created?: string
   fotos: string[]
   /** Assinatura manuscrita ("risco") — PNG em data URL (mig 0040). */
   assinatura_risco?: string

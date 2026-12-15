@@ -3,6 +3,7 @@
 // Novo plano e execução/conclusão de OS usam os diálogos completos
 // (DialogPlanoManutencao e DialogOS).
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   CartaoEquip,
@@ -36,6 +37,16 @@ import { useToast } from '@/hooks/use-toast'
 /** Valor do select que significa "OS/plano sem obra" (ativo no Almoxarifado central). */
 const SEM_OBRA = '__sem_obra__'
 
+/** true quando a data (ISO) do registro cai no período De–Até (data de
+ * criação, campo `created` do PocketBase). Datas vazias = sem filtro. */
+function dentroDoPeriodo(iso: string | undefined, de: string, ate: string): boolean {
+  if (!iso) return !de && !ate
+  const dia = iso.slice(0, 10) // 'YYYY-MM-DD' — comparação lexicográfica segura
+  if (de && dia < de) return false
+  if (ate && dia > ate) return false
+  return true
+}
+
 export function AbaManutencao() {
   const { usuario } = useAuth()
   const { toast } = useToast()
@@ -50,6 +61,9 @@ export function AbaManutencao() {
   const [obras, setObras] = useState<Obra[]>([])
   const [busca, setBusca] = useState('')
   const [obraFiltro, setObraFiltro] = useState('')
+  // período do GRÁFICO (data de criação da OS/plano) — não afeta as listas
+  const [periodoDe, setPeriodoDe] = useState('')
+  const [periodoAte, setPeriodoAte] = useState('')
 
   // form nova OS corretiva
   const [osAtivo, setOsAtivo] = useState('')
@@ -248,6 +262,16 @@ export function AbaManutencao() {
       return partes.some((p) => (p || '').toLowerCase().includes(q))
     })
 
+  /** Listas com obra + busca, recortadas TAMBÉM pelo período do gráfico
+   * (data de criação do registro). Só alimentam o gráfico — as listas de
+   * planos/OS abaixo continuam com os dados completos, sem o período.
+   * (Const simples: ficam após o early-return de carregamento.) */
+  const planosPeriodo = planosFiltrados.filter(({ plano }) =>
+    dentroDoPeriodo(plano.created, periodoDe, periodoAte),
+  )
+  const osPeriodo = osAbertas.filter((o) => dentroDoPeriodo(o.created, periodoDe, periodoAte))
+  const periodoAtivo = !!(periodoDe || periodoAte)
+
   return (
     <div className="space-y-6">
       {/* Filtros: busca por texto + obra (aplicam a planos e OS) */}
@@ -284,11 +308,61 @@ export function AbaManutencao() {
               <option value={SEM_OBRA}>Sem obra / Almoxarifado central</option>
             </select>
           </div>
+          {/* Período do gráfico: data de criação da OS/plano (não afeta as listas) */}
+          <div className="mt-1 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+            <div>
+              <label
+                htmlFor="manut-periodo-de"
+                className="mb-1 block text-sm font-medium text-slate-700"
+              >
+                Período do gráfico — De
+              </label>
+              <input
+                id="manut-periodo-de"
+                type="date"
+                className={inputCls}
+                value={periodoDe}
+                onChange={(e) => setPeriodoDe(e.target.value)}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="manut-periodo-ate"
+                className="mb-1 block text-sm font-medium text-slate-700"
+              >
+                Até
+              </label>
+              <input
+                id="manut-periodo-ate"
+                type="date"
+                className={inputCls}
+                value={periodoAte}
+                onChange={(e) => setPeriodoAte(e.target.value)}
+              />
+            </div>
+            {periodoAtivo && (
+              <Button
+                variant="outline"
+                className="min-h-11"
+                onClick={() => {
+                  setPeriodoDe('')
+                  setPeriodoAte('')
+                }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+                Limpar período
+              </Button>
+            )}
+          </div>
         </div>
       </CartaoEquip>
 
-      {/* Gráfico: OS em aberto e planos por obra (mesmo filtro de obra + busca) */}
-      <GraficoOSPorObra osAbertas={osAbertas} planosFiltrados={planosFiltrados} />
+      {/* Gráfico: OS em aberto e planos por obra (obra + busca + período do gráfico) */}
+      <GraficoOSPorObra
+        osAbertas={osPeriodo}
+        planosFiltrados={planosPeriodo}
+        periodo={{ de: periodoDe, ate: periodoAte }}
+      />
 
       {/* Planos preventivos */}
       <section>
