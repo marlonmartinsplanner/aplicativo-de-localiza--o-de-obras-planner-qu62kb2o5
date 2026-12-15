@@ -1,8 +1,9 @@
 // Tela completa da OS (preventiva/corretiva) — problema, diagnóstico, execução,
-// fotos, histórico/recorrência do ativo e seção de ORÇAMENTO (aprovável só por
-// Diretoria ou master). Grava em equip_os via services/equipamentos.
+// fotos (anexar/remover/visualizar, gravadas em equip_os.fotos), histórico/
+// recorrência do ativo e seção de ORÇAMENTO (aprovável só por Diretoria ou
+// master). Grava em equip_os via services/equipamentos.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -18,8 +19,10 @@ import {
   dataHoraBR,
   moedaBR,
 } from '@/components/equipamentos/uiEquip'
-import { atualizarOS, urlArquivoDe } from '@/services/equipamentos'
+import { atualizarOS } from '@/services/equipamentos'
 import { salvarNovaOSCorretiva } from '@/components/equipamentos/salvarNovaOSCorretiva'
+import { fotosOS, comprimirFotoOS, MAX_FOTOS_OS } from '@/components/equipamentos/fotosOS'
+import { GaleriaFotosOS } from '@/components/equipamentos/GaleriaFotosOS'
 import type { Ativo, OrdemServico } from '@/types/equipamentos'
 import { ehMaster } from '@/lib/alcadas'
 import { useAuth } from '@/contexts/AuthContext'
@@ -55,7 +58,11 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
   const [orcValor, setOrcValor] = useState('')
   const [orcDescricao, setOrcDescricao] = useState('')
   const [orcStatus, setOrcStatus] = useState<(typeof STATUS_ORC)[number]>('Pendente')
-  const [fotos, setFotos] = useState<File[]>([])
+  // fotos já gravadas (nomes que ficam) e novas escolhidas — arquivos reais,
+  // o campo `fotos` do PocketBase é FILE e rejeita data-URLs em texto.
+  const [fotosSalvas, setFotosSalvas] = useState<{ nome: string; url: string }[]>([])
+  const [fotosNovas, setFotosNovas] = useState<{ file: File; preview: string }[]>([])
+  const fotoInput = useRef<HTMLInputElement>(null)
   const [processando, setProcessando] = useState(false)
   // Modo criação: OS ainda sem id (aberta pelo cartão "Abrir OS corretiva").
   const novo = !os.id
@@ -69,6 +76,8 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
 
   // Assinatura a risco: criador da OS ou master (mesma alçada de edição).
   const podeAssinar = !!usuario && (os.criado_por === usuario.id || ehMaster(usuario.email))
+  // Anexar/remover fotos: mesmo gate de edição da OS (assinar/salvar).
+  const podeGerirFotos = novo || podeAssinar
   const [assinatura, setAssinatura] = useState(os.assinatura_risco || '')
 
   useEffect(() => {
@@ -83,16 +92,56 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
     setOrcValor(os.orcamento_valor != null ? String(os.orcamento_valor) : '')
     setOrcDescricao(os.orcamento_descricao || '')
     setOrcStatus((os.orcamento_status || 'Pendente') as (typeof STATUS_ORC)[number])
-    setFotos([])
+    setFotosSalvas(fotosOS(os))
+    setFotosNovas([])
     setParadoNovo(!!os.ativo_parado)
     setAssinatura(os.assinatura_risco || '')
   }, [aberto, os])
+
+  useEffect(() => {
+    // revoga previews de fotos novas ao fechar o diálogo
+    if (aberto) return
+    fotosNovas.forEach((f) => URL.revokeObjectURL(f.preview))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberto])
 
   const anteriores = useMemo(
     () => historico.filter((h) => h.id !== os.id).slice(0, 10),
     [historico, os.id],
   )
   const recorrencia = anteriores.length
+
+  async function anexarFotos(files: FileList | null) {
+    if (!files?.length) return
+    const espaco = MAX_FOTOS_OS - fotosSalvas.length - fotosNovas.length
+    if (espaco <= 0) {
+      toast({ title: `Limite de ${MAX_FOTOS_OS} fotos por OS atingido`, variant: 'destructive' })
+      return
+    }
+    try {
+      const novas = await Promise.all(Array.from(files).slice(0, espaco).map(comprimirFotoOS))
+      setFotosNovas((p) =>
+        [...p, ...novas.map((f) => ({ file: f, preview: URL.createObjectURL(f) }))].slice(
+          0,
+          MAX_FOTOS_OS - fotosSalvas.length,
+        ),
+      )
+    } catch {
+      toast({ title: 'Não foi possível anexar a foto', variant: 'destructive' })
+    }
+    if (fotoInput.current) fotoInput.current.value = ''
+  }
+
+  function removerFotoSalva(i: number) {
+    setFotosSalvas((p) => p.filter((_, j) => j !== i))
+  }
+
+  function removerFotoNova(i: number) {
+    setFotosNovas((p) => {
+      URL.revokeObjectURL(p[i].preview)
+      return p.filter((_, j) => j !== i)
+    })
+  }
 
   async function gravar(concluir: boolean) {
     setProcessando(true)
@@ -129,7 +178,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
             criado_por: os.criado_por || usuario?.id || '',
           },
           parado: paradoNovo,
-          fotos,
+          fotos: fotosNovas.map((f) => f.file),
           usuarioNome: usuario?.name || '—',
         })
         toast({ title: 'OS corretiva aberta.' })
@@ -137,12 +186,16 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
         onFechar()
         return
       }
-      if (fotos.length > 0) {
+      // update parcial de fotos: envia os NOMES das fotos que ficam + os novos
+      // Files (padrão AbaOcorrencias/seguranca3). Sem mudança de fotos, não
+      // toca no campo file.
+      if (fotosNovas.length > 0 || fotosSalvas.length !== fotosOS(os).length) {
         const fd = new FormData()
         Object.entries(body).forEach(([k, v]) => {
           if (v !== null) fd.append(k, String(v ?? ''))
         })
-        fotos.forEach((ft) => fd.append('fotos', ft))
+        fotosSalvas.forEach((f) => fd.append('fotos', f.nome))
+        fotosNovas.forEach((f) => fd.append('fotos', f.file))
         await atualizarOS(os.id, fd)
       } else {
         await atualizarOS(os.id, body)
@@ -160,6 +213,8 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
       setProcessando(false)
     }
   }
+
+  const fotosImpressao = fotosOS(os)
 
   return (
     <>
@@ -283,30 +338,67 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                     />
                   </div>
                 </div>
-                <div className="sm:col-span-2">
-                  <Rotulo htmlFor="osx-fotos">Fotos do problema/serviço</Rotulo>
-                  <input
-                    id="osx-fotos"
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="block w-full text-sm text-slate-700"
-                    onChange={(e) => setFotos(e.target.files ? Array.from(e.target.files) : [])}
-                  />
-                </div>
-                {os.fotos && os.fotos.length > 0 && (
-                  <div className="sm:col-span-2 flex flex-wrap gap-2">
-                    {os.fotos.map((fn, i) => (
-                      <img
-                        key={fn}
-                        src={urlArquivoDe(os, fn)}
-                        alt={`Foto ${i + 1} da OS ${os.numero}`}
-                        width={72}
-                        height={72}
-                        className="h-18 w-18 rounded border border-slate-300 object-cover"
-                      />
-                    ))}
+
+                {/* Fotos do problema/serviço — gravam em equip_os.fotos (FILE
+                    múltiplo, até 6). Alçada: mesma de editar a OS. */}
+                {podeGerirFotos ? (
+                  <div className="sm:col-span-2">
+                    <Rotulo htmlFor="osx-fotos">
+                      Fotos do problema/serviço (até {MAX_FOTOS_OS}, comprimidas)
+                    </Rotulo>
+                    <input
+                      ref={fotoInput}
+                      id="osx-fotos"
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="block w-full text-sm text-slate-700"
+                      onChange={(e) => void anexarFotos(e.target.files)}
+                    />
+                    {fotosSalvas.length > 0 && (
+                      <div className="mt-2">
+                        <p className="mb-1 text-[11px] text-slate-500">Fotos já salvas:</p>
+                        <GaleriaFotosOS
+                          fotos={fotosSalvas.map((f, i) => ({
+                            url: f.url,
+                            alt: `Foto ${i + 1} da OS ${os.numero}`,
+                          }))}
+                          aoRemover={removerFotoSalva}
+                          rótuloRemover="Remover foto salva"
+                        />
+                      </div>
+                    )}
+                    {fotosNovas.length > 0 && (
+                      <div className="mt-2">
+                        <p className="mb-1 text-[11px] text-slate-500">
+                          Novas fotos (ainda não salvas):
+                        </p>
+                        <GaleriaFotosOS
+                          fotos={fotosNovas.map((f, i) => ({
+                            url: f.preview,
+                            alt: `Nova foto ${i + 1} da OS`,
+                          }))}
+                          aoRemover={removerFotoNova}
+                          rótuloRemover="Remover nova foto"
+                          novas
+                        />
+                      </div>
+                    )}
                   </div>
+                ) : (
+                  fotosSalvas.length > 0 && (
+                    <div className="sm:col-span-2">
+                      <p className="mb-1 text-[11px] text-slate-500">
+                        Fotos da OS (somente leitura):
+                      </p>
+                      <GaleriaFotosOS
+                        fotos={fotosSalvas.map((f, i) => ({
+                          url: f.url,
+                          alt: `Foto ${i + 1} da OS ${os.numero}`,
+                        }))}
+                      />
+                    </div>
+                  )
                 )}
               </div>
             </CartaoEquip>
@@ -452,8 +544,8 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
       </Dialog>
 
       {/* Folha de impressão da OS — fora do diálogo (padrão folha-apr) para não
-          sofrer corte de overflow/max-width do modal. Assinatura a risco sai
-          assinada quando gravada; todos podem ver/imprimir. */}
+          sofrer corte de overflow/max-width do modal. Fotos anexas e assinatura
+          a risco saem impressas; todos podem ver/imprimir. */}
       <div
         id="impressao-os-equip"
         className="hidden print:block"
@@ -479,6 +571,23 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
             {os.horas != null ? String(os.horas) : '—'} · Custo:{' '}
             {os.custo != null ? moedaBR(os.custo) : '—'}
           </p>
+          {fotosImpressao.length > 0 && (
+            <div>
+              <p className="font-semibold">Fotos da OS</p>
+              <div className="mt-1 flex flex-wrap gap-2">
+                {fotosImpressao.map((f, i) => (
+                  <img
+                    key={f.nome}
+                    src={f.url}
+                    alt={`Foto ${i + 1} da OS ${os.numero}`}
+                    width={90}
+                    height={90}
+                    className="h-[22mm] w-[22mm] rounded border border-slate-300 object-cover"
+                  />
+                ))}
+              </div>
+            </div>
+          )}
           <ImagemAssinaturaImpressa
             registro={{ assinatura_risco: assinatura }}
             rotulo="Assinatura do responsável pela OS (risco)"
