@@ -345,7 +345,7 @@ export default function AbaMateriais() {
               )
             }
           >
-            Exportar CSV
+            Exportar Excel
           </Button>
         </div>
       </div>

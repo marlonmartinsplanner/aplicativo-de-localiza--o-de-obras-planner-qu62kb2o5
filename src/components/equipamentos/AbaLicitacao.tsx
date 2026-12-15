@@ -1,20 +1,13 @@
 // Sub-aba Licitação (Fase 2) — relação de equipamentos disponíveis para instruir a
 // habilitação técnica em licitações (Lei 14.133/2021, art. 67, III), com filtro por
-// tipo/classe/disponibilidade e exportação CSV.
+// tipo/classe/disponibilidade e exportação Excel (.xlsx, identidade Planner).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
-import {
-  CartaoEquip,
-  Rotulo,
-  Carregando,
-  Vazio,
-  BadgeStatusEquip,
-  dataBR,
-  baixarCsv,
-} from './uiEquip'
+import { CartaoEquip, Rotulo, Carregando, Vazio, BadgeStatusEquip, dataBR } from './uiEquip'
+import { baixarXlsxPlanner } from '@/lib/exportarXlsxPlanner'
 import { listarAtivos, listarDocumentosAtivos, hojeISO } from '@/services/equipamentos'
-import { relacaoLicitacao, csvLicitacao } from '@/utils/regrasGestaoKpi'
+import { relacaoLicitacao } from '@/utils/regrasGestaoKpi'
 import type { LinhaLicitacao } from '@/utils/regrasGestaoKpi'
 import type { Ativo } from '@/types/equipamentos'
 
@@ -60,9 +53,39 @@ export function AbaLicitacao() {
     [ativos, documentos, classeFiltro, tipoFiltro, disponivelHoje],
   )
 
-  const exportarCsv = useCallback(() => {
+  const exportarPlanilha = useCallback(() => {
     if (linhas.length === 0) return
-    baixarCsv(`relacao-licitacao-${hojeISO()}.csv`, csvLicitacao(linhas))
+    const cabecalho = [
+      'Código',
+      'Descrição',
+      'Classe',
+      'Categoria',
+      'Marca',
+      'Modelo',
+      'Ano',
+      'Estado',
+      'Placa',
+      'Documentos',
+    ]
+    const corpo = linhas.map((l) => [
+      l.codigo,
+      l.descricao,
+      l.classe,
+      l.categoria,
+      l.marca,
+      l.modelo,
+      l.ano ?? '',
+      l.estado,
+      l.placa,
+      l.documentos.join(' | '),
+    ])
+    baixarXlsxPlanner(
+      `relacao-licitacao-${hojeISO()}.xlsx`,
+      'Relação de equipamentos para habilitação técnica em licitação',
+      cabecalho,
+      corpo,
+      'Licitação',
+    )
   }, [linhas])
 
   if (carregando) return <Carregando />
@@ -122,10 +145,10 @@ export function AbaLicitacao() {
           <Button
             variant="outline"
             className="min-h-11"
-            onClick={exportarCsv}
+            onClick={exportarPlanilha}
             disabled={!linhas.length}
           >
-            Exportar CSV
+            Exportar Excel
           </Button>
         </div>
       </CartaoEquip>

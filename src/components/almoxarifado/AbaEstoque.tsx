@@ -67,7 +67,7 @@ export default function AbaEstoque() {
 
   const abaixo = linhas.filter((l) => l.abaixoDoMinimo)
 
-  function exportarCsv() {
+  function exportarExcel() {
     exportarCsvAlm(
       'estoque_almoxarifado.csv',
       [
@@ -139,8 +139,13 @@ export default function AbaEstoque() {
         >
           {somentesAbaixo ? 'Somente abaixo do mínimo (ligado)' : 'Somente abaixo do mínimo'}
         </Button>
-        <Button type="button" variant="outline" className="h-11 min-w-[44px]" onClick={exportarCsv}>
-          Exportar CSV
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 min-w-[44px]"
+          onClick={exportarExcel}
+        >
+          Exportar Excel
         </Button>
       </div>
 

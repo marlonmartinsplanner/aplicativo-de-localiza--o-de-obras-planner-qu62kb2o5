@@ -1,13 +1,14 @@
 // Sub-aba Custos (Fase 2) — apropriação de custo por obra/centro de custo para uma
 // competência (mês). Próprios: horas produtivas × CHP + improdutivas × CHI; locados:
 // valor do boletim de medição; mais manutenção (OS) e combustível (abastecimentos).
-// Exportação CSV no layout "Obra Prima" (obra, centro de custo, insumo, competência,
-// quantidade, valor, documento de origem).
+// Exportação XLSX na identidade Planner (mesmas colunas do layout "Obra Prima":
+// obra, centro de custo, insumo, competência, quantidade, valor, documento de origem).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { CartaoEquip, Rotulo, Carregando, Vazio, moedaBR, baixarCsv } from './uiEquip'
+import { CartaoEquip, Rotulo, Carregando, Vazio, moedaBR } from './uiEquip'
+import { baixarXlsxPlanner } from '@/lib/exportarXlsxPlanner'
 import {
   listarAtivos,
   listarPartes,
@@ -118,14 +119,10 @@ export function AbaCustos() {
     recarregar()
   }, [recarregar])
 
-  // ---------- exportação CSV — layout Obra Prima ----------
-  const exportarCsv = useCallback(() => {
+  // ---------- exportação XLSX — layout Obra Prima, identidade Planner ----------
+  const exportarPlanilha = useCallback(() => {
     if (dados.length === 0) return
-    const esc = (v: string | number) => {
-      const s = String(v)
-      return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
-    }
-    const head = [
+    const cabecalho = [
       'Obra',
       'Centro de custo',
       'Insumo/Conta',
@@ -134,10 +131,8 @@ export function AbaCustos() {
       'Valor',
       'Documento de origem',
     ]
-    const numCsv = (v: number, casas = 2) =>
-      v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })
 
-    const linhas: string[] = []
+    const linhas: (string | number)[][] = []
     for (const l of dados) {
       const itens: [string, number, string][] = [
         [
@@ -156,15 +151,16 @@ export function AbaCustos() {
       ]
       for (const [insumo, valor, doc] of itens) {
         if (valor === 0) continue
-        linhas.push(
-          [l.obraNome, l.centroCusto, insumo, competencia, '1,00', numCsv(valor), doc]
-            .map(esc)
-            .join(';'),
-        )
+        linhas.push([l.obraNome, l.centroCusto, insumo, competencia, 1, valor, doc])
       }
     }
-    const corpo = [head.join(';'), ...linhas]
-    baixarCsv(`apropriacao-custos-${competencia}.csv`, '\uFEFF' + corpo.join('\r\n'))
+    baixarXlsxPlanner(
+      `apropriacao-custos-${competencia}.xlsx`,
+      `Apropriação de custos de equipamentos — competência ${competencia}`,
+      cabecalho,
+      linhas,
+      'Custos',
+    )
   }, [dados, competencia])
 
   if (carregando) return <Carregando />
@@ -189,8 +185,8 @@ export function AbaCustos() {
               onChange={(e) => setCompetencia(e.target.value)}
             />
           </div>
-          <Button variant="outline" onClick={exportarCsv} disabled={dados.length === 0}>
-            Exportar CSV (Obra Prima)
+          <Button variant="outline" onClick={exportarPlanilha} disabled={dados.length === 0}>
+            Exportar Excel (Obra Prima)
           </Button>
         </div>
       </CartaoEquip>

@@ -298,7 +298,7 @@ export default function AbaSaidas() {
             )
           }
         >
-          Exportar CSV
+          Exportar Excel
         </Button>
       </div>
 

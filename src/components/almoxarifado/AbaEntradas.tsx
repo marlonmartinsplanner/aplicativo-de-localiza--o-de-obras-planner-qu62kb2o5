@@ -432,7 +432,7 @@ export default function AbaEntradas() {
             )
           }
         >
-          Exportar CSV
+          Exportar Excel
         </Button>
       </div>
 

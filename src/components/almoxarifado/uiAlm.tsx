@@ -24,8 +24,8 @@ export {
   baixarCsv,
   ALTURA_CAMPO,
 } from '@/components/equipamentos/uiEquip'
-import { Carregando as CarregandoEquip, baixarCsv } from '@/components/equipamentos/uiEquip'
-// baixarCsv também reexportado acima para o kit do módulo
+import { Carregando as CarregandoEquip } from '@/components/equipamentos/uiEquip'
+import { baixarXlsxPlanner } from '@/lib/exportarXlsxPlanner'
 
 export function Carregando({ rotulo }: { rotulo?: string }) {
   return (
@@ -36,19 +36,22 @@ export function Carregando({ rotulo }: { rotulo?: string }) {
   )
 }
 
-/** Exporta CSV (utilitário baixarCsv do equipamentos) com cabeçalho + linhas. */
+/** Exporta .xlsx com a identidade visual da Planner (título + cabeçalho na cor da logo).
+ *  Mesmas colunas/linhas de antes do CSV — agora em Excel com cabeçalho estilizado. */
 export function exportarCsvAlm(
   nomeArquivo: string,
   cabecalho: string[],
   linhas: (string | number)[][],
+  nomeAba = 'Dados',
 ) {
-  const esc = (v: string | number) => {
-    const s = String(v ?? '')
-    return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
-  }
-  const texto =
-    [cabecalho.map(esc).join(';'), ...linhas.map((l) => l.map(esc).join(';'))].join('\r\n') + '\r\n'
-  baixarCsv(nomeArquivo, '\ufeff' + texto)
+  const titulo = `Relação de ${nomeArquivo.replace(/\.csv$|\.xlsx$/i, '').replace(/_/g, ' ')} — Planner Engenharia`
+  baixarXlsxPlanner(
+    nomeArquivo.replace(/\.csv$/i, '.xlsx'),
+    titulo,
+    cabecalho,
+    linhas.map((l) => l.map((v) => (v == null ? '' : v))),
+    nomeAba,
+  )
 }
 
 /** Selo vermelho de estoque abaixo do mínimo (critério de aceite 4). */
