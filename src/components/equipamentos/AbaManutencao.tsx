@@ -3,7 +3,7 @@
 // Novo plano e execução/conclusão de OS usam os diálogos completos
 // (DialogPlanoManutencao e DialogOS).
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { X } from 'lucide-react'
+import { Download, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   CartaoEquip,
@@ -33,6 +33,7 @@ import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
+import { exportarManutencaoXlsx } from '@/components/equipamentos/exportarManutencaoXlsx'
 
 /** Valor do select que significa "OS/plano sem obra" (ativo no Almoxarifado central). */
 const SEM_OBRA = '__sem_obra__'
@@ -391,6 +392,40 @@ export function AbaManutencao() {
         planosFiltrados={planosPeriodo}
         periodo={{ de: periodoDe, ate: periodoAte }}
       />
+
+      {/* Exportação do relatório (.xlsx) com o estado filtrado atual */}
+      <div className="flex flex-wrap items-center justify-end">
+        <Button
+          variant="outline"
+          className="min-h-11"
+          disabled={planosFiltrados.length === 0 && osAbertas.length === 0}
+          onClick={() => {
+            if (planosFiltrados.length === 0 && osAbertas.length === 0) {
+              toast({
+                title: 'Nada para exportar.',
+                description: 'Nenhum plano ou OS com os filtros atuais.',
+                variant: 'destructive',
+              })
+              return
+            }
+            const linhasPlanos = planosFiltrados.map(({ plano, ativo, vencida, ultima }) => ({
+              plano,
+              ativo,
+              vencida,
+              ultimaConcluidaEm: ultima?.concluida_em || null,
+            }))
+            const linhasOs = osAbertas.map((o) => ({
+              os: o,
+              ativo: ativos.find((a) => a.id === o.ativo),
+            }))
+            exportarManutencaoXlsx(linhasPlanos, linhasOs)
+            toast({ title: 'Relatório de manutenção exportado.' })
+          }}
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+          Exportar Excel (.xlsx)
+        </Button>
+      </div>
 
       {/* Planos preventivos */}
       <section>

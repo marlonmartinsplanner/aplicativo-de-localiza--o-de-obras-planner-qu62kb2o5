@@ -1,0 +1,104 @@
+// Exportação do relatório de manutenção (.xlsx) da aba Manutenção —
+// duas abas (Planos de manutenção e Ordens de serviço) com o MESMO estado
+// filtrado atual das listas da tela (obra, busca, status, ativo parado e
+// período dos gráficos). Identidade Planner via baixarXlsxPlannerAbas.
+import { baixarXlsxPlannerAbas, type AbaXlsx, type ValorCel } from '@/lib/exportarXlsxPlanner'
+import { dataHoraBR } from '@/components/equipamentos/uiEquip'
+import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
+
+export type LinhaPlanoRel = {
+  plano: PlanoManutencao
+  ativo?: Ativo
+  vencida: boolean
+  ultimaConcluidaEm: string | null
+}
+
+export type LinhaOsRel = {
+  os: OrdemServico
+  ativo?: Ativo
+}
+
+/** Descrição do equipamento: "CÓDIGO — descrição" ou fallback. */
+function descAtivo(ativo?: Ativo, fallback = 'Sem ativo vinculado'): string {
+  if (!ativo) return fallback
+  return ativo.codigo_caf ? `${ativo.codigo_caf} — ${ativo.descricao}` : ativo.descricao
+}
+
+/** Nome da obra exibido no chip da tela ('' = Sem obra / Almoxarifado central). */
+function nomeObra(obraExp?: { nome: string }): string {
+  return obraExp?.nome || 'Sem obra / Almoxarifado central'
+}
+
+/** Periodicidade do plano, no mesmo formato do cartão da tela. */
+function periodicidadePlano(p: PlanoManutencao): string {
+  const partes = [
+    p.por_tempo_dias && `a cada ${p.por_tempo_dias} dias`,
+    p.por_horas && `a cada ${p.por_horas} h`,
+    p.por_km && `a cada ${p.por_km} km`,
+  ].filter(Boolean)
+  return partes.join(' · ') || 'Sem critério'
+}
+
+/** Situação do plano: VENCIDA (vermelho na tela) ou Em dia. */
+function situacaoPlano(vencida: boolean): string {
+  return vencida ? 'VENCIDA' : 'Em dia'
+}
+
+export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOsRel[]): void {
+  const emitidoEm = `Emitido em ${dataHoraBR(new Date().toISOString())}`
+  const nomeArquivo = `relatorio-manutencao-${new Date().toISOString().slice(0, 10)}.xlsx`
+
+  const abaPlanos: AbaXlsx = {
+    nomeAba: 'Planos de manutenção',
+    titulo: 'Relatório de manutenção — Planos preventivos',
+    subtitulo: `${emitidoEm} — Planner Engenharia`,
+    cabecalho: [
+      'Plano',
+      'Equipamento',
+      'Periodicidade',
+      'Situação',
+      'Última execução',
+      'Obra',
+      'Ativo no plano',
+    ],
+    linhas: planos.map<ValorCel[]>(({ plano, ativo, vencida, ultimaConcluidaEm }) => [
+      plano.nome,
+      descAtivo(ativo),
+      periodicidadePlano(plano),
+      situacaoPlano(vencida),
+      ultimaConcluidaEm ? dataHoraBR(ultimaConcluidaEm) : 'Nunca realizada',
+      nomeObra(plano.obra_expanded),
+      plano.ativo_plano ? 'Sim' : 'Não',
+    ]),
+  }
+
+  const abaOS: AbaXlsx = {
+    nomeAba: 'Ordens de serviço',
+    titulo: 'Relatório de manutenção — Ordens de serviço',
+    subtitulo: `${emitidoEm} — Planner Engenharia`,
+    cabecalho: [
+      'Nº OS',
+      'Tipo',
+      'Equipamento',
+      'Serviço / solicitação',
+      'Status',
+      'Ativo parado',
+      'Aberta em',
+      'Concluída em',
+      'Obra',
+    ],
+    linhas: listaOs.map<ValorCel[]>(({ os, ativo }) => [
+      os.numero,
+      os.tipo,
+      descAtivo(ativo, (os.ativo || '—') as string),
+      os.problema || '',
+      os.status,
+      os.ativo_parado || !!os.parado_de ? 'Sim' : 'Não',
+      os.aberta_em ? dataHoraBR(os.aberta_em) : '',
+      os.concluida_em ? dataHoraBR(os.concluida_em) : '',
+      nomeObra(os.obra_expanded),
+    ]),
+  }
+
+  baixarXlsxPlannerAbas(nomeArquivo, [abaPlanos, abaOS])
+}
