@@ -21,7 +21,6 @@ import {
   listarAtivos,
   atualizarAtivo,
   registrarEvento,
-  agoraISO,
 } from '@/services/equipamentos'
 import { preventivaVencida } from '@/utils/regrasEquipamentos'
 import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
@@ -202,49 +201,30 @@ export function AbaManutencao() {
     }
   }
 
-  async function abrirOSCorretiva() {
-    if (!osAtivo || !osProblema.trim()) {
-      toast({ title: 'Informe o ativo e o problema.', variant: 'destructive' })
+  /** Botão "Abrir OS": não grava nada; abre o diálogo completo da OS já com
+   * o ativo, o problema e o checkbox "parado" do cartão. A OS só é criada
+   * ao salvar dentro do DialogOS. */
+  function abrirDialogoOSCorretiva() {
+    if (!osAtivo) {
+      toast({ title: 'Selecione o ativo para abrir a OS.', variant: 'destructive' })
       return
     }
-    setProcessando(true)
-    try {
-      await criarOS({
-        ativo: osAtivo,
-        tipo: 'Corretiva',
-        problema: osProblema,
-        parado_de: osParado ? agoraISO() : '',
-        criado_por: usuario?.id || '',
-      })
-      if (osParado) {
-        await atualizarAtivo(osAtivo, {
-          status: 'Em manutenção',
-          bloqueado: true,
-          motivo_bloqueio: 'OS corretiva aberta com ativo parado',
-        })
-        await registrarEvento({
-          ativo: osAtivo,
-          tipo: 'Manutenção',
-          de: '',
-          para: 'Em manutenção',
-          detalhe: `OS corretiva aberta (parado) — ${osProblema}`,
-          usuario: usuario?.name || '—',
-        })
-      }
-      toast({ title: 'OS corretiva aberta.' })
-      setOsAtivo('')
-      setOsProblema('')
-      setOsParado(false)
-      recarregar()
-    } catch (e) {
-      toast({
-        title: 'Erro ao abrir OS.',
-        description: (e as Error).message,
-        variant: 'destructive',
-      })
-    } finally {
-      setProcessando(false)
-    }
+    // OS ainda sem id = modo criação do DialogOS
+    setOsSelecionada({
+      ativo: osAtivo,
+      tipo: 'Corretiva',
+      problema: osProblema,
+      ativo_parado: osParado,
+      criado_por: usuario?.id || '',
+    } as unknown as OrdemServico)
+  }
+
+  /** Após a OS ser criada dentro do diálogo, limpa o cartão e recarrega. */
+  function aposGravarOSCorretiva() {
+    setOsAtivo('')
+    setOsProblema('')
+    setOsParado(false)
+    recarregar()
   }
 
   if (carregando) return <Carregando />
@@ -551,7 +531,7 @@ export function AbaManutencao() {
           Ativo parado (bloqueia o ativo até a conclusão)
         </label>
         <div className="mt-3 flex justify-end">
-          <Button className="min-h-11" disabled={processando} onClick={abrirOSCorretiva}>
+          <Button className="min-h-11" disabled={processando} onClick={abrirDialogoOSCorretiva}>
             Abrir OS
           </Button>
         </div>
@@ -642,7 +622,7 @@ export function AbaManutencao() {
           historico={os.filter((x) => x.ativo === osSelecionada.ativo)}
           aberto={!!osSelecionada}
           onFechar={() => setOsSelecionada(null)}
-          aoGravar={recarregar}
+          aoGravar={osSelecionada.id ? recarregar : aposGravarOSCorretiva}
         />
       )}
     </div>

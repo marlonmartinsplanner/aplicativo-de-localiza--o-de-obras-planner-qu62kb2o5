@@ -19,6 +19,7 @@ import {
   moedaBR,
 } from '@/components/equipamentos/uiEquip'
 import { atualizarOS, urlArquivoDe } from '@/services/equipamentos'
+import { salvarNovaOSCorretiva } from '@/components/equipamentos/salvarNovaOSCorretiva'
 import type { Ativo, OrdemServico } from '@/types/equipamentos'
 import { ehMaster } from '@/lib/alcadas'
 import { useAuth } from '@/contexts/AuthContext'
@@ -56,6 +57,9 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
   const [orcStatus, setOrcStatus] = useState<(typeof STATUS_ORC)[number]>('Pendente')
   const [fotos, setFotos] = useState<File[]>([])
   const [processando, setProcessando] = useState(false)
+  // Modo criação: OS ainda sem id (aberta pelo cartão "Abrir OS corretiva").
+  const novo = !os.id
+  const [paradoNovo, setParadoNovo] = useState(!!os.ativo_parado)
 
   // Aprovação de orçamento: só Diretoria ou usuário master (Marlon/Carla).
   const podeAprovar = useMemo(
@@ -80,6 +84,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
     setOrcDescricao(os.orcamento_descricao || '')
     setOrcStatus((os.orcamento_status || 'Pendente') as (typeof STATUS_ORC)[number])
     setFotos([])
+    setParadoNovo(!!os.ativo_parado)
     setAssinatura(os.assinatura_risco || '')
   }, [aberto, os])
 
@@ -114,6 +119,24 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
       body.concluida_em = new Date().toISOString()
     }
     try {
+      if (novo) {
+        // criação: a OS só existe depois de salvar aqui dentro
+        await salvarNovaOSCorretiva({
+          dados: {
+            ...body,
+            ativo: os.ativo,
+            tipo: 'Corretiva',
+            criado_por: os.criado_por || usuario?.id || '',
+          },
+          parado: paradoNovo,
+          fotos,
+          usuarioNome: usuario?.name || '—',
+        })
+        toast({ title: 'OS corretiva aberta.' })
+        aoGravar()
+        onFechar()
+        return
+      }
       if (fotos.length > 0) {
         const fd = new FormData()
         Object.entries(body).forEach(([k, v]) => {
@@ -144,11 +167,17 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
         <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <span className="font-mono">{os.numero}</span>
-              <span className="text-base font-medium">{os.tipo}</span>
-              <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-semibold">
-                {os.status}
-              </span>
+              {novo ? (
+                <span className="text-base font-medium">Nova OS corretiva</span>
+              ) : (
+                <>
+                  <span className="font-mono">{os.numero}</span>
+                  <span className="text-base font-medium">{os.tipo}</span>
+                  <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-semibold">
+                    {os.status}
+                  </span>
+                </>
+              )}
               {os.ativo_parado && (
                 <span className="rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
                   ATIVO PARADO
@@ -164,6 +193,23 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
           <div className="space-y-4">
             <CartaoEquip>
               <h3 className="mb-2 font-semibold text-slate-800">Execução</h3>
+              {novo && (
+                <div className="mb-3 space-y-2">
+                  <p className="text-sm text-slate-700">
+                    <span className="font-medium">Ativo: </span>
+                    {ativo ? `${ativo.codigo_caf} — ${ativo.descricao}` : 'Ativo não selecionado'}
+                  </p>
+                  <label className="flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={paradoNovo}
+                      onChange={(e) => setParadoNovo(e.target.checked)}
+                      className="h-4 w-4"
+                    />
+                    Ativo parado (bloqueia o ativo até a conclusão)
+                  </label>
+                </div>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <Rotulo htmlFor="osx-problema">Descrição do problema *</Rotulo>
@@ -318,17 +364,19 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
               </div>
             </CartaoEquip>
 
-            <CartaoEquip>
-              <AssinaturaRisco
-                colecao="equip_os"
-                fichaId={os.id}
-                papel="Responsável pela OS"
-                assinatura={assinatura}
-                podeAssinar={podeAssinar}
-                avisoSemAlcada="Sem alçada de edição nesta OS: você pode consultar a assinatura, mas não assinar."
-                aoAssinar={setAssinatura}
-              />
-            </CartaoEquip>
+            {!novo && (
+              <CartaoEquip>
+                <AssinaturaRisco
+                  colecao="equip_os"
+                  fichaId={os.id}
+                  papel="Responsável pela OS"
+                  assinatura={assinatura}
+                  podeAssinar={podeAssinar}
+                  avisoSemAlcada="Sem alçada de edição nesta OS: você pode consultar a assinatura, mas não assinar."
+                  aoAssinar={setAssinatura}
+                />
+              </CartaoEquip>
+            )}
 
             <div>
               <h3 className="mb-2 font-semibold text-slate-800">
@@ -369,22 +417,34 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
               >
                 Cancelar
               </Button>
-              <Button
-                variant="secondary"
-                className="min-h-11"
-                disabled={processando}
-                onClick={() => gravar(false)}
-              >
-                Salvar
-              </Button>
-              {os.status !== 'Concluída' && (
+              {novo ? (
                 <Button
                   className="min-h-11"
-                  disabled={processando || !solucao.trim()}
-                  onClick={() => gravar(true)}
+                  disabled={processando || !problema.trim()}
+                  onClick={() => gravar(false)}
                 >
-                  Concluir OS
+                  Abrir OS
                 </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="secondary"
+                    className="min-h-11"
+                    disabled={processando}
+                    onClick={() => gravar(false)}
+                  >
+                    Salvar
+                  </Button>
+                  {os.status !== 'Concluída' && (
+                    <Button
+                      className="min-h-11"
+                      disabled={processando || !solucao.trim()}
+                      onClick={() => gravar(true)}
+                    >
+                      Concluir OS
+                    </Button>
+                  )}
+                </>
               )}
             </div>
           </div>

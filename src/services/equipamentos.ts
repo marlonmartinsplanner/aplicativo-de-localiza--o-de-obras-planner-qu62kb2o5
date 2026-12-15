@@ -209,15 +209,25 @@ export const atualizarPlano = (id: string, dados: Record<string, unknown>) =>
 export const listarOS = (filtro = '') =>
   listar<OrdemServico>(`equip_os`, filtro, '-aberta_em,-created', 'ativo,plano,obra')
 
-export async function criarOS(dados: Record<string, unknown>) {
+// Aceita objeto simples ou FormData (quando há fotos a enviar).
+export async function criarOS(dados: FormData | Record<string, unknown>) {
   const ultima = await pb.collection('equip_os').getList(1, 1, { sort: '-created' })
   const seq = ultima.items.length ? Number(ultima.items[0].numero.replace(/\D/g, '')) + 1 : 1
   const numero = 'OS-' + String(seq).padStart(5, '0')
   // a OS nasce já com a obra atual do ativo (a obra acompanha o equipamento;
   // o hook equipamentos.pb.js também carimba no servidor, cobrindo qualquer
   // caminho de escrita — aqui é o mesmo valor, ida imediata à tela).
+  if (dados instanceof FormData) {
+    const ativoId = String(dados.get('ativo') || '')
+    const obra = dados.get('obra') || (ativoId ? await ativoObra(ativoId) : null)
+    dados.set('numero', numero)
+    dados.set('status', 'Aberta')
+    dados.set('aberta_em', agoraISO())
+    dados.set('obra', String(obra || ''))
+    return pb.collection('equip_os').create(dados)
+  }
   const ativoId = String(dados.ativo || '')
-  const obra = dados.obra || (ativoId ? ativoObra(ativoId) : null)
+  const obra = dados.obra || (ativoId ? await ativoObra(ativoId) : null)
   return pb
     .collection('equip_os')
     .create({ ...dados, obra, numero, status: 'Aberta', aberta_em: agoraISO() })
