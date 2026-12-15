@@ -27,8 +27,13 @@ import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
 import { DialogPlanoManutencao } from '@/components/equipamentos/DialogPlanoManutencao'
 import { ChipObraEquip } from '@/components/equipamentos/ChipObraEquip'
 import { DialogOS } from '@/components/equipamentos/DialogOS'
+import { listarObras } from '@/services/obras'
+import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
+
+/** Valor do select que significa "OS/plano sem obra" (ativo no Almoxarifado central). */
+const SEM_OBRA = '__sem_obra__'
 
 export function AbaManutencao() {
   const { usuario } = useAuth()
@@ -41,6 +46,9 @@ export function AbaManutencao() {
   const [dialogPlano, setDialogPlano] = useState(false)
   const [osSelecionada, setOsSelecionada] = useState<OrdemServico | null>(null)
   const [filtroParado, setFiltroParado] = useState(false)
+  const [obras, setObras] = useState<Obra[]>([])
+  const [busca, setBusca] = useState('')
+  const [obraFiltro, setObraFiltro] = useState('')
 
   // form nova OS corretiva
   const [osAtivo, setOsAtivo] = useState('')
@@ -54,6 +62,9 @@ export function AbaManutencao() {
       setPlanos(p)
       setOs(o)
       setAtivos(a)
+      listarObras()
+        .then(setObras)
+        .catch(() => setObras([]))
     } catch (e) {
       toast({
         title: 'Erro ao carregar manutenção.',
@@ -76,6 +87,16 @@ export function AbaManutencao() {
     return Math.floor((Date.now() - d.getTime()) / 86400000)
   }
 
+  /** Filtro por obra: '' = todas; SEM_OBRA = sem obra (Almoxarifado central). */
+  const casaObra = useCallback(
+    (obra: string | '' | undefined) => {
+      if (obraFiltro === SEM_OBRA) return !obra
+      if (!obraFiltro) return true
+      return obra === obraFiltro
+    },
+    [obraFiltro],
+  )
+
   const estadoPlanos = useMemo(
     () =>
       planos.map((p) => {
@@ -97,6 +118,26 @@ export function AbaManutencao() {
         return { plano: p, ativo, vencida, ultima }
       }),
     [planos, os, ativos],
+  )
+
+  const q = busca.trim().toLowerCase()
+
+  /** Planos após o filtro de obra + busca por texto. */
+  const planosFiltrados = useMemo(
+    () =>
+      estadoPlanos.filter(({ plano, ativo }) => {
+        if (!casaObra(plano.obra)) return false
+        if (!q) return true
+        const partes = [
+          plano.nome,
+          ativo?.codigo_caf,
+          ativo?.descricao,
+          plano.obra_expanded?.nome,
+          plano.referencia_manual,
+        ]
+        return partes.some((p) => (p || '').toLowerCase().includes(q))
+      }),
+    [estadoPlanos, casaObra, q],
   )
 
   async function gerarOSPreventiva(info: {
@@ -191,22 +232,77 @@ export function AbaManutencao() {
   const osAbertas = os
     .filter((o) => o.status === 'Aberta' || o.status === 'Em execução')
     .filter((o) => (filtroParado ? o.ativo_parado || !!o.parado_de : true))
+    .filter((o) => {
+      if (!casaObra(o.obra)) return false
+      if (!q) return true
+      const ativo = ativos.find((a) => a.id === o.ativo)
+      const partes = [
+        o.numero,
+        o.tipo,
+        o.problema,
+        ativo?.codigo_caf,
+        ativo?.descricao,
+        o.obra_expanded?.nome,
+      ]
+      return partes.some((p) => (p || '').toLowerCase().includes(q))
+    })
 
   return (
     <div className="space-y-6">
+      {/* Filtros: busca por texto + obra (aplicam a planos e OS) */}
+      <CartaoEquip>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <label htmlFor="manut-busca" className="mb-1 block text-sm font-medium text-slate-700">
+              Buscar
+            </label>
+            <input
+              id="manut-busca"
+              className={inputCls}
+              placeholder="Nº, ativo, problema, plano…"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="manut-obra" className="mb-1 block text-sm font-medium text-slate-700">
+              Obra
+            </label>
+            <select
+              id="manut-obra"
+              className={inputCls}
+              value={obraFiltro}
+              onChange={(e) => setObraFiltro(e.target.value)}
+            >
+              <option value="">Todas as obras</option>
+              {obras.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.codigo ? `${o.codigo} — ${o.nome}` : o.nome}
+                </option>
+              ))}
+              <option value={SEM_OBRA}>Sem obra / Almoxarifado central</option>
+            </select>
+          </div>
+        </div>
+      </CartaoEquip>
+
       {/* Planos preventivos */}
       <section>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold text-slate-800">Planos preventivos ({planos.length})</h2>
+          <h2 className="font-semibold text-slate-800">
+            Planos preventivos ({planosFiltrados.length})
+          </h2>
           <Button className="min-h-11" onClick={() => setDialogPlano(true)}>
             Novo plano
           </Button>
         </div>
         {planos.length === 0 ? (
           <Vazio>Nenhum plano cadastrado.</Vazio>
+        ) : planosFiltrados.length === 0 ? (
+          <Vazio>Nenhum plano encontrado com os filtros atuais.</Vazio>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
-            {estadoPlanos.map(({ plano, ativo, vencida, ultima }) => (
+            {planosFiltrados.map(({ plano, ativo, vencida, ultima }) => (
               <CartaoEquip key={plano.id} className={vencida ? 'border-red-300 bg-red-50/60' : ''}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold text-slate-900">{plano.nome}</h3>
@@ -276,7 +372,11 @@ export function AbaManutencao() {
           </label>
         </div>
         {osAbertas.length === 0 ? (
-          <Vazio>Nenhuma OS aberta.</Vazio>
+          <Vazio>
+            {os.some((o) => o.status === 'Aberta' || o.status === 'Em execução')
+              ? 'Nenhuma OS aberta com os filtros atuais.'
+              : 'Nenhuma OS aberta.'}
+          </Vazio>
         ) : (
           <ul className="space-y-1.5">
             {osAbertas.map((o) => {
