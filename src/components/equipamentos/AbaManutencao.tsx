@@ -4,7 +4,7 @@
 // (DialogPlanoManutencao e DialogOS). A lista de OS tem seleção múltipla por
 // checkbox para exportar várias OS em um único PDF (folhas print-only).
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Download, FileText, X } from 'lucide-react'
+import { Download, FileDown, FileText, X } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import {
@@ -35,8 +35,16 @@ import { FolhaOSEquip } from '@/components/equipamentos/FolhaOSEquip'
 import { listarObras } from '@/services/obras'
 import type { Obra } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { podeGravar } from '@/lib/alcadas'
 import { useToast } from '@/hooks/use-toast'
 import { exportarManutencaoXlsx } from '@/components/equipamentos/exportarManutencaoXlsx'
+import type { LinhaPlanoRel, LinhaOsRel } from '@/components/equipamentos/exportarManutencaoXlsx'
+import {
+  FolhaRelatorioManutencao,
+  imprimirFolhaManutencao,
+} from '@/components/equipamentos/FolhaRelatorioManutencao'
+import { AssinaturaRascunho } from '@/components/AssinaturaRascunho'
 
 /** Valor do select que significa "OS/plano sem obra" (ativo no Almoxarifado central). */
 const SEM_OBRA = '__sem_obra__'
@@ -62,6 +70,10 @@ function dentroDoPeriodo(iso: string | undefined, de: string, ate: string): bool
 export function AbaManutencao() {
   const { usuario } = useAuth()
   const { toast } = useToast()
+  const { nivel } = useAlcadas()
+  // assinatura a risco no ato da impressão — EFÊMERA, nada vai ao banco
+  const podeAssinarImpressao = podeGravar(nivel('Equipamentos'))
+  const [assinaturaRascunho, setAssinaturaRascunho] = useState('')
   const [planos, setPlanos] = useState<PlanoManutencao[]>([])
   const [os, setOs] = useState<OrdemServico[]>([])
   const [ativos, setAtivos] = useState<Ativo[]>([])
@@ -310,6 +322,51 @@ export function AbaManutencao() {
   const osPeriodo = osAbertas.filter((o) => dentroDoPeriodo(o.created, periodoDe, periodoAte))
   const periodoAtivo = !!(periodoDe || periodoAte)
 
+  /** Linhas do RELATÓRIO (.xlsx e PDF) — planos/OS com o ESTADO FILTRADO atual
+   *  (obra, busca, status, responsável, "somente ativo parado"), MESMAS linhas
+   *  que alimentam o Excel. O período do gráfico continua não afetando as
+   *  listas nem as exportações (mesma decisão da v0.0.170). */
+  const linhasPlanosRel: LinhaPlanoRel[] = planosFiltrados.map(
+    ({ plano, ativo, vencida, ultima }) => ({
+      plano,
+      ativo,
+      vencida,
+      ultimaConcluidaEm: ultima?.concluida_em || null,
+    }),
+  )
+  const linhasOsRel: LinhaOsRel[] = osAbertas.map((o) => ({
+    os: o,
+    ativo: ativos.find((a) => a.id === o.ativo),
+    responsavel: nomeResponsavel(o.criado_por),
+  }))
+  /** Filtros ativos em texto (topo da folha PDF e do Excel). */
+  const filtrosTxt = [
+    obraFiltro
+      ? `obra: ${obraFiltro === SEM_OBRA ? 'Sem obra / Almoxarifado central' : obras.find((o) => o.id === obraFiltro)?.nome || obraFiltro}`
+      : '',
+    busca.trim() ? `busca: "${busca.trim()}"` : '',
+    statusFiltro ? `status da OS: ${statusFiltro}` : '',
+    responsavelFiltro
+      ? `responsável: ${responsaveis.find((r) => r.id === responsavelFiltro)?.nome || responsavelFiltro}`
+      : '',
+    filtroParado ? 'somente ativo parado' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  /** Exporta o relatório em PDF pela janela de impressão do navegador
+   *  (folha print-only #impressao-rel-manutencao; mesmo padrão do Resumo de
+   *  custos). Sem dados após os filtros: nem abre. */
+  const exportarPdfManutencao = () => {
+    if (linhasPlanosRel.length === 0 && linhasOsRel.length === 0) return
+    toast({
+      title: 'Escolha "Salvar como PDF"',
+      description:
+        'No diálogo de impressão do navegador, selecione "Salvar como PDF" como destino para gerar o arquivo.',
+    })
+    imprimirFolhaManutencao()
+  }
+
   // A seleção vive dentro do resultado dos filtros: quando obra/busca/status/
   // parado mudam, a lista muda e a seleção é limpa (requisito do usuário).
   const idsVisiveis = new Set(osAbertas.map((o) => o.id))
@@ -474,14 +531,19 @@ export function AbaManutencao() {
         periodo={{ de: periodoDe, ate: periodoAte }}
       />
 
-      {/* Exportação do relatório (.xlsx) com o estado filtrado atual */}
-      <div className="flex flex-wrap items-center justify-end">
+      {/* Exportação do relatório (.xlsx e PDF) com o estado filtrado atual */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           variant="outline"
           className="min-h-11"
-          disabled={planosFiltrados.length === 0 && osAbertas.length === 0}
+          disabled={linhasPlanosRel.length === 0 && linhasOsRel.length === 0}
+          title={
+            linhasPlanosRel.length === 0 && linhasOsRel.length === 0
+              ? 'Nada para exportar'
+              : undefined
+          }
           onClick={() => {
-            if (planosFiltrados.length === 0 && osAbertas.length === 0) {
+            if (linhasPlanosRel.length === 0 && linhasOsRel.length === 0) {
               toast({
                 title: 'Nada para exportar.',
                 description: 'Nenhum plano ou OS com os filtros atuais.',
@@ -489,25 +551,33 @@ export function AbaManutencao() {
               })
               return
             }
-            const linhasPlanos = planosFiltrados.map(({ plano, ativo, vencida, ultima }) => ({
-              plano,
-              ativo,
-              vencida,
-              ultimaConcluidaEm: ultima?.concluida_em || null,
-            }))
-            const linhasOs = osAbertas.map((o) => ({
-              os: o,
-              ativo: ativos.find((a) => a.id === o.ativo),
-              responsavel: nomeResponsavel(o.criado_por),
-            }))
-            exportarManutencaoXlsx(linhasPlanos, linhasOs)
+            exportarManutencaoXlsx(linhasPlanosRel, linhasOsRel)
             toast({ title: 'Relatório de manutenção exportado.' })
           }}
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           Exportar Excel (.xlsx)
         </Button>
+        <Button
+          variant="outline"
+          className="min-h-11"
+          disabled={linhasPlanosRel.length === 0 && linhasOsRel.length === 0}
+          title={
+            linhasPlanosRel.length === 0 && linhasOsRel.length === 0
+              ? 'Nada para exportar'
+              : undefined
+          }
+          onClick={exportarPdfManutencao}
+        >
+          <FileDown className="h-4 w-4" aria-hidden="true" />
+          Exportar PDF
+        </Button>
       </div>
+      {linhasPlanosRel.length === 0 && linhasOsRel.length === 0 && (
+        <p className="text-xs text-slate-500" role="status">
+          Nada para exportar com os filtros atuais.
+        </p>
+      )}
 
       {/* Ordens de serviço */}
       <section>
@@ -756,6 +826,18 @@ export function AbaManutencao() {
         )}
       </section>
 
+      {/* Assinatura a risco no ato da impressão (EFÊMERA — nada vai ao banco). */}
+      {(linhasPlanosRel.length > 0 || linhasOsRel.length > 0) && (
+        <section aria-label="Assinatura do relatório de manutenção" className="print:hidden">
+          <AssinaturaRascunho
+            papel="Responsável pelo relatório de manutenção"
+            podeAssinar={podeAssinarImpressao}
+            avisoSemAlcada="Sem alçada de gravação em Equipamentos: você pode imprimir o relatório, mas a área de assinatura sai em branco."
+            aoDesenhar={setAssinaturaRascunho}
+          />
+        </section>
+      )}
+
       {/* Diálogo completo do plano de manutenção */}
       <DialogPlanoManutencao
         aberto={dialogPlano}
@@ -798,6 +880,16 @@ export function AbaManutencao() {
           ))}
         </div>
       )}
+
+      {/* Folha de impressão do RELATÓRIO — print-only, mesmo estado filtrado do
+          Excel; só sai no papel quando o Exportar PDF isola o body. */}
+      <FolhaRelatorioManutencao
+        planos={linhasPlanosRel}
+        os={linhasOsRel}
+        filtros={filtrosTxt}
+        assinatura={assinaturaRascunho}
+        emitidoEm={dataHoraBR(new Date().toISOString())}
+      />
 
       <style>{`
         @media print {

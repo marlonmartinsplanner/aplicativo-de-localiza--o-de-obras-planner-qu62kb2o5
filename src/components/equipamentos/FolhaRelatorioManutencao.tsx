@@ -10,8 +10,7 @@
 // exportarManutencaoXlsx, então o PDF não diverge do Excel.
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
-import { moedaBR } from '@/components/equipamentos/uiEquip'
-import type { LinhaPlanoRel, LinhaOsRel } from '@/components/equipamentos/exportarManutencaoXlsx'
+import { moedaBR, dataHoraBR } from '@/components/equipamentos/uiEquip'
 import {
   descAtivoRel,
   periodicidadePlanoRel,
@@ -20,6 +19,8 @@ import {
   custoPlanoRel,
   custoOsRel,
   somarCustosRel,
+  type LinhaPlanoRel,
+  type LinhaOsRel,
 } from '@/components/equipamentos/exportarManutencaoXlsx'
 
 /** Mesma técnica da folha do Resumo de custos: coloca a classe de isolamento
@@ -108,7 +109,9 @@ export function FolhaRelatorioManutencao({ planos, os, filtros, assinatura, emit
                   <td className="px-1.5 py-1">{descAtivoRel(ativo)}</td>
                   <td className="px-1.5 py-1">{periodicidadePlanoRel(plano)}</td>
                   <td className="px-1.5 py-1">{situacaoPlanoRel(vencida)}</td>
-                  <td className="px-1.5 py-1">{ultimaConcluidaEm || 'Nunca realizada'}</td>
+                  <td className="px-1.5 py-1">
+                    {ultimaConcluidaEm ? dataHoraBR(ultimaConcluidaEm) : 'Nunca realizada'}
+                  </td>
                   <td className="px-1.5 py-1">{nomeObraRel(plano.obra_expanded)}</td>
                   <td className="px-1.5 py-1 text-right">{custoPlanoRel(plano)}</td>
                 </tr>
@@ -178,8 +181,10 @@ export function FolhaRelatorioManutencao({ planos, os, filtros, assinatura, emit
                   <td className="px-1.5 py-1">{o.status}</td>
                   <td className="px-1.5 py-1">{responsavel || '—'}</td>
                   <td className="px-1.5 py-1">{o.ativo_parado || !!o.parado_de ? 'Sim' : 'Não'}</td>
-                  <td className="px-1.5 py-1">{o.aberta_em || ''}</td>
-                  <td className="px-1.5 py-1">{o.concluida_em || ''}</td>
+                  <td className="px-1.5 py-1">{o.aberta_em ? dataHoraBR(o.aberta_em) : ''}</td>
+                  <td className="px-1.5 py-1">
+                    {o.concluida_em ? dataHoraBR(o.concluida_em) : ''}
+                  </td>
                   <td className="px-1.5 py-1">{nomeObraRel(o.obra_expanded)}</td>
                   <td className="px-1.5 py-1 text-right">{custoOsRel(o)}</td>
                 </tr>
