@@ -5,10 +5,18 @@
 // (CabecalhoImpressao), "Emitido em", filtros ativos e assinatura a risco
 // EFÊMERA (ImagemAssinaturaImpressa — nada vai ao banco).
 // NÃO recalcula nada: recebe as MESMAS linhas e totais já exibidos na tela.
+// O tipo de custo escolhido no filtro chega como `tipoCustoTexto` (rótulo) e
+// aparece nos Filtros impressos; o TOTAL da folha segue a regra do tipo.
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 import { moedaBR } from '@/components/equipamentos/uiEquip'
 import type { LinhaCustoAtivo } from '@/components/equipamentos/AbaResumoCustos'
+import {
+  custoDoTipo,
+  tipoCustoAlteraTabela,
+  ROTULO_TIPO_CUSTO,
+  type TipoCusto,
+} from '@/components/equipamentos/tipoCusto'
 
 /** Coloca a classe de isolamento no body e imprime; remove no afterprint
  *  (fallback: timer, para navegadores sem afterprint). Mesma técnica da folha
@@ -29,6 +37,8 @@ export function imprimirFolhaResumoCustos() {
 
 interface Props {
   linhas: LinhaCustoAtivo[]
+  /** Tipo de custo ativo no filtro (título destacado da folha e TOTAL). */
+  tipoCusto: TipoCusto
   /** Nome da obra filtrada ('' = Todas). */
   obraFiltroNome: string
   busca: string
@@ -41,6 +51,7 @@ interface Props {
 
 export function FolhaResumoCustos({
   linhas,
+  tipoCusto,
   obraFiltroNome,
   busca,
   totalOsGeral,
@@ -49,12 +60,19 @@ export function FolhaResumoCustos({
   assinatura,
   emitidoEm,
 }: Props) {
+  /** Valor impresso na coluna de custo — o TIPO escolhido (null = '—'). */
+  const custo = (l: LinhaCustoAtivo) => custoDoTipo(l, tipoCusto)
+  const rotuloColuna = tipoCustoAlteraTabela(tipoCusto)
+    ? ROTULO_TIPO_CUSTO[tipoCusto]
+    : 'Custo total'
+
   return (
     <div id="impressao-resumo-custos" className="hidden print:block">
       <CabecalhoImpressao titulo="Resumo de custos por equipamento" />
       <p className="mt-2 text-[11px] text-slate-700">
         Emitido em {emitidoEm} · Filtros: {obraFiltroNome || 'Todas as obras'}
         {busca ? ` · busca "${busca}"` : ''}
+        {` · tipo de custo: ${ROTULO_TIPO_CUSTO[tipoCusto]}`}
       </p>
       <table className="mt-2 w-full text-[11px] text-slate-900">
         <caption className="sr-only">Resumo de custos por equipamento</caption>
@@ -79,7 +97,7 @@ export function FolhaResumoCustos({
               Custo planos (R$)
             </th>
             <th scope="col" className="py-1 pr-2 text-right font-medium">
-              Custo total (R$)
+              {rotuloColuna} (R$)
             </th>
             <th scope="col" className="py-1 text-right font-medium">
               Aquisição do equipamento
@@ -102,7 +120,7 @@ export function FolhaResumoCustos({
                 {l.custoPlanos != null ? moedaBR(l.custoPlanos) : '—'}
               </td>
               <td className="py-1 pr-2 text-right font-semibold">
-                {l.custoTotal != null ? moedaBR(l.custoTotal) : '—'}
+                {custo(l) != null ? moedaBR(custo(l)!) : '—'}
               </td>
               <td className="py-1 text-right">
                 {l.ativo.valor_aquisicao != null ? moedaBR(l.ativo.valor_aquisicao) : '—'}

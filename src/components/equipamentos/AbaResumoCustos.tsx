@@ -4,6 +4,8 @@
 // Somente leitura: nenhuma escrita, nenhuma migration — tudo é agregação
 // dos registros já existentes. A aba "Custos" irmã (AbaCustos.tsx) é a
 // apropriação por obra/competência; esta complementa por ativo.
+// Filtro "Tipo de custo" (v0.0.171): regras em tipoCusto.ts, compartilhadas
+// pelo gráfico e pela folha impressa.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Download, FileDown, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -18,6 +20,7 @@ import {
   imprimirFolhaResumoCustos,
 } from '@/components/equipamentos/FolhaResumoCustos'
 import { GraficoCustosPorObra } from '@/components/equipamentos/GraficoCustosPorObra'
+import { ROTULO_TIPO_CUSTO, custoDoTipo, type TipoCusto } from '@/components/equipamentos/tipoCusto'
 import { listarAtivos, listarOS, listarPlanos } from '@/services/equipamentos'
 import { listarObras } from '@/services/obras'
 import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
@@ -45,35 +48,8 @@ function descAtivo(a: Ativo): string {
 }
 
 /** Uma linha do resumo: o ativo com a agregação das OS e dos PLANOS dele. */
-export type LinhaCustoAtivo = {
-  ativo: Ativo
-  obraNome: string
-  /** obra atual do ativo (id; '' = Sem obra / Almoxarifado central) */
-  obraId: string
-  qtdOS: number
-  qtdAbertas: number
-  qtdConcluidas: number
-  /** soma dos custos NÃO nulos das OS (null = nenhuma OS tem custo) */
-  custoOS: number | null
-  /** soma dos custos NÃO nulos dos planos de manutenção do ativo (mig 0048) */
-  custoPlanos: number | null
-  /**
-   * Custo consolidado do equipamento = OS + planos (decisão do pedido:
-   * o resumo passa a incluir o custo real dos planos, que gasta peças/serviço
-   * sem virar OS). null = nem OS nem plano têm custo. "Custo total (R$)" na
-   * tabela/exportação é ESTE valor; "Custo planos (R$)" existe como coluna
-   * de desdobramento para não ficar confuso de onde vem a soma.
-   */
-  custoTotal: number | null
-  /** data da OS mais recente do ativo */
-  ultimaOSem: string | null
-}
-
-/** Some dois "custos opcionais" (null = sem custo) sem fabricar zero. */
-function somarOpcionais(a: number | null, b: number | null): number | null {
-  if (a == null && b == null) return null
-  return (a ?? 0) + (b ?? 0)
-}
+export type { LinhaCustoAtivo } from '@/components/equipamentos/tipoCusto'
+import type { LinhaCustoAtivo } from '@/components/equipamentos/tipoCusto'
 
 /** Agrega OS e planos de manutenção por ativo, mantendo null quando nada tem custo. */
 function agregar(
@@ -139,6 +115,12 @@ function agregar(
   })
 }
 
+/** Some dois "custos opcionais" (null = sem custo) sem fabricar zero. */
+function somarOpcionais(a: number | null, b: number | null): number | null {
+  if (a == null && b == null) return null
+  return (a ?? 0) + (b ?? 0)
+}
+
 export function AbaResumoCustos() {
   const { nivel } = useAlcadas()
   const podeAssinarImpressao = podeGravar(nivel('Equipamentos'))
@@ -149,6 +131,8 @@ export function AbaResumoCustos() {
   const [obras, setObras] = useState<Obra[]>([])
   const [busca, setBusca] = useState('')
   const [obraFiltro, setObraFiltro] = useState('')
+  /** Tipo de custo ativo — define o valor da tabela, do gráfico e dos totais. */
+  const [tipoCusto, setTipoCusto] = useState<TipoCusto>('todos')
   // período do GRÁFICO (data de criação da OS/plano) — não afeta a tabela nem
   // as exportações, mesmo padrão do gráfico da aba Manutenção
   const [periodoDe, setPeriodoDe] = useState('')
@@ -204,9 +188,10 @@ export function AbaResumoCustos() {
 
   const filtradas = useMemo(() => {
     const res = linhas.filter(casaBuscaObra)
-    // padrão do pedido: maior custo primeiro; sem custo vai para o fim
-    return res.sort((a, b) => (b.custoTotal ?? -1) - (a.custoTotal ?? -1))
-  }, [linhas, casaBuscaObra])
+    // padrão do pedido: maior custo DO TIPO escolhido primeiro; sem custo vai
+    // para o fim (null nunca fabrica zero)
+    return res.sort((a, b) => (custoDoTipo(b, tipoCusto) ?? -1) - (custoDoTipo(a, tipoCusto) ?? -1))
+  }, [linhas, casaBuscaObra, tipoCusto])
 
   /** Linhas do recorte do PERÍODO: re-agregação com só as OS/planos criados
    *  no intervalo (data de criação, mesma data que a Manutenção usa). Só o
@@ -229,17 +214,23 @@ export function AbaResumoCustos() {
   )
   const periodoAtivo = !!(periodoDe || periodoAte)
 
-  const totalGeral = useMemo(() => {
+  /** Soma da coluna de custo no TIPO escolhido (null = ninguém tem custo). */
+  const totalDoTipo = useMemo(() => {
     let soma = 0
     let temCusto = false
     for (const l of filtradas) {
-      if (l.custoTotal != null) {
-        soma += l.custoTotal
+      const c = custoDoTipo(l, tipoCusto)
+      if (c != null) {
+        soma += c
         temCusto = true
       }
     }
     return temCusto ? soma : null
-  }, [filtradas])
+  }, [filtradas, tipoCusto])
+
+  /** TOTAL da tabela/folha: quando o tipo altera o significado da coluna,
+   *  ele é a soma do tipo; senão, o comportamento atual (OS + planos). */
+  const totalGeral = totalDoTipo
 
   /** Soma dos custos dos planos (desdobramento exibido ao lado do total). */
   const totalPlanosGeral = useMemo(() => {
@@ -254,9 +245,6 @@ export function AbaResumoCustos() {
     return temCusto ? soma : null
   }, [filtradas])
 
-  /** Nome da obra escolhida no filtro (para a folha e o Excel). */
-  const nomeObraFiltro = obraFiltro ? obras.find((o) => o.id === obraFiltro)?.nome || SEM_OBRA : ''
-
   /** Soma dos custos de OS (coluna própria na folha impressa). */
   const totalOsGeral = useMemo(() => {
     let soma = 0
@@ -270,12 +258,16 @@ export function AbaResumoCustos() {
     return temCusto ? soma : null
   }, [filtradas])
 
+  /** Nome da obra escolhida no filtro (para a folha e o Excel). */
+  const nomeObraFiltro = obraFiltro ? obras.find((o) => o.id === obraFiltro)?.nome || SEM_OBRA : ''
+
   const exportarXlsx = () => {
     if (filtradas.length === 0) return
     const emitidoEm = dataHoraBR(new Date().toISOString())
     const filtroTxt = [
       obraFiltro ? `obra: ${nomeObraFiltro}` : '',
       busca.trim() ? `busca: "${busca.trim()}"` : '',
+      tipoCusto !== 'todos' ? `tipo de custo: ${ROTULO_TIPO_CUSTO[tipoCusto]}` : '',
     ]
       .filter(Boolean)
       .join(' · ')
@@ -288,7 +280,7 @@ export function AbaResumoCustos() {
       'OS (abertas)',
       'OS (concluídas)',
       'OS (total)',
-      'Custo total (R$)',
+      rotuloColunaCusto(tipoCusto),
       'Custo planos (R$)',
       'Aquisição (R$)',
       'Última OS',
@@ -301,13 +293,13 @@ export function AbaResumoCustos() {
       l.qtdAbertas,
       l.qtdConcluidas,
       l.qtdOS,
-      l.custoTotal != null ? l.custoTotal : '—',
+      custoDoTipo(l, tipoCusto) != null ? (custoDoTipo(l, tipoCusto) as number) : '—',
       l.custoPlanos != null ? l.custoPlanos : '—',
       l.ativo.valor_aquisicao != null ? l.ativo.valor_aquisicao : '—',
       l.ultimaOSem ? dataHoraBR(l.ultimaOSem) : '—',
     ])
-    // TOTAL geral: soma dos custos exibidos ('' quando nenhum custo — nada de zero inventado);
-    // custoTotal já inclui OS + planos; desdobramento dos planos na coluna própria
+    // TOTAL geral: soma dos custos exibidos ('' quando nenhum custo — nada de
+    // zero inventado); segue a regra do tipo escolhido
     linhasXlsx.push([
       'TOTAL',
       '',
@@ -391,6 +383,21 @@ export function AbaResumoCustos() {
                 </option>
               ))}
               <option value="__semobra__">{SEM_OBRA}</option>
+            </select>
+          </div>
+          <div>
+            <Rotulo htmlFor="resumo-custos-tipo">Tipo de custo</Rotulo>
+            <select
+              id="resumo-custos-tipo"
+              className={inputCls}
+              value={tipoCusto}
+              onChange={(e) => setTipoCusto(e.target.value as TipoCusto)}
+            >
+              {(Object.keys(ROTULO_TIPO_CUSTO) as TipoCusto[]).map((t) => (
+                <option key={t} value={t}>
+                  {ROTULO_TIPO_CUSTO[t]}
+                </option>
+              ))}
             </select>
           </div>
           <div className="flex items-end gap-2">
@@ -490,14 +497,16 @@ export function AbaResumoCustos() {
       </div>
 
       {/* Gráfico de custos por obra — somente leitura, deriva das MESMAS linhas
-          filtradas da tabela com o recorte de período do gráfico (De/Até). O
-          período afeta SÓ o gráfico: a tabela, o Excel e o PDF seguem com
-          `filtradas` (recorte por obra + busca de hoje), como na Manutenção. */}
+          filtradas da tabela com o recorte de período do gráfico (De/Até) e o
+          MESMO tipo de custo do filtro. O período afeta SÓ o gráfico: a tabela,
+          o Excel e o PDF seguem com `filtradas` (recorte por obra + busca de
+          hoje), como na Manutenção. */}
       <GraficoCustosPorObra
         linhas={filtradasGrafico}
         obraFiltroNome={nomeObraFiltro}
         busca={busca.trim()}
         periodo={{ de: periodoDe, ate: periodoAte }}
+        tipoCusto={tipoCusto}
       />
 
       {filtradas.length === 0 ? (
@@ -532,7 +541,7 @@ export function AbaResumoCustos() {
                     OS (total)
                   </th>
                   <th scope="col" className="px-4 py-2 text-right">
-                    Custo total
+                    {rotuloColunaCusto(tipoCusto)}
                   </th>
                   <th scope="col" className="px-4 py-2 text-right">
                     Custo planos
@@ -560,13 +569,13 @@ export function AbaResumoCustos() {
                     <td className="px-4 py-2 text-right tabular-nums">{l.qtdConcluidas}</td>
                     <td className="px-4 py-2 text-right tabular-nums">{l.qtdOS}</td>
                     <td className="px-4 py-2 text-right font-mono font-semibold tabular-nums">
-                      {l.custoTotal != null ? moedaBR(l.custoTotal) : '—'}
+                      {renderCusto(custoDoTipo(l, tipoCusto))}
                     </td>
                     <td className="px-4 py-2 text-right font-mono tabular-nums">
-                      {l.custoPlanos != null ? moedaBR(l.custoPlanos) : '—'}
+                      {renderCusto(l.custoPlanos)}
                     </td>
                     <td className="px-4 py-2 text-right font-mono tabular-nums">
-                      {l.ativo.valor_aquisicao != null ? moedaBR(l.ativo.valor_aquisicao) : '—'}
+                      {renderCusto(l.ativo.valor_aquisicao ?? null)}
                     </td>
                     <td className="px-4 py-2 text-right text-xs text-slate-600">
                       {l.ultimaOSem ? dataHoraBR(l.ultimaOSem) : '—'}
@@ -581,10 +590,10 @@ export function AbaResumoCustos() {
                     {filtradas.length === 1 ? 'equipamento' : 'equipamentos'})
                   </td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {totalGeral != null ? moedaBR(totalGeral) : '—'}
+                    {renderCusto(totalGeral)}
                   </td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {totalPlanosGeral != null ? moedaBR(totalPlanosGeral) : '—'}
+                    {renderCusto(totalPlanosGeral)}
                   </td>
                   <td colSpan={2} className="px-4 py-2 text-right font-mono tabular-nums">
                     {/* Aquisição não entra em soma — célula vazia, padrão da tabela */}
@@ -600,6 +609,7 @@ export function AbaResumoCustos() {
           tela; só sai no papel quando o Exportar PDF isola o body. */}
       <FolhaResumoCustos
         linhas={filtradas}
+        tipoCusto={tipoCusto}
         obraFiltroNome={nomeObraFiltro}
         busca={busca.trim()}
         totalOsGeral={totalOsGeral}
@@ -610,4 +620,17 @@ export function AbaResumoCustos() {
       />
     </div>
   )
+}
+
+/** Rótulo da coluna de custo da tabela/Excel conforme o tipo escolhido. */
+function rotuloColunaCusto(tipo: TipoCusto): string {
+  if (tipo === 'todos') return 'Custo total (R$)'
+  if (tipo === 'os') return 'Custo OS (R$)'
+  if (tipo === 'planos') return 'Custo planos (R$)'
+  return 'Aquisição (R$)'
+}
+
+/** Custo opcional em moeda pt-BR; null vira '—' (nunca fabrica zero). */
+function renderCusto(v: number | null): string {
+  return v != null ? moedaBR(v) : '—'
 }
