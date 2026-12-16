@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T21:48:41.678Z",
+  "generatedAt": "2026-12-16T22:29:53.147Z",
   "collections": [
     {
       "name": "users",
@@ -8990,7 +8990,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["comentario", "conclusao"]
+          "selectValues": ["comentario", "conclusao", "atribuicao"]
         }
       ],
       "indexes": [

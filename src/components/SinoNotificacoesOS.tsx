@@ -1,6 +1,7 @@
 // Sino de notificações de OS (coleção equip_os_notificacoes): comentários
-// (hook equip_os_comentarios.pb.js) e conclusão de OS (hook
-// equip_os_conclusao.pb.js — campo `tipo`, mig 0051).
+// (hook equip_os_comentarios.pb.js), conclusão de OS (hook
+// equip_os_conclusao.pb.js — campo `tipo`, mig 0051) e atribuição de
+// responsável (hook equip_os_atribuicao.pb.js, mig 0052).
 //
 // Mostra no Navbar um sino (ícone lucide Bell) com badge de não lidas do
 // usuário logado e um popover com as notificações mais recentes: quem agiu,
@@ -16,7 +17,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, CheckCircle2 } from 'lucide-react'
+import { Bell, CheckCircle2, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -163,15 +164,22 @@ export default function SinoNotificacoesOS() {
                           aria-hidden
                         />
                       )}
+                      {n.tipo === 'atribuicao' && (
+                        <UserPlus className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden />
+                      )}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">
                           <span className="font-semibold">{n.autor_nome}</span>
-                          {n.tipo === 'conclusao' ? ' concluiu a ' : ' comentou na '}
+                          {n.tipo === 'atribuicao'
+                            ? ' atribuiu a '
+                            : n.tipo === 'conclusao'
+                              ? ' concluiu a '
+                              : ' comentou na '}
                           <span className="font-semibold">{n.os_numero}</span>
                           {n.equipamento ? ` — ${n.equipamento}` : ''}
                         </p>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {n.tipo === 'conclusao'
+                          {n.tipo === 'conclusao' || n.tipo === 'atribuicao'
                             ? trecho(n.comentario)
                             : `“${trecho(n.comentario)}”`}
                         </p>

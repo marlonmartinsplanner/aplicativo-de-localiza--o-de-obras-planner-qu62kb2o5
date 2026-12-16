@@ -1,6 +1,7 @@
 // Notificações in-app de OS de equipamentos (coleção equip_os_notificacoes,
-// mig 0050): comentários (hook equip_os_comentarios.pb.js) e CONCLUSÃO de OS
-// (hook equip_os_conclusao.pb.js, mig 0051 — campo `tipo`).
+// mig 0050): comentários (hook equip_os_comentarios.pb.js), CONCLUSÃO de OS
+// (hook equip_os_conclusao.pb.js, mig 0051) e ATRIBUIÇÃO de responsável
+// (hook equip_os_atribuicao.pb.js, mig 0052 — campo `tipo`).
 //
 // A escrita de NOVA notificação é do servidor (regras de API null). O próprio
 // dono pode SÓ marcar como lida: a updateRule da coleção exige
@@ -23,8 +24,9 @@ export interface NotificacaoOS extends RecordModel {
   comentario_id: string
   comentario: string
   lida: boolean
-  /** 'comentario' (antigas, vazio = comentário) ou 'conclusao' (mig 0051). */
-  tipo?: 'comentario' | 'conclusao'
+  /** 'comentario' (antigas, vazio = comentário), 'conclusao' (mig 0051) ou
+   *  'atribuicao' (mig 0052 — responsável definido ou trocado). */
+  tipo?: 'comentario' | 'conclusao' | 'atribuicao'
   created: string
 }
 
