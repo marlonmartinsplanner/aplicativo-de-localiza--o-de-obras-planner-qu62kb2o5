@@ -21,6 +21,7 @@ import { useRef, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAlcadas } from '@/contexts/AlcadasContext'
 import { ROTA_PARA_ABA, podeAcessar } from '@/lib/alcadas'
+import SinoNotificacoesOS from '@/components/SinoNotificacoesOS'
 import { useToast } from '@/hooks/use-toast'
 import logoPlanner from '@/assets/construtora-planner-engenharia-60ea4.png'
 import arteHorizontalPlanner from '@/assets/imagemgerada1796348556913-d3dc6.png'
@@ -217,6 +218,8 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
                 className="hidden"
                 onChange={handleFotoSelecionada}
               />
+
+              <SinoNotificacoesOS />
 
               <Button
                 variant="ghost"

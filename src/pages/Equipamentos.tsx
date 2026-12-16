@@ -1,6 +1,9 @@
 // Aba "Gestão de Ferramentas e Equipamentos" — EAM/CMMS Fase 1 (MVP de campo).
 // Sub-abas: Ativos, Cautelas, Inspeções, Manutenção, Locação, Parte diária, Medição.
-import { useState } from 'react'
+// Querystring: ?aba=manutencao&os=<id> — abre a aba Manutenção já com o
+// diálogo da OS aberto (caminho do sino de notificações de comentário).
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
 import { Navbar } from '@/components/Navbar'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -39,7 +42,19 @@ const SUB_ABAS = [
 type SubAba = (typeof SUB_ABAS)[number]['id']
 
 export default function Equipamentos() {
-  const [subAba, setSubAba] = useState<SubAba>('ativos')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [subAba, setSubAba] = useState<SubAba>(() => {
+    const aba = searchParams.get('aba')
+    return (SUB_ABAS.some((s) => s.id === aba) ? aba : 'ativos') as SubAba
+  })
+  /** id da OS a abrir direto no diálogo (vindo do sino de notificações). */
+  const osAbrir = searchParams.get('os') || ''
+
+  useEffect(() => {
+    setSearchParams({}, { replace: true })
+    // roda uma vez por montagem — consome ?aba/?os e limpa a URL
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <div className="relative min-h-dvh">
@@ -70,7 +85,7 @@ export default function Equipamentos() {
         {subAba === 'ativos' && <AbaAtivos />}
         {subAba === 'cautelas' && <AbaCautelas />}
         {subAba === 'inspecoes' && <AbaInspecoes />}
-        {subAba === 'manutencao' && <AbaManutencao />}
+        {subAba === 'manutencao' && <AbaManutencao idAbrir={osAbrir} />}
         {subAba === 'locacao' && <AbaLocacao />}
         {subAba === 'relatorios' && <AbaRelatoriosLocacao />}
         {subAba === 'partes' && <AbaPartes />}

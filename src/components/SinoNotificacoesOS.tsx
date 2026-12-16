@@ -1,0 +1,181 @@
+// Sino de notificações de comentários em OS (coleção equip_os_notificacoes).
+//
+// Mostra no Navbar um sino (ícone lucide Bell) com badge de não lidas do
+// usuário logado e um popover com as notificações mais recentes: quem comentou,
+// número da OS, equipamento, trecho do comentário e quando (pt-BR). Clicar na
+// notificação marca como lida e navega até a OS (Equipamentos → Manutenção,
+// diálogo da OS aberto via ?os=<id>). Botão "marcar todas como lidas".
+//
+// Nova notificação nasce SÓ no servidor (hook equip_os_comentarios.pb.js,
+// regras de API null na coleção) — o navegador só lê e marca `lida = true`
+// (updateRule exige dono + campo lida). Sem alçada de edição em Equipamentos o
+// usuário continua lendo suas notificações normalmente.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Bell } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useToast } from '@/hooks/use-toast'
+import { cn } from '@/lib/utils'
+import useRealtime from '@/hooks/use-realtime'
+import {
+  listarNotificacoesOS,
+  marcarNotificacaoLida,
+  marcarTodasNotificacoesLidas,
+  quandoBR,
+  type NotificacaoOS,
+} from '@/services/notificacoesOS'
+
+/** Trecho do comentário para a lista (máx. 90 caracteres). */
+function trecho(texto: string | string): string {
+  const t = String(texto || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return t.length > 90 ? t.slice(0, 90).trimEnd() + '…' : t
+}
+
+export default function SinoNotificacoesOS() {
+  const navigate = useNavigate()
+  const { toast } = useToast()
+  const [notificacoes, setNotificacoes] = useState<NotificacaoOS[]>([])
+  const [carregando, setCarregando] = useState(true)
+  const [aberto, setAberto] = useState(false)
+  const marcarAposFechar = useRef<Set<string>>(new Set())
+
+  const naoLidas = notificacoes.filter((n) => !n.lida).length
+
+  const recarregar = useCallback(async () => {
+    try {
+      setNotificacoes(await listarNotificacoesOS(30))
+    } catch {
+      // silencioso: sem dado, o sino segue sem badge
+    } finally {
+      setCarregando(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void recarregar()
+  }, [recarregar])
+
+  // realtime: nova notificação aparece no sino no instante do comentário
+  useRealtime<NotificacaoOS>('equip_os_notificacoes', () => void recarregar())
+
+  /** Ao fechar o popover, grava no servidor as que o usuário abriu/visitou. */
+  const aoAbrirMudou = (v: boolean) => {
+    setAberto(v)
+    if (!v && marcarAposFechar.current.size > 0) {
+      const ids = Array.from(marcarAposFechar.current)
+      marcarAposFechar.current.clear()
+      void Promise.all(ids.map((id) => marcarNotificacaoLida(id).catch(() => undefined))).then(
+        recarregar,
+      )
+    }
+  }
+
+  /** Clique na notificação: marca como lida e vai para a OS. */
+  const aoClicar = (n: NotificacaoOS) => {
+    if (!n.lida) {
+      marcarAposFechar.current.add(n.id)
+      setNotificacoes((atual) => atual.map((x) => (x.id === n.id ? { ...x, lida: true } : x)))
+    }
+    setAberto(false)
+    navigate('/equipamentos?os=' + encodeURIComponent(n.os) + '&aba=manutencao')
+  }
+
+  const marcarTodas = async () => {
+    try {
+      await marcarTodasNotificacoesLidas(notificacoes)
+      await recarregar()
+    } catch {
+      toast({ description: 'Não foi possível marcar como lidas.', variant: 'destructive' })
+    }
+  }
+
+  return (
+    <Popover open={aberto} onOpenChange={aoAbrirMudou}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative text-slate-200 hover:bg-white/10 hover:text-white"
+          aria-label={`Notificações de OS — ${naoLidas} não lida${naoLidas === 1 ? '' : 's'}`}
+        >
+          <Bell className="h-5 w-5" />
+          {naoLidas > 0 && (
+            <span
+              className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+              aria-hidden
+            >
+              {naoLidas > 9 ? '9+' : naoLidas}
+            </span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-96 p-0">
+        <div className="flex items-center justify-between border-b px-4 py-3">
+          <p className="text-sm font-semibold">Notificações de OS</p>
+          {naoLidas > 0 && (
+            <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={marcarTodas}>
+              Marcar todas como lidas
+            </Button>
+          )}
+        </div>
+        <ScrollArea className="max-h-96">
+          {carregando ? (
+            <div className="space-y-3 p-4">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : notificacoes.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+              Nenhuma notificação por aqui.
+            </p>
+          ) : (
+            <ul className="divide-y">
+              {notificacoes.map((n) => (
+                <li key={n.id}>
+                  <button
+                    type="button"
+                    onClick={() => aoClicar(n)}
+                    className={cn(
+                      'block w-full px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none',
+                      !n.lida && 'bg-primary/5',
+                    )}
+                  >
+                    <div className="flex items-start gap-2">
+                      {!n.lida && (
+                        <span
+                          className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary"
+                          aria-hidden
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm">
+                          <span className="font-semibold">{n.autor_nome}</span>
+                          {' comentou na '}
+                          <span className="font-semibold">{n.os_numero}</span>
+                          {n.equipamento ? ` — ${n.equipamento}` : ''}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          “{trecho(n.comentario)}”
+                        </p>
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          {quandoBR(n.created)}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ScrollArea>
+      </PopoverContent>
+    </Popover>
+  )
+}

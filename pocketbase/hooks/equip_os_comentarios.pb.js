@@ -20,6 +20,17 @@
 // é o único caminho. Comentários gravados não podem ser editados nem excluídos
 // (histórico imutável — não há rota de update/delete).
 //
+// Após gravar o comentário (POST), o RESPONSÁVEL da OS (equip_os.criado_por —
+// o usuário criador, mesma fonte do filtro de responsável da Manutenção)
+// recebe, quando NÃO é o próprio comentarista:
+//   1) notificação in-app na coleção equip_os_notificacoes (mig 0050) —
+//      aparece no sino do Navbar com badge de não lidas;
+//   2) e-mail pt-BR pelo mailer nativo do PocketBase ($app.newMailClient(),
+//      o mesmo serviço do "esqueci minha senha") quando o responsável tem
+//      e-mail cadastrado.
+// Falha em notificação ou e-mail NÃO aborta a gravação do comentário
+// (try/catch + console.log) — o comentário volta 200 de qualquer forma.
+//
 // Runtime goja do PocketBase (JSVM): NADA no escopo do arquivo — cada callback
 // carrega seus próprios helpers internos. Sempre record.id (nunca .getId()).
 
@@ -156,8 +167,9 @@ routerAdd('POST', '/backend/v1/planner/os-comentarios', (e) => {
   }
 
   // a OS precisa existir (valida antes de gravar)
+  let os = null
   try {
-    e.app.findRecordById('equip_os', osId)
+    os = e.app.findRecordById('equip_os', osId)
   } catch (_) {
     throw new NotFoundError('OS não encontrada.')
   }
@@ -177,6 +189,145 @@ routerAdd('POST', '/backend/v1/planner/os-comentarios', (e) => {
     const u = e.app.findRecordById('users', auth.id)
     autorNome = String(u.get('name') || '') || autorNome
   } catch (_) {}
+
+  // ——— Notificar o RESPONSÁVEL da OS (in-app + e-mail) —————————————————
+  // Helpers declarados DENTRO do callback: o JSVM roda callbacks em pool de
+  // VMs separadas — função de topo referenciada aqui dentro não existe.
+  const escaparHtml = function (s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+  }
+
+  const notificarResponsavel = function () {
+    // Responsável da OS = usuário que a criou (equip_os.criado_por — o mesmo
+    // critério do filtro de responsável da Manutenção, v0.0.174).
+    const respId = String(os.get('criado_por') || '').trim()
+    if (!respId || respId === String(auth.id)) {
+      // sem responsável, ou o próprio comentarista É o responsável — nada a fazer
+      return
+    }
+
+    // dados do responsável (nome, e-mail) — sem eles, sem e-mail
+    let respNome = respId
+    let respEmail = ''
+    try {
+      const resp = e.app.findRecordById('users', respId)
+      respNome = String(resp.get('name') || '') || respNome
+      respEmail = String(resp.get('email') || '').trim()
+    } catch (_) {
+      // responsável inexistente (usuário apagado) — segue sem e-mail
+    }
+
+    // identificação da OS para a notificação/e-mail
+    const osNumero = String(os.get('numero') || '').trim()
+    const osTipo = String(os.get('tipo') || '').trim()
+
+    // equipamento da OS (descrição é o que o time reconhece; código CAF como reforço)
+    let equipamento = ''
+    try {
+      const ativoId = String(os.get('ativo') || '').trim()
+      if (ativoId) {
+        const ativo = e.app.findRecordById('equip_ativos', ativoId)
+        const desc = String(ativo.get('descricao') || '').trim()
+        const caf = String(ativo.get('codigo_caf') || '').trim()
+        equipamento = desc ? (caf ? desc + ' (' + caf + ')' : desc) : caf
+      }
+    } catch (_) {}
+
+    const dataHora = new Date().toLocaleString('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+
+    // ——— 1) Notificação in-app ————————————————————————————————————————
+    try {
+      const colNotif = e.app.findCollectionByNameOrId('equip_os_notificacoes')
+      const notif = new Record(colNotif)
+      notif.set('usuario_destino', respId)
+      notif.set('os', osId)
+      notif.set('os_numero', osNumero || String(os.id))
+      notif.set('equipamento', equipamento)
+      notif.set('autor_comentario', auth.id)
+      notif.set('autor_nome', autorNome)
+      notif.set('comentario_id', String(reg.id))
+      notif.set('comentario', texto)
+      notif.set('lida', false)
+      e.app.save(notif)
+    } catch (errN) {
+      console.log('[os-comentarios] falha ao gravar notificação in-app: ' + errN)
+    }
+
+    // ——— 2) E-mail para o responsável —————————————————————————————————
+    if (!respEmail) {
+      console.log('[os-comentarios] responsável ' + respId + ' sem e-mail — e-mail não enviado')
+      return
+    }
+
+    const assunto = 'Novo comentário na OS ' + (osNumero || String(os.id))
+    const linhaOs = 'OS ' + (osNumero || String(os.id)) + (osTipo ? ' (' + osTipo + ')' : '')
+
+    const mensagem = new MailerMessage({
+      from: {
+        address: $app.settings().meta.senderAddress,
+        name: $app.settings().meta.senderName,
+      },
+      to: [{ address: respEmail }],
+      subject: assunto,
+      html:
+        '<p>Olá, ' +
+        escaparHtml(respNome) +
+        '.</p>' +
+        '<p><strong>' +
+        escaparHtml(autorNome) +
+        '</strong> comentou na ' +
+        escaparHtml(linhaOs) +
+        '</p>' +
+        (equipamento ? '<p>Equipamento: ' + escaparHtml(equipamento) + '</p>' : '') +
+        '<blockquote style="border-left:3px solid #cbd5e1;margin:8px 0;padding:4px 12px;color:#334155">' +
+        escaparHtml(texto) +
+        '</blockquote>' +
+        '<p style="color:#64748b;font-size:12px">' +
+        escaparHtml(dataHora) +
+        ' (horário de Brasília) · Planner Engenharia — Gestão de Obras</p>',
+      text:
+        'Olá, ' +
+        respNome +
+        '.\n\n' +
+        autorNome +
+        ' comentou na ' +
+        linhaOs +
+        '\n' +
+        (equipamento ? 'Equipamento: ' + equipamento + '\n' : '') +
+        '\n"' +
+        texto +
+        '"\n\n' +
+        dataHora +
+        ' (horário de Brasília)\nPlanner Engenharia — Gestão de Obras',
+    })
+
+    try {
+      // Mailer nativo do PocketBase (o mesmo da recuperação de senha) — o
+      // serviço SMTP já configurado no backend; nada de segredo novo aqui.
+      $app.newMailClient().send(mensagem)
+    } catch (errMail) {
+      // e-mail que falha NÃO aborta a gravação do comentário nem a notificação
+      console.log('[os-comentarios] falha ao enviar e-mail para ' + respEmail + ': ' + errMail)
+    }
+  }
+
+  // Falha em qualquer etapa NÃO aborta o comentário (try/catch + log).
+  try {
+    notificarResponsavel()
+  } catch (errN) {
+    console.log('[os-comentarios] falha ao notificar responsável da OS ' + osId + ': ' + errN)
+  }
 
   return e.json(200, {
     comentario: {

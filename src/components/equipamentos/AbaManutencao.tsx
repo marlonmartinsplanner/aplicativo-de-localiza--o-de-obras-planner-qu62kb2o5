@@ -3,7 +3,7 @@
 // Novo plano e execução/conclusão de OS usam os diálogos completos
 // (DialogPlanoManutencao e DialogOS). A lista de OS tem seleção múltipla por
 // checkbox para exportar várias OS em um único PDF (folhas print-only).
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Download, FileDown, FileText, X } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -67,7 +67,7 @@ function dentroDoPeriodo(iso: string | undefined, de: string, ate: string): bool
   return true
 }
 
-export function AbaManutencao() {
+export function AbaManutencao({ idAbrir = '' }: { idAbrir?: string }) {
   const { usuario } = useAuth()
   const { toast } = useToast()
   const { nivel } = useAlcadas()
@@ -133,6 +133,20 @@ export function AbaManutencao() {
   useEffect(() => {
     recarregar()
   }, [recarregar])
+
+  // Notificação do sino: abre o diálogo da OS apontada por ?os=<id> assim que
+  // a lista carrega (o sino navega para /equipamentos?os=...&aba=manutencao).
+  // UMA vez por id (ref): recarregar a lista depois de gravar não reabre o
+  // diálogo fechado pelo usuário.
+  const jaAberta = useRef('')
+  useEffect(() => {
+    if (!idAbrir || carregando || jaAberta.current === idAbrir) return
+    const achada = os.find((o) => o.id === idAbrir)
+    if (achada) {
+      jaAberta.current = idAbrir
+      setOsSelecionada(achada)
+    }
+  }, [idAbrir, carregando, os])
 
   /** Nome do responsável (criador) de uma OS: da lista de usuários quando o
    * id está lá; fallback para o próprio id (mesma folga da regra de alçada). */
