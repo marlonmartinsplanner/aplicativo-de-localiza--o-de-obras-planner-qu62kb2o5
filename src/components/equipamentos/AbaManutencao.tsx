@@ -5,6 +5,7 @@
 // checkbox para exportar várias OS em um único PDF (folhas print-only).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Download, FileText, X } from 'lucide-react'
+import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import {
   CartaoEquip,
@@ -42,6 +43,11 @@ const SEM_OBRA = '__sem_obra__'
 /** Status reais de OS (mesmos valores do tipo OrdemServico, usados na tela). */
 const STATUS_OS = ['Aberta', 'Em execução', 'Concluída', 'Cancelada'] as const
 
+/** Responsável da OS = usuário que a criou (campo real `criado_por` da
+ * coleção equip_os — a UI não tem campo "responsável" próprio; é o mesmo
+ * usuário dono da alçada de edição/assinatura da OS). */
+type ResponsavelOS = { id: string; nome: string }
+
 /** true quando a data (ISO) do registro cai no período De–Até (data de
  * criação, campo `created` do PocketBase). Datas vazias = sem filtro. */
 function dentroDoPeriodo(iso: string | undefined, de: string, ate: string): boolean {
@@ -72,6 +78,10 @@ export function AbaManutencao() {
   const [obras, setObras] = useState<Obra[]>([])
   const [busca, setBusca] = useState('')
   const [obraFiltro, setObraFiltro] = useState('')
+  // filtro por responsável da OS (usuário criador, equip_os.criado_por);
+  // '' = todos. A lista de opções é deduzida das OS carregadas.
+  const [responsavelFiltro, setResponsavelFiltro] = useState('')
+  const [responsaveis, setResponsaveis] = useState<ResponsavelOS[]>([])
   // período do GRÁFICO (data de criação da OS/plano) — não afeta as listas
   const [periodoDe, setPeriodoDe] = useState('')
   const [periodoAte, setPeriodoAte] = useState('')
@@ -91,6 +101,11 @@ export function AbaManutencao() {
       listarObras()
         .then(setObras)
         .catch(() => setObras([]))
+      // nomes dos responsáveis (criadores de OS): try/catch à parte —
+      // sem a lista de nomes o filtro continua funcionando por id.
+      listarUsuarios()
+        .then((lista) => setResponsaveis(lista.map((u) => ({ id: u.id, nome: u.nome }))))
+        .catch(() => setResponsaveis([]))
     } catch (e) {
       toast({
         title: 'Erro ao carregar manutenção.',
@@ -105,6 +120,13 @@ export function AbaManutencao() {
   useEffect(() => {
     recarregar()
   }, [recarregar])
+
+  /** Nome do responsável (criador) de uma OS: da lista de usuários quando o
+   * id está lá; fallback para o próprio id (mesma folga da regra de alçada). */
+  const nomeResponsavel = useCallback(
+    (id: string | '') => responsaveis.find((r) => r.id === id)?.nome || id || '—',
+    [responsaveis],
+  )
 
   function diasDesde(iso: string | null | undefined): number | null {
     if (!iso) return null
@@ -148,10 +170,20 @@ export function AbaManutencao() {
 
   const q = busca.trim().toLowerCase()
 
-  /** Seleção múltipla: limpa quando os filtros mudam (obra/busca/status/parado). */
+  /** Seleção múltipla: limpa quando os filtros mudam (obra/busca/status/
+   * responsável/parado). */
   useEffect(() => {
     setSelecionadas([])
-  }, [busca, obraFiltro, statusFiltro, filtroParado])
+  }, [busca, obraFiltro, statusFiltro, filtroParado, responsavelFiltro])
+
+  /** Responsáveis que de fato têm OS na base carregada (deduzida, ordenada por
+   * nome). Fonte: campo real `criado_por` de equip_os. */
+  const opcoesResponsavel = useMemo(() => {
+    const ids = new Set(os.map((o) => o.criado_por).filter(Boolean))
+    return responsaveis
+      .filter((r) => ids.has(r.id))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  }, [os, responsaveis])
 
   /** Planos após o filtro de obra + busca por texto. */
   const planosFiltrados = useMemo(
