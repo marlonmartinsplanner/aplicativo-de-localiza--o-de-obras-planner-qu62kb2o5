@@ -1,12 +1,23 @@
 // Detalhamento das OS e dos planos de manutenção de UM equipamento, dentro da
-// tabela da sub-aba "Resumo de custos" (linha expansível). Somente leitura:
+// tabela da sub-aba "Resumo custos" (linha expansível). Somente leitura:
 // recebe as listas JÁ carregadas pela aba (reuso — nunca reconsulta) e o
-// recorte de período do gráfico quando ativo. Regras do módulo: custo ausente
-// é "—" e não soma (nunca fabrica zero); moeda pt-BR via moedaBR.
+// recorte de período do gráfico quando ativo. As regras compartilhadas
+// (ordenação, soma opcional, "—" para custo ausente, periodicidade, filtro
+// por tipo de custo) vivem em detalheCustos.ts — as MESMAS usadas pela aba
+// "Detalhamento" do .xlsx e pelas seções da folha impressa.
 import { AlertCircle, CalendarDays, ClipboardList, Wrench } from 'lucide-react'
-import { moedaBR } from './uiEquip'
 import type { TipoCusto } from './tipoCusto'
 import type { OrdemServico, PlanoManutencao } from '@/types/equipamentos'
+import {
+  custoOuTraco,
+  diaBR,
+  detalheMostraOS,
+  detalheMostraPlanos,
+  ordenarOS,
+  ordenarPlanos,
+  periodicidadePlano,
+  totalOpcional,
+} from './detalheCustos'
 
 type Props = {
   /** OS do equipamento (já no recorte de período ativo, quando houver) */
@@ -32,48 +43,13 @@ const COR_STATUS_OS: Record<OrdemServico['status'], string> = {
   Cancelada: 'bg-slate-100 text-slate-600 border-slate-200',
 }
 
-function custoOuTraco(v: number | null): string {
-  return v != null ? moedaBR(v) : '—'
-}
-
-function dataBR(iso: string | undefined): string {
-  if (!iso) return '—'
-  const dia = iso.slice(0, 10).split('-')
-  return dia.length === 3 ? `${dia[2]}/${dia[1]}/${dia[0]}` : '—'
-}
-
-/** Periodicidade do plano em texto curto (mesmos campos do DialogPlanoManutencao). */
-function periodicidadePlano(p: PlanoManutencao): string {
-  if (p.por_tempo_dias != null) return `Cada ${p.por_tempo_dias} dias`
-  if (p.por_horas != null) return `Cada ${p.por_horas} h`
-  if (p.por_km != null) return `Cada ${p.por_km} km`
-  if (p.referencia_manual && p.referencia_manual !== 'N.A') return p.referencia_manual
-  return '—'
-}
-
-/** Soma SOMENTE os custos preenchidos; null quando nenhum tem custo
- *  (nunca fabrica zero). */
-function totalOpcional(valores: (number | null)[]): number | null {
-  let soma = 0
-  let temCusto = false
-  for (const v of valores) {
-    if (v != null) {
-      soma += v
-      temCusto = true
-    }
-  }
-  return temCusto ? soma : null
-}
-
 export function DetalheCustosEquipamento({ os, planos, tipoCusto, periodoAtivo }: Props) {
-  const mostraOS = tipoCusto === 'todos' || tipoCusto === 'os'
-  const mostraPlanos = tipoCusto === 'todos' || tipoCusto === 'planos'
+  const mostraOS = detalheMostraOS(tipoCusto)
+  const mostraPlanos = detalheMostraPlanos(tipoCusto)
 
   // mais recentes primeiro (mesma ordem de leitura da aba Manutenção)
-  const osOrdenadas = [...os].sort((a, b) =>
-    (b.aberta_em || b.created || '').localeCompare(a.aberta_em || a.created || ''),
-  )
-  const planosOrdenados = [...planos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  const osOrdenadas = ordenarOS(os)
+  const planosOrdenados = ordenarPlanos(planos)
 
   const totalOs = totalOpcional(osOrdenadas.map((o) => o.custo))
   const totalPlanos = totalOpcional(planosOrdenados.map((p) => p.custo))
@@ -144,7 +120,7 @@ export function DetalheCustosEquipamento({ os, planos, tipoCusto, periodoAtivo }
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-1.5 text-slate-600">
-                        {dataBR(o.aberta_em || o.created)}
+                        {diaBR(o.aberta_em || o.created)}
                       </td>
                       <td className="px-3 py-1.5 text-right font-mono tabular-nums">
                         {custoOuTraco(o.custo)}
