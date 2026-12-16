@@ -1,12 +1,13 @@
-// Notificações in-app de comentários em OS de equipamentos
-// (coleção equip_os_notificacoes, mig 0050).
+// Notificações in-app de OS de equipamentos (coleção equip_os_notificacoes,
+// mig 0050): comentários (hook equip_os_comentarios.pb.js) e CONCLUSÃO de OS
+// (hook equip_os_conclusao.pb.js, mig 0051 — campo `tipo`).
 //
-// A escrita de NOVA notificação é do servidor (hook equip_os_comentarios.pb.js,
-// regras de API null). O próprio dono pode SÓ marcar como lida: a updateRule da
-// coleção exige usuario_destino = @request.auth.id e a regra de campos
-// (@request.body.lida:bool = true) limita o update ao campo `lida`.
-// Tudo o que o sino precisa vem denormalizado no registro (os_numero,
-// equipamento, autor_nome, comentario) — nenhuma consulta extra para renderizar.
+// A escrita de NOVA notificação é do servidor (regras de API null). O próprio
+// dono pode SÓ marcar como lida: a updateRule da coleção exige
+// usuario_destino = @request.auth.id e a regra de campos limita o update ao
+// campo `lida`. Tudo o que o sino precisa vem denormalizado no registro
+// (os_numero, equipamento, autor_nome, comentario) — nenhuma consulta extra
+// para renderizar.
 
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
@@ -22,6 +23,8 @@ export interface NotificacaoOS extends RecordModel {
   comentario_id: string
   comentario: string
   lida: boolean
+  /** 'comentario' (antigas, vazio = comentário) ou 'conclusao' (mig 0051). */
+  tipo?: 'comentario' | 'conclusao'
   created: string
 }
 

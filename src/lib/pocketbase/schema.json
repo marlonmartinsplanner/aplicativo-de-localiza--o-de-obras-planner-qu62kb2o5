@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T21:38:01.392Z",
+  "generatedAt": "2026-12-16T21:48:41.678Z",
   "collections": [
     {
       "name": "users",
@@ -8984,11 +8984,19 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["comentario", "conclusao"]
         }
       ],
       "indexes": [
         "CREATE INDEX idx_osnotif_destino_created ON equip_os_notificacoes (usuario_destino, created)",
-        "CREATE INDEX idx_osnotif_lida ON equip_os_notificacoes (usuario_destino, lida)"
+        "CREATE INDEX idx_osnotif_lida ON equip_os_notificacoes (usuario_destino, lida)",
+        "CREATE INDEX `idx_osnotif_tipo` ON `equip_os_notificacoes` (usuario_destino, tipo)"
       ]
     }
   ]

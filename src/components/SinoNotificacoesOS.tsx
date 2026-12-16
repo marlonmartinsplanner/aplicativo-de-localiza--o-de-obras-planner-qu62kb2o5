@@ -1,19 +1,22 @@
-// Sino de notificações de comentários em OS (coleção equip_os_notificacoes).
+// Sino de notificações de OS (coleção equip_os_notificacoes): comentários
+// (hook equip_os_comentarios.pb.js) e conclusão de OS (hook
+// equip_os_conclusao.pb.js — campo `tipo`, mig 0051).
 //
 // Mostra no Navbar um sino (ícone lucide Bell) com badge de não lidas do
-// usuário logado e um popover com as notificações mais recentes: quem comentou,
-// número da OS, equipamento, trecho do comentário e quando (pt-BR). Clicar na
-// notificação marca como lida e navega até a OS (Equipamentos → Manutenção,
-// diálogo da OS aberto via ?os=<id>). Botão "marcar todas como lidas".
+// usuário logado e um popover com as notificações mais recentes: quem agiu,
+// número da OS, equipamento, trecho (comentário/resumo) e quando (pt-BR).
+// Clicar na notificação marca como lida e navega até a OS (Equipamentos →
+// Manutenção, diálogo da OS aberto via ?os=<id>). Botão "marcar todas como
+// lidas".
 //
-// Nova notificação nasce SÓ no servidor (hook equip_os_comentarios.pb.js,
-// regras de API null na coleção) — o navegador só lê e marca `lida = true`
-// (updateRule exige dono + campo lida). Sem alçada de edição em Equipamentos o
-// usuário continua lendo suas notificações normalmente.
+// Nova notificação nasce SÓ no servidor (regras de API null na coleção) — o
+// navegador só lê e marca `lida = true` (updateRule exige dono + campo lida).
+// Sem alçada de edição em Equipamentos o usuário continua lendo suas
+// notificações normalmente.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell } from 'lucide-react'
+import { Bell, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -154,15 +157,23 @@ export default function SinoNotificacoesOS() {
                           aria-hidden
                         />
                       )}
+                      {n.tipo === 'conclusao' && (
+                        <CheckCircle2
+                          className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                          aria-hidden
+                        />
+                      )}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">
                           <span className="font-semibold">{n.autor_nome}</span>
-                          {' comentou na '}
+                          {n.tipo === 'conclusao' ? ' concluiu a ' : ' comentou na '}
                           <span className="font-semibold">{n.os_numero}</span>
                           {n.equipamento ? ` — ${n.equipamento}` : ''}
                         </p>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          “{trecho(n.comentario)}”
+                          {n.tipo === 'conclusao'
+                            ? trecho(n.comentario)
+                            : `“${trecho(n.comentario)}”`}
                         </p>
                         <p className="mt-1 text-[11px] text-muted-foreground">
                           {quandoBR(n.created)}
