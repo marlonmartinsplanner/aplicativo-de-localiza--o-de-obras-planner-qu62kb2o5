@@ -362,3 +362,39 @@ export async function listarUsuarios(): Promise<Array<{ id: string; nome: string
   )
   return res.usuarios || []
 }
+
+// ---------- Comentários da OS (equip_os_comentarios, mig 0049) ----------
+// Histórico imutável de andamento da OS: a escrita é feita SOMENTE pelo hook
+// equip_os_comentarios.pb.js (rota /backend/v1/planner/os-comentarios) — as
+// regras de API da coleção não permitem create/update/delete. O autor vem do
+// token (servidor), nunca do cliente.
+
+export interface ComentarioOS {
+  id: string
+  os: string
+  autor: string
+  autor_nome: string
+  texto: string
+  created: string
+}
+
+/** Comentários de uma OS, em ordem cronológica (mais antigo primeiro — rastro
+ *  de leitura do andamento). Leitura autenticada, sem gate de alçada. */
+export async function listarComentariosOS(osId: string): Promise<ComentarioOS[]> {
+  const res = await pb.send<{ comentarios: ComentarioOS[] }>(
+    `/backend/v1/planner/os-comentarios?os=${encodeURIComponent(osId)}`,
+    { method: 'GET' },
+  )
+  return res.comentarios || []
+}
+
+/** Grava um comentário na OS (autor = usuário do token, resolvido no
+ *  servidor). Exige a MESMA alçada de edição em Equipamentos do diálogo — o
+ *  servidor recusa com 403 quem não tem. */
+export async function comentarOS(osId: string, texto: string): Promise<ComentarioOS> {
+  const res = await pb.send<{ comentario: ComentarioOS }>('/backend/v1/planner/os-comentarios', {
+    method: 'POST',
+    body: { os: osId, texto },
+  })
+  return res.comentario
+}

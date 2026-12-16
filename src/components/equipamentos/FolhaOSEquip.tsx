@@ -9,6 +9,8 @@ import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
 import { dataHoraBR, moedaBR } from '@/components/equipamentos/uiEquip'
 import { fotosOS } from '@/components/equipamentos/fotosOS'
+import { SecaoComentariosOS } from '@/components/equipamentos/SecaoComentariosOS'
+import type { ComentarioOS } from '@/services/equipamentos'
 import type { Ativo, OrdemServico } from '@/types/equipamentos'
 
 interface Props {
@@ -17,9 +19,11 @@ interface Props {
   /** Assinatura a risco impressa na folha (estado atual no diálogo; na lista,
    *  o valor gravado da OS). */
   assinatura?: string
+  /** Comentários já carregados (histórico da OS) para saírem impressos. */
+  comentarios?: ComentarioOS[]
 }
 
-export function FolhaOSEquip({ os, ativo, assinatura }: Props) {
+export function FolhaOSEquip({ os, ativo, assinatura, comentarios }: Props) {
   const fotosImpressao = fotosOS(os)
   return (
     <>
@@ -63,6 +67,17 @@ export function FolhaOSEquip({ os, ativo, assinatura }: Props) {
           registro={{ assinatura_risco: assinatura || '' }}
           rotulo="Assinatura do responsável pela OS (risco)"
         />
+        {comentarios && comentarios.length > 0 && (
+          <div className="mt-3 border-t border-slate-200 pt-2">
+            <SecaoComentariosOS
+              osId={os.id}
+              numero={os.numero}
+              podeComentar={false}
+              comentarios={comentarios}
+              soImpressao
+            />
+          </div>
+        )}
       </div>
     </>
   )

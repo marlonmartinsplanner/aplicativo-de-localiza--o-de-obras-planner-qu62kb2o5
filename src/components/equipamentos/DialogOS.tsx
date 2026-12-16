@@ -19,7 +19,7 @@ import {
   dataHoraBR,
   moedaBR,
 } from '@/components/equipamentos/uiEquip'
-import { atualizarOS } from '@/services/equipamentos'
+import { atualizarOS, listarComentariosOS } from '@/services/equipamentos'
 import { salvarNovaOSCorretiva } from '@/components/equipamentos/salvarNovaOSCorretiva'
 import { fotosOS, comprimirFotoOS, MAX_FOTOS_OS } from '@/components/equipamentos/fotosOS'
 import { GaleriaFotosOS } from '@/components/equipamentos/GaleriaFotosOS'
@@ -31,6 +31,8 @@ import { usePerfis } from '@/hooks/usePerfis'
 import { useToast } from '@/hooks/use-toast'
 import { AssinaturaRisco } from '@/components/AssinaturaRisco'
 import { FolhaOSEquip } from '@/components/equipamentos/FolhaOSEquip'
+import { SecaoComentariosOS } from '@/components/equipamentos/SecaoComentariosOS'
+import type { ComentarioOS } from '@/services/equipamentos'
 
 interface Props {
   os: OrdemServico
@@ -87,6 +89,10 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
   // Anexar/remover fotos: mesmo gate de edição da OS (salvar).
   const podeGerirFotos = novo || podeEditarOS
   const [assinatura, setAssinatura] = useState(os.assinatura_risco || '')
+  // Comentários da OS (histórico imutável) — carregados ao abrir, passados à
+  // seção interativa e à folha de impressão.
+  const [comentarios, setComentarios] = useState<ComentarioOS[]>([])
+  const [comentariosCarregados, setComentariosCarregados] = useState(false)
 
   useEffect(() => {
     if (!aberto) return
@@ -105,6 +111,26 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
     setParadoNovo(!!os.ativo_parado)
     setAssinatura(os.assinatura_risco || '')
   }, [aberto, os])
+
+  useEffect(() => {
+    // comentários: só para OS já gravada; recarrega a cada abertura
+    if (!aberto || novo) return
+    let vivo = true
+    setComentariosCarregados(false)
+    listarComentariosOS(os.id)
+      .then((cs) => {
+        if (vivo) {
+          setComentarios(cs)
+          setComentariosCarregados(true)
+        }
+      })
+      .catch(() => {
+        if (vivo) setComentariosCarregados(true)
+      })
+    return () => {
+      vivo = false
+    }
+  }, [aberto, novo, os.id])
 
   useEffect(() => {
     // revoga previews de fotos novas ao fechar o diálogo
@@ -492,6 +518,19 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
             </CartaoEquip>
 
             {!novo && (
+              <CartaoEquip className="border-sky-200">
+                <h3 className="mb-2 font-semibold text-slate-800">Comentários</h3>
+                <SecaoComentariosOS
+                  osId={os.id}
+                  numero={os.numero}
+                  podeComentar={podeEditarOS}
+                  comentarios={comentariosCarregados ? comentarios : undefined}
+                  aoComentar={(c) => setComentarios((p) => [...p, c])}
+                />
+              </CartaoEquip>
+            )}
+
+            {!novo && (
               <CartaoEquip>
                 <AssinaturaRisco
                   colecao="equip_os"
@@ -602,7 +641,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
         role="figure"
         aria-label="Impressão da OS de equipamento"
       >
-        <FolhaOSEquip os={os} ativo={ativo} assinatura={assinatura} />
+        <FolhaOSEquip os={os} ativo={ativo} assinatura={assinatura} comentarios={comentarios} />
       </div>
 
       <style>{`
