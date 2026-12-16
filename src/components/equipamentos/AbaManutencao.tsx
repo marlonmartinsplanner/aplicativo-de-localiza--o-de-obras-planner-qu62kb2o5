@@ -23,6 +23,7 @@ import {
   listarAtivos,
   atualizarAtivo,
   registrarEvento,
+  listarUsuarios,
 } from '@/services/equipamentos'
 import { preventivaVencida } from '@/utils/regrasEquipamentos'
 import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
@@ -282,6 +283,8 @@ export function AbaManutencao() {
 
   const osAbertas = osBase
     .filter((o) => (filtroParado ? o.ativo_parado || !!o.parado_de : true))
+    // responsável da OS = usuário criador (equip_os.criado_por); '' = todos
+    .filter((o) => !responsavelFiltro || o.criado_por === responsavelFiltro)
     .filter((o) => {
       if (!casaObra(o.obra)) return false
       if (!q) return true
@@ -394,6 +397,27 @@ export function AbaManutencao() {
               ))}
             </select>
           </div>
+          <div>
+            <label
+              htmlFor="manut-responsavel"
+              className="mb-1 block text-sm font-medium text-slate-700"
+            >
+              Responsável
+            </label>
+            <select
+              id="manut-responsavel"
+              className={inputCls}
+              value={responsavelFiltro}
+              onChange={(e) => setResponsavelFiltro(e.target.value)}
+            >
+              <option value="">Todos os responsáveis</option>
+              {opcoesResponsavel.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.nome || r.id}
+                </option>
+              ))}
+            </select>
+          </div>
           {/* Período do gráfico: data de criação da OS/plano (não afeta as listas) */}
           <div className="mt-1 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
             <div>
@@ -474,6 +498,7 @@ export function AbaManutencao() {
             const linhasOs = osAbertas.map((o) => ({
               os: o,
               ativo: ativos.find((a) => a.id === o.ativo),
+              responsavel: nomeResponsavel(o.criado_por),
             }))
             exportarManutencaoXlsx(linhasPlanos, linhasOs)
             toast({ title: 'Relatório de manutenção exportado.' })
@@ -536,15 +561,17 @@ export function AbaManutencao() {
         </div>
         {osAbertas.length === 0 ? (
           <Vazio>
-            {(
-              statusFiltro
-                ? os.some((o) => o.status === statusFiltro)
-                : os.some((o) => o.status === 'Aberta' || o.status === 'Em execução')
-            )
-              ? 'Nenhuma OS com os filtros atuais.'
-              : statusFiltro
-                ? `Nenhuma OS ${statusFiltro.toLowerCase()}.`
-                : 'Nenhuma OS aberta.'}
+            {responsavelFiltro && !os.some((o) => o.criado_por === responsavelFiltro)
+              ? 'Nenhuma OS deste responsável.'
+              : (
+                    statusFiltro
+                      ? os.some((o) => o.status === statusFiltro)
+                      : os.some((o) => o.status === 'Aberta' || o.status === 'Em execução')
+                  )
+                ? 'Nenhuma OS com os filtros atuais.'
+                : statusFiltro
+                  ? `Nenhuma OS ${statusFiltro.toLowerCase()}.`
+                  : 'Nenhuma OS aberta.'}
           </Vazio>
         ) : (
           <ul className="space-y-1.5">

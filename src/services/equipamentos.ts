@@ -348,3 +348,17 @@ export async function parametroConfig(nome: string, padrao: number): Promise<num
 
 // ---------- status seguro ----------
 export const STATUS_VALIDOS = STATUS_ATIVO
+
+// ---------- Usuários (responsável da OS) ----------
+// {id, nome} de cada usuário — resolve o campo `criado_por` (id do usuário)
+// das OS de equipamentos para o nome do responsável. Vem do hook
+// usuarios_nomes.pb.js (rota /backend/v1/planner/usuarios, só autenticados,
+// sem e-mail/papel): a regra de lista de `users` não deixa o navegador
+// resolver o nome por conta própria.
+export async function listarUsuarios(): Promise<Array<{ id: string; nome: string }>> {
+  const res = await pb.send<{ usuarios: Array<{ id: string; nome: string }> }>(
+    '/backend/v1/planner/usuarios',
+    { method: 'GET' },
+  )
+  return res.usuarios || []
+}

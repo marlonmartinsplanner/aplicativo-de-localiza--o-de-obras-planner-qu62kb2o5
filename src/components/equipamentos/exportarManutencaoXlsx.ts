@@ -16,6 +16,9 @@ export type LinhaPlanoRel = {
 export type LinhaOsRel = {
   os: OrdemServico
   ativo?: Ativo
+  /** Nome do responsável (usuário criador, equip_os.criado_por) já resolvido
+   * pela tela — cai para o id quando a lista de nomes não trouxe o usuário. */
+  responsavel: string
 }
 
 /** Descrição do equipamento: "CÓDIGO — descrição" ou fallback. */
@@ -110,6 +113,7 @@ export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOs
       'Equipamento',
       'Serviço / solicitação',
       'Status',
+      'Responsável',
       'Ativo parado',
       'Aberta em',
       'Concluída em',
@@ -117,12 +121,13 @@ export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOs
       'Custo (R$)',
       'Aquisição do equipamento',
     ],
-    linhas: listaOs.map<ValorCel[]>(({ os, ativo }) => [
+    linhas: listaOs.map<ValorCel[]>(({ os, ativo, responsavel }) => [
       os.numero,
       os.tipo,
       descAtivo(ativo, (os.ativo || '—') as string),
       os.problema || '',
       os.status,
+      responsavel || '—',
       os.ativo_parado || !!os.parado_de ? 'Sim' : 'Não',
       os.aberta_em ? dataHoraBR(os.aberta_em) : '',
       os.concluida_em ? dataHoraBR(os.concluida_em) : '',
@@ -136,7 +141,7 @@ export function exportarManutencaoXlsx(planos: LinhaPlanoRel[], listaOs: LinhaOs
   const custosOS = listaOs.map(({ os }) => (os.custo != null ? os.custo : null))
   const totalOS = somarCustos(custosOS)
   const totalOSTxt = custosOS.some((c) => c != null) ? moedaBR(totalOS) : ''
-  abaOS.linhas.push(['TOTAL', '', '', '', '', '', '', '', '', totalOSTxt, ''])
+  abaOS.linhas.push(['TOTAL', '', '', '', '', '', '', '', '', '', totalOSTxt, ''])
 
   baixarXlsxPlannerAbas(nomeArquivo, [abaPlanos, abaOS])
 }
