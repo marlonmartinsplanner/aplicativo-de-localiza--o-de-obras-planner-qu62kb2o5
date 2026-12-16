@@ -6,8 +6,8 @@
 // apropriação por obra/competência; esta complementa por ativo.
 // Filtro "Tipo de custo" (v0.0.171): regras em tipoCusto.ts, compartilhadas
 // pelo gráfico e pela folha impressa.
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Download, FileDown, Search, X } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, Download, FileDown, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/hooks/use-toast'
 import { useAlcadas } from '@/contexts/AlcadasContext'
@@ -21,6 +21,7 @@ import {
 } from '@/components/equipamentos/FolhaResumoCustos'
 import { GraficoCustosPorObra } from '@/components/equipamentos/GraficoCustosPorObra'
 import { ROTULO_TIPO_CUSTO, custoDoTipo, type TipoCusto } from '@/components/equipamentos/tipoCusto'
+import { DetalheCustosEquipamento } from '@/components/equipamentos/DetalheCustosEquipamento'
 import { listarAtivos, listarOS, listarPlanos } from '@/services/equipamentos'
 import { listarObras } from '@/services/obras'
 import type { Ativo, OrdemServico, PlanoManutencao } from '@/types/equipamentos'
@@ -139,6 +140,8 @@ export function AbaResumoCustos() {
   const [periodoAte, setPeriodoAte] = useState('')
   /** Assinatura a risco desenhada na tela — EFÊMERA, só na folha impressa. */
   const [assinaturaRascunho, setAssinaturaRascunho] = useState('')
+  /** Equipamento expandido (detalhamento de OS/planos) — um por vez. */
+  const [expandido, setExpandido] = useState<string | null>(null)
 
   useEffect(() => {
     let vivo = true
@@ -213,6 +216,29 @@ export function AbaResumoCustos() {
     [linhasPeriodo, casaBuscaObra],
   )
   const periodoAtivo = !!(periodoDe || periodoAte)
+
+  /** Mapa ativo.id → { os, planos } no recorte ATUAL: quando o período De/Até
+   *  está ativo, o detalhe usa o MESMO recorte do gráfico (data de criação da
+   *  OS/plano); sem período, tudo dos filtros obra+busca. Reuso total — as
+   *  listas já carregadas pela aba, nunca nova query por linha. */
+  const detalhesPorAtivo = useMemo(() => {
+    const map = new Map<string, { os: OrdemServico[]; planos: PlanoManutencao[] }>()
+    const agrupar = (lista: (OrdemServico | PlanoManutencao)[]) => {
+      for (const r of lista) {
+        if (!r.ativo) continue
+        let item = map.get(r.ativo)
+        if (!item) {
+          item = { os: [], planos: [] }
+          map.set(r.ativo, item)
+        }
+        if ('numero' in r) item.os.push(r as OrdemServico)
+        else item.planos.push(r as PlanoManutencao)
+      }
+    }
+    agrupar(periodoAtivo ? osPeriodo : os)
+    agrupar(periodoAtivo ? planosPeriodo : planos)
+    return map
+  }, [os, planos, osPeriodo, planosPeriodo, periodoAtivo])
 
   /** Soma da coluna de custo no TIPO escolhido (null = ninguém tem custo). */
   const totalDoTipo = useMemo(() => {
@@ -555,33 +581,73 @@ export function AbaResumoCustos() {
                 </tr>
               </thead>
               <tbody>
-                {filtradas.map((l) => (
-                  <tr key={l.ativo.id} className="border-b last:border-0">
-                    <td className="px-4 py-2">
-                      <span className="font-mono text-xs font-semibold text-slate-700">
-                        {l.ativo.codigo_caf || '—'}
-                      </span>{' '}
-                      <span className="font-medium text-slate-800">{l.ativo.descricao}</span>
-                    </td>
-                    <td className="px-4 py-2">{l.ativo.classe}</td>
-                    <td className="px-4 py-2">{l.obraNome}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{l.qtdAbertas}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{l.qtdConcluidas}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{l.qtdOS}</td>
-                    <td className="px-4 py-2 text-right font-mono font-semibold tabular-nums">
-                      {renderCusto(custoDoTipo(l, tipoCusto))}
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
-                      {renderCusto(l.custoPlanos)}
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
-                      {renderCusto(l.ativo.valor_aquisicao ?? null)}
-                    </td>
-                    <td className="px-4 py-2 text-right text-xs text-slate-600">
-                      {l.ultimaOSem ? dataHoraBR(l.ultimaOSem) : '—'}
-                    </td>
-                  </tr>
-                ))}
+                {filtradas.map((l) => {
+                  const aberto = expandido === l.ativo.id
+                  const detalhe = detalhesPorAtivo.get(l.ativo.id) || { os: [], planos: [] }
+                  return (
+                    <Fragment key={l.ativo.id}>
+                      <tr
+                        className={`cursor-pointer border-b transition-colors hover:bg-blue-50/60 ${
+                          aberto ? 'bg-blue-50/80' : ''
+                        } last:border-0`}
+                        aria-expanded={aberto}
+                        onClick={() => setExpandido(aberto ? null : l.ativo.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            setExpandido(aberto ? null : l.ativo.id)
+                          }
+                        }}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`Detalhamento de OS e planos de ${l.ativo.descricao}`}
+                      >
+                        <td className="px-4 py-2">
+                          <span className="mr-1.5 inline-flex items-center">
+                            {aberto ? (
+                              <ChevronDown className="h-4 w-4 text-blue-700" aria-hidden="true" />
+                            ) : (
+                              <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                            )}
+                          </span>
+                          <span className="font-mono text-xs font-semibold text-slate-700">
+                            {l.ativo.codigo_caf || '—'}
+                          </span>{' '}
+                          <span className="font-medium text-slate-800">{l.ativo.descricao}</span>
+                        </td>
+                        <td className="px-4 py-2">{l.ativo.classe}</td>
+                        <td className="px-4 py-2">{l.obraNome}</td>
+                        <td className="px-4 py-2 text-right tabular-nums">{l.qtdAbertas}</td>
+                        <td className="px-4 py-2 text-right tabular-nums">{l.qtdConcluidas}</td>
+                        <td className="px-4 py-2 text-right tabular-nums">{l.qtdOS}</td>
+                        <td className="px-4 py-2 text-right font-mono font-semibold tabular-nums">
+                          {renderCusto(custoDoTipo(l, tipoCusto))}
+                        </td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums">
+                          {renderCusto(l.custoPlanos)}
+                        </td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums">
+                          {renderCusto(l.ativo.valor_aquisicao ?? null)}
+                        </td>
+                        <td className="px-4 py-2 text-right text-xs text-slate-600">
+                          {l.ultimaOSem ? dataHoraBR(l.ultimaOSem) : '—'}
+                        </td>
+                      </tr>
+                      {aberto && (
+                        <tr className="border-b bg-slate-50/50" aria-hidden={false}>
+                          <td colSpan={10} className="p-0">
+                            <DetalheCustosEquipamento
+                              os={detalhe.os}
+                              planos={detalhe.planos}
+                              tipoCusto={tipoCusto}
+                              periodoAtivo={periodoAtivo}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-slate-300 bg-slate-50 font-semibold">
