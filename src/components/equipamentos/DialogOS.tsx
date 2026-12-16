@@ -24,8 +24,9 @@ import { salvarNovaOSCorretiva } from '@/components/equipamentos/salvarNovaOSCor
 import { fotosOS, comprimirFotoOS, MAX_FOTOS_OS } from '@/components/equipamentos/fotosOS'
 import { GaleriaFotosOS } from '@/components/equipamentos/GaleriaFotosOS'
 import type { Ativo, OrdemServico } from '@/types/equipamentos'
-import { ehMaster } from '@/lib/alcadas'
+import { ehMaster, podeGravar } from '@/lib/alcadas'
 import { useAuth } from '@/contexts/AuthContext'
+import { useAlcadas } from '@/contexts/AlcadasContext'
 import { usePerfis } from '@/hooks/usePerfis'
 import { useToast } from '@/hooks/use-toast'
 import { AssinaturaRisco } from '@/components/AssinaturaRisco'
@@ -46,6 +47,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
   const { usuario } = useAuth()
   // Papel real do usuário logado vem do perfil (usePerfis), não do auth.
   const { papel } = usePerfis()
+  const { nivel } = useAlcadas()
   const { toast } = useToast()
   const [problema, setProblema] = useState('')
   const [causa, setCausa] = useState('')
@@ -73,10 +75,17 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
     [papel, usuario],
   )
 
-  // Assinatura a risco: criador da OS ou master (mesma alçada de edição).
-  const podeAssinar = !!usuario && (os.criado_por === usuario.id || ehMaster(usuario.email))
-  // Anexar/remover fotos: mesmo gate de edição da OS (assinar/salvar).
-  const podeGerirFotos = novo || podeAssinar
+  // EDITAR a OS (salvar, fotos, assinatura): qualquer usuário com alçada de
+  // gravação na aba Equipamentos (EDITAR/MODIFICAR) — não só o criador, o
+  // superior do setor ou master (v0.0.175; servidor espelha no hook
+  // equip_os_permissoes.pb.js). O gate usa o MESMO podeGravar/nivel() da aba.
+  const podeEditarOS = useMemo(() => podeGravar(nivel('Equipamentos')), [nivel])
+  // Sem alçada de gravação em Equipamentos: diálogo vira somente leitura.
+  const soLeitura = !novo && !podeEditarOS
+  // Assinatura a risco: mesma alçada de edição da OS.
+  const podeAssinar = podeEditarOS
+  // Anexar/remover fotos: mesmo gate de edição da OS (salvar).
+  const podeGerirFotos = novo || podeEditarOS
   const [assinatura, setAssinatura] = useState(os.assinatura_risco || '')
 
   useEffect(() => {
@@ -143,6 +152,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
   }
 
   async function gravar(concluir: boolean) {
+    if (soLeitura) return // defesa extra: botões já ficam escondidos
     setProcessando(true)
     const body: Record<string, unknown> = {
       problema: problema.trim(),
@@ -285,6 +295,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                     className={inputCls + ' min-h-20'}
                     value={problema}
                     onChange={(e) => setProblema(e.target.value)}
+                    disabled={soLeitura}
                   />
                 </div>
                 <div>
@@ -295,6 +306,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                     value={causa}
                     onChange={(e) => setCausa(e.target.value)}
                     autoComplete="off"
+                    disabled={soLeitura}
                   />
                 </div>
                 <div>
@@ -305,6 +317,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                     value={executor}
                     onChange={(e) => setExecutor(e.target.value)}
                     autoComplete="off"
+                    disabled={soLeitura}
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -314,6 +327,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                     className={inputCls + ' min-h-16'}
                     value={solucao}
                     onChange={(e) => setSolucao(e.target.value)}
+                    disabled={soLeitura}
                   />
                 </div>
                 <div>
@@ -324,6 +338,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                     value={pecas}
                     onChange={(e) => setPecas(e.target.value)}
                     autoComplete="off"
+                    disabled={soLeitura}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -336,6 +351,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                       value={horas}
                       onChange={(e) => setHoras(e.target.value)}
                       placeholder="0,0"
+                      disabled={soLeitura}
                     />
                   </div>
                   <div>
@@ -347,6 +363,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                       value={custo}
                       onChange={(e) => setCusto(e.target.value)}
                       placeholder="0,00"
+                      disabled={soLeitura}
                     />
                   </div>
                 </div>
@@ -434,6 +451,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                     value={orcValor}
                     onChange={(e) => setOrcValor(e.target.value)}
                     placeholder="0,00"
+                    disabled={soLeitura}
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -444,6 +462,7 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                     value={orcDescricao}
                     onChange={(e) => setOrcDescricao(e.target.value)}
                     autoComplete="off"
+                    disabled={soLeitura}
                   />
                 </div>
                 <div className="sm:col-span-3">
@@ -452,11 +471,15 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                     id="osx-orc-status"
                     className={inputCls}
                     value={orcStatus}
-                    disabled={!podeAprovar && orcStatus !== 'Pendente'}
+                    disabled={soLeitura || (!podeAprovar && orcStatus !== 'Pendente')}
                     onChange={(e) => setOrcStatus(e.target.value as (typeof STATUS_ORC)[number])}
                   >
                     {STATUS_ORC.map((s) => (
-                      <option key={s} value={s} disabled={s !== 'Pendente' && !podeAprovar}>
+                      <option
+                        key={s}
+                        value={s}
+                        disabled={soLeitura || (s !== 'Pendente' && !podeAprovar)}
+                      >
                         {s}
                       </option>
                     ))}
@@ -539,6 +562,10 @@ export function DialogOS({ os, ativo, historico, aberto, onFechar, aoGravar }: P
                 >
                   Abrir OS
                 </Button>
+              ) : soLeitura ? (
+                <p className="mr-auto self-center text-xs text-slate-500">
+                  Somente leitura — sem alçada de edição em Equipamentos.
+                </p>
               ) : (
                 <>
                   <Button
