@@ -1,7 +1,9 @@
 // Sino de notificações de OS (coleção equip_os_notificacoes): comentários
 // (hook equip_os_comentarios.pb.js), conclusão de OS (hook
 // equip_os_conclusao.pb.js — campo `tipo`, mig 0051) e atribuição de
-// responsável (hook equip_os_atribuicao.pb.js, mig 0052).
+// responsável (hook equip_os_atribuicao.pb.js, mig 0052) e PLANO DE
+// MANUTENÇÃO alterado (hook planos_notificacao.pb.js, mig 0053 — ícone
+// Wrench âmbar; plano não tem OS por trás, clique vai à aba Manutenção).
 //
 // Mostra no Navbar um sino (ícone lucide Bell) com badge de não lidas do
 // usuário logado e um popover com as notificações mais recentes: quem agiu,
@@ -17,7 +19,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, CheckCircle2, UserPlus } from 'lucide-react'
+import { Bell, CheckCircle2, UserPlus, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -87,6 +89,12 @@ export default function SinoNotificacoesOS() {
       setNotificacoes((atual) => atual.map((x) => (x.id === n.id ? { ...x, lida: true } : x)))
     }
     setAberto(false)
+    // plano não tem diálogo por id — vai para a aba Manutenção (a OS segue
+    // abrindo o diálogo quando a notificação tem ?os=)
+    if (n.tipo === 'plano') {
+      navigate('/equipamentos?aba=manutencao')
+      return
+    }
     navigate('/equipamentos?os=' + encodeURIComponent(n.os) + '&aba=manutencao')
   }
 
@@ -167,6 +175,9 @@ export default function SinoNotificacoesOS() {
                       {n.tipo === 'atribuicao' && (
                         <UserPlus className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden />
                       )}
+                      {n.tipo === 'plano' && (
+                        <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+                      )}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">
                           <span className="font-semibold">{n.autor_nome}</span>
@@ -174,12 +185,14 @@ export default function SinoNotificacoesOS() {
                             ? ' atribuiu a '
                             : n.tipo === 'conclusao'
                               ? ' concluiu a '
-                              : ' comentou na '}
+                              : n.tipo === 'plano'
+                                ? ' alterou o '
+                                : ' comentou na '}
                           <span className="font-semibold">{n.os_numero}</span>
                           {n.equipamento ? ` — ${n.equipamento}` : ''}
                         </p>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {n.tipo === 'conclusao' || n.tipo === 'atribuicao'
+                          {n.tipo === 'conclusao' || n.tipo === 'atribuicao' || n.tipo === 'plano'
                             ? trecho(n.comentario)
                             : `“${trecho(n.comentario)}”`}
                         </p>

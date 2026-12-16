@@ -1,7 +1,8 @@
 // Notificações in-app de OS de equipamentos (coleção equip_os_notificacoes,
 // mig 0050): comentários (hook equip_os_comentarios.pb.js), CONCLUSÃO de OS
-// (hook equip_os_conclusao.pb.js, mig 0051) e ATRIBUIÇÃO de responsável
-// (hook equip_os_atribuicao.pb.js, mig 0052 — campo `tipo`).
+// (hook equip_os_conclusao.pb.js, mig 0051), ATRIBUIÇÃO de responsável
+// (hook equip_os_atribuicao.pb.js, mig 0052 — campo `tipo`) e PLANO DE
+// MANUTENÇÃO alterado (hook planos_notificacao.pb.js, mig 0053).
 //
 // A escrita de NOVA notificação é do servidor (regras de API null). O próprio
 // dono pode SÓ marcar como lida: a updateRule da coleção exige
@@ -24,9 +25,11 @@ export interface NotificacaoOS extends RecordModel {
   comentario_id: string
   comentario: string
   lida: boolean
-  /** 'comentario' (antigas, vazio = comentário), 'conclusao' (mig 0051) ou
-   *  'atribuicao' (mig 0052 — responsável definido ou trocado). */
-  tipo?: 'comentario' | 'conclusao' | 'atribuicao'
+  /** 'comentario' (antigas, vazio = comentário), 'conclusao' (mig 0051),
+   *  'atribuicao' (mig 0052 — responsável definido ou trocado) ou 'plano'
+   *  (mig 0053 — plano de manutenção alterado; `os` vazio, os_numero = nome
+   *  do plano). */
+  tipo?: 'comentario' | 'conclusao' | 'atribuicao' | 'plano'
   created: string
 }
 

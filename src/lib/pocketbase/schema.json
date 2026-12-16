@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T22:29:53.147Z",
+  "generatedAt": "2026-12-16T22:41:27.828Z",
   "collections": [
     {
       "name": "users",
@@ -8923,7 +8923,7 @@
         {
           "name": "os",
           "type": "relation",
-          "required": true,
+          "required": false,
           "system": false,
           "collectionRef": "equip_os"
         },
@@ -8990,7 +8990,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["comentario", "conclusao", "atribuicao"]
+          "selectValues": ["comentario", "conclusao", "atribuicao", "plano"]
         }
       ],
       "indexes": [
