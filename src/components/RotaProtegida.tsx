@@ -2,18 +2,18 @@ import { type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAlcadas } from '@/contexts/AlcadasContext'
-import { ROTA_PARA_ABA, podeAcessar } from '@/lib/alcadas'
+import { ROTA_PARA_ABA, podeAcessarModulo } from '@/lib/alcadas'
 import { HardHat, ShieldAlert } from 'lucide-react'
 
 export function RotaProtegida({ children }: { children: ReactNode }) {
-  const { estaAutenticado, carregando } = useAuth()
-  const { nivel, pode, carregando: carregandoAlcadas } = useAlcadas()
+  const { estaAutenticado, carregando, usuario } = useAuth()
+  const { perms, carregando: carregandoAlcadas } = useAlcadas()
   const location = useLocation()
 
   const aba = ROTA_PARA_ABA[location.pathname]
-  const nivelAba = aba ? nivel(aba) : null
-  // Permissão granular (`permissoes`) com fallback para o nível antigo.
-  const bloqueada = aba ? !pode(aba, 'ler') : false
+  // Permissão granular (`permissoes`) com fallback para o nível antigo — e o
+  // módulo "Usuários e alçadas de acesso" restrito aos masters por cima.
+  const bloqueada = aba ? !podeAcessarModulo(aba, usuario?.email, perms(aba)) : false
 
   if (carregando) {
     return (
@@ -30,7 +30,8 @@ export function RotaProtegida({ children }: { children: ReactNode }) {
     return <Navigate to="/login" state={{ from: location }} replace />
   }
 
-  // Alçada NÃO ACESSAR / BLOQUEAR: a aba não abre (MASTER sempre abre).
+  // Alçada NÃO ACESSAR / BLOQUEAR (ou módulo exclusivo de master): a aba não
+  // abre. MASTER sempre abre tudo.
   if (!carregandoAlcadas && bloqueada) {
     return (
       <div className="relative flex min-h-dvh items-center justify-center">
@@ -38,9 +39,17 @@ export function RotaProtegida({ children }: { children: ReactNode }) {
           <ShieldAlert className="mx-auto h-10 w-10 text-amber-500" />
           <h1 className="mt-3 text-lg font-bold text-slate-900">Acesso não permitido</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Sua alçada para a aba <strong>{aba}</strong> é “
-            {nivelAba === 'BLOQUEAR' ? 'BLOQUEAR' : 'NÃO ACESSAR'}”. Procure um usuário MASTER para
-            revisar o acesso.
+            {aba === 'Usuários' ? (
+              <>
+                O módulo <strong>Usuários e alçadas de acesso</strong> é exclusivo dos usuários
+                MASTER (Marlon e Carla Martins).
+              </>
+            ) : (
+              <>
+                Sua alçada para a aba <strong>{aba}</strong> é “NÃO ACESSAR” ou “BLOQUEAR”. Procure
+                um usuário MASTER para revisar o acesso.
+              </>
+            )}
           </p>
         </div>
       </div>

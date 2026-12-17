@@ -42,7 +42,7 @@ onRecordUpdateRequest((e) => {
   e.next()
 }, 'users')
 
-// alçadas: leitura livre para autenticados; gravação só master/gerente.
+// alçadas: cada um lê o próprio registro (regra da mig 0055); gravação só master.
 onRecordCreateRequest((e) => {
   const MASTERS_EMAIL = [
     'marlon_martins@construtoraplanner.com.br',

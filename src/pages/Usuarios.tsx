@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import pb from '@/lib/pocketbase/client'
 import { Card } from '@/components/ui/card'
 import { ArteFundoPlanner } from '@/components/ArteFundoPlanner'
+import { ShieldAlert } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { ehMaster } from '@/lib/alcadas'
 import { MatrizAlcadas } from '@/components/usuarios/MatrizAlcadas'
@@ -36,11 +37,32 @@ export default function PaginaUsuarios() {
           })),
         )
       })
+      .catch(() => undefined)
       .finally(() => ativo && setCarregando(false))
     return () => {
       ativo = false
     }
   }, [])
+
+  if (!master) {
+    // Rede de segurança no próprio módulo: a rota já bloqueia, mas o conteúdo
+    // de "Usuários e alçadas de acesso" só os masters veem.
+    return (
+      <div className="relative min-h-dvh">
+        <ArteFundoPlanner />
+        <div className="relative mx-auto max-w-6xl px-4 py-16">
+          <Card className="flex flex-col items-center gap-3 border-slate-200 bg-white/95 p-8 text-center">
+            <ShieldAlert className="h-10 w-10 text-amber-500" />
+            <h1 className="text-lg font-bold text-slate-900">Acesso não permitido</h1>
+            <p className="max-w-md text-sm text-slate-600">
+              O módulo <strong>Usuários e alçadas de acesso</strong> é exclusivo dos usuários MASTER
+              (Marlon e Carla Martins). Procure um deles para revisar o seu acesso.
+            </p>
+          </Card>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="relative min-h-dvh">

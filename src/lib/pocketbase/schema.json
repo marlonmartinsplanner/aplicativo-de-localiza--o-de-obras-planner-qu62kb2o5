@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-17T12:34:49.258Z",
+  "generatedAt": "2026-12-17T14:17:39.538Z",
   "collections": [
     {
       "name": "users",
       "type": "auth",
       "apiRules": {
-        "list": "id = @request.auth.id",
-        "view": "id = @request.auth.id",
+        "list": "id = @request.auth.id || @request.auth.papel = \"gerente\"",
+        "view": "id = @request.auth.id || @request.auth.papel = \"gerente\"",
         "create": "",
         "update": "id = @request.auth.id",
         "delete": "id = @request.auth.id"
@@ -8271,8 +8271,8 @@
       "name": "alcadas_abas",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "usuario = @request.auth.id || @request.auth.papel = \"gerente\"",
+        "view": "usuario = @request.auth.id || @request.auth.papel = \"gerente\"",
         "create": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\"",
         "update": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\"",
         "delete": "@request.auth.id != \"\" && @request.auth.papel = \"gerente\""

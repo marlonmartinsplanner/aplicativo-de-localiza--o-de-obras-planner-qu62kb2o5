@@ -59,15 +59,20 @@ export function MatrizAlcadas({ idUsuario, nomeUsuario, emailUsuario, editavel, 
       setMarcas(completas)
     } catch {
       // Sem registro ainda: mostra as permissões padrão até o master gravar.
+      // "Usuários e alçadas de acesso" é exclusivo dos masters — para os
+      // demais o padrão é "Sem acesso".
       const padrao: PermissoesPorAba = {}
       ABAS_APP.forEach((aba) => {
-        padrao[aba] = permsDeNivel('MODIFICAR')
+        padrao[aba] =
+          aba === 'Usuários' && !ehMaster(emailUsuario)
+            ? { ...PERMS_NENHUMA }
+            : permsDeNivel('MODIFICAR')
       })
       setMarcas(padrao)
     } finally {
       setCarregando(false)
     }
-  }, [idUsuario])
+  }, [idUsuario, emailUsuario])
 
   useEffect(() => {
     carregar()
@@ -102,19 +107,26 @@ export function MatrizAlcadas({ idUsuario, nomeUsuario, emailUsuario, editavel, 
       Object.entries(marcas).forEach(([aba, p]) => {
         alcadasNivel[aba as (typeof ABAS_APP)[number]] = nivelDePerms(p as PermsAba)
       })
+      // "Usuários e alçadas de acesso" é exclusivo dos masters: para um não
+      // master o nível gravado é sempre "sem acesso", venha do que vier.
+      const marcasEfetivas: PermissoesPorAba = { ...marcas }
+      if (!ehMaster(emailUsuario)) {
+        marcasEfetivas['Usuários'] = { ...PERMS_NENHUMA }
+        alcadasNivel['Usuários'] = 'NAO_ACESSAR'
+      }
       const existente = await pb
         .collection('alcadas_abas')
         .getFirstListItem(`usuario = "${idUsuario}"`)
         .catch(() => null)
       if (existente) {
         await pb.collection('alcadas_abas').update(existente.id, {
-          permissoes: marcas,
+          permissoes: marcasEfetivas,
           alcadas: alcadasNivel,
         })
       } else {
         await pb.collection('alcadas_abas').create({
           usuario: idUsuario,
-          permissoes: marcas,
+          permissoes: marcasEfetivas,
           alcadas: alcadasNivel,
         })
       }
@@ -142,6 +154,8 @@ export function MatrizAlcadas({ idUsuario, nomeUsuario, emailUsuario, editavel, 
 
   // Master da lista: linhas travadas (acesso fixo total).
   const fixo = ehMaster(emailUsuario)
+  // Aba Usuários de um não-master: sempre "Sem acesso" (exclusivo dos masters).
+  const travaUsuarios = !fixo
 
   return (
     <div>
@@ -177,12 +191,19 @@ export function MatrizAlcadas({ idUsuario, nomeUsuario, emailUsuario, editavel, 
                 excluir: false,
                 ...(marcas[aba] as PermsAba | undefined),
               }
+              const exclusivaMaster = aba === 'Usuários' && travaUsuarios
+              const fixa = fixo || exclusivaMaster
+              const permsRender = exclusivaMaster ? { ...PERMS_NENHUMA } : perms
               return (
-                <tr key={aba} className={semAcesso(perms) && !fixo ? 'opacity-60' : ''}>
+                <tr key={aba} className={semAcesso(permsRender) && !fixa ? 'opacity-60' : ''}>
                   <th scope="row" className="py-2 text-left font-medium text-slate-800">
                     {aba}
                     {fixo ? (
                       <Badge className="ml-2 bg-slate-900 text-white">MASTER</Badge>
+                    ) : exclusivaMaster ? (
+                      <Badge variant="secondary" className="ml-2">
+                        Exclusivo dos masters
+                      </Badge>
                     ) : (
                       semAcesso(perms) && (
                         <Badge variant="secondary" className="ml-2">
@@ -194,8 +215,8 @@ export function MatrizAlcadas({ idUsuario, nomeUsuario, emailUsuario, editavel, 
                   {PERMISSOES_ABA.map((p) => (
                     <td key={p.chave} className="py-2 text-center">
                       <Checkbox
-                        checked={fixo ? true : !!perms[p.chave]}
-                        disabled={!editavel || salvando || fixo}
+                        checked={fixa ? !!permsRender[p.chave] : !!perms[p.chave]}
+                        disabled={!editavel || salvando || fixa}
                         onCheckedChange={(v) => marcar(aba, p.chave, v === true)}
                         aria-label={`${p.rotulo} em ${aba}`}
                       />

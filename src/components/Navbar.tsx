@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { useRef, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAlcadas } from '@/contexts/AlcadasContext'
-import { ROTA_PARA_ABA, podeAcessar } from '@/lib/alcadas'
+import { ROTA_PARA_ABA, podeAcessarModulo } from '@/lib/alcadas'
 import SinoNotificacoesOS from '@/components/SinoNotificacoesOS'
 import DialogPreferenciasNotificacao from '@/components/DialogPreferenciasNotificacao'
 import { useToast } from '@/hooks/use-toast'
@@ -59,13 +59,14 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
     { label: 'Usuários', path: '/usuarios', icon: UserCog },
   ]
 
-  const { nivel, pode } = useAlcadas()
+  const { perms } = useAlcadas()
   // Alçada NÃO ACESSAR esconde a aba da navegação (MASTER sempre vê tudo).
-  // Permissão granular (`permissoes`) com fallback para o nível antigo.
+  // Permissão granular (`permissoes`) com fallback para o nível antigo — e o
+  // módulo "Usuários e alçadas de acesso" restrito aos masters por cima.
   const visiveis = navItems.filter((i) => {
     const aba = ROTA_PARA_ABA[i.path]
-    if (!aba) return podeAcessar(nivel('Mapa'))
-    return pode(aba, 'ler')
+    if (!aba) return podeAcessarModulo('Mapa', usuario?.email, perms('Mapa'))
+    return podeAcessarModulo(aba, usuario?.email, perms(aba))
   })
 
   const handleLogout = () => {

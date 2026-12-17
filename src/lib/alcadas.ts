@@ -174,6 +174,20 @@ export function podeAcessar(nivel: NivelAlcada): boolean {
   return nivel !== 'NAO_ACESSAR' && nivel !== 'BLOQUEAR'
 }
 
+/** Acesso a um módulo, já considerando restrição por papel:
+ *  - MASTER tem acesso a tudo, sempre;
+ *  - "Usuários e alçadas de acesso" é exclusivo dos masters;
+ *  - demais módulos seguem a alçada/permissões gravadas do usuário. */
+export function podeAcessarModulo(
+  aba: AbaApp,
+  email: string | null | undefined,
+  permsDaAba: PermsAba,
+): boolean {
+  if (ehMaster(email)) return true
+  if (aba === 'Usuários') return false
+  return !!permsDaAba.ler
+}
+
 /** Gravação permitida (EDITAR/MODIFICAR) — usado para desabilitar botões. */
 export function podeGravar(nivel: NivelAlcada): boolean {
   return nivel === 'EDITAR' || nivel === 'MODIFICAR'
