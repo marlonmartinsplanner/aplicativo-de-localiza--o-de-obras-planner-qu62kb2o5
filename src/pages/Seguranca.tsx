@@ -5,6 +5,7 @@ import { Navbar } from '@/components/Navbar'
 import { AZUL_SST } from '@/components/seguranca/uiSst'
 import AbaColaboradores from '@/components/seguranca/AbaColaboradores'
 import AbaEfetivo from '@/components/seguranca/AbaEfetivo'
+import ListaPresencasEfetivo from '@/components/seguranca/ListaPresencasEfetivo'
 import AbaEpi from '@/components/seguranca/AbaEpi'
 import AbaDds from '@/components/seguranca/AbaDds'
 import AbaApr from '@/components/seguranca/AbaApr'
@@ -25,6 +26,7 @@ import AbaParametrosNormativos from '@/components/seguranca/AbaParametrosNormati
 const ABAS = [
   { id: 'colaboradores', rotulo: 'Colaboradores', componente: AbaColaboradores },
   { id: 'efetivo', rotulo: 'Efetivo', componente: AbaEfetivo },
+  { id: 'presencas', rotulo: 'Presenças', componente: ListaPresencasEfetivo },
   { id: 'epi', rotulo: 'EPI', componente: AbaEpi },
   { id: 'dds', rotulo: 'DDS', componente: AbaDds },
   { id: 'apr', rotulo: 'APR', componente: AbaApr },
