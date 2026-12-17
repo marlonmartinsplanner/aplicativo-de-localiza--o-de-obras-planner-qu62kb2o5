@@ -7,9 +7,26 @@
 // Nada é gravado no banco.
 import { CabecalhoImpressao } from '@/components/CabecalhoImpressao'
 import { ImagemAssinaturaImpressa } from '@/components/ImagemAssinaturaImpressa'
-import type { ConsolidacaoMes, LinhaColaboradorMes } from '@/services/efetivoPresencasMes'
+import type {
+  AlertaFaltaRecorrente,
+  ConsolidacaoMes,
+  LinhaColaboradorMes,
+} from '@/services/efetivoPresencasMes'
+import { CRITERIOS_ALERTA } from './PainelAlertasFaltas'
+import { dataBR } from '@/services/seguranca'
 
 const pct = (v: number | null) => (v === null ? '—' : `${v.toFixed(1).replace('.', ',')}%`)
+
+/** Motivos do alerta, versão impressa (datas em formato BR). */
+function motivoAlerta(a: AlertaFaltaRecorrente): string {
+  const m: string[] = []
+  if (a.motivoMensal) m.push(`${a.totalAusencias} ausências no mês`)
+  if (a.motivoSequencia)
+    m.push(
+      `${a.maiorSequencia} ausências seguidas (${a.datasSequencia.map((d) => dataBR(d)).join(', ')})`,
+    )
+  return m.join(' · ')
+}
 
 function rotuloMes(mes: string): string {
   const [a, m] = mes.split('-').map(Number)
@@ -36,6 +53,7 @@ interface Props {
   obraNome: string
   cons: ConsolidacaoMes
   colabOrdenado: LinhaColaboradorMes[]
+  alertas: AlertaFaltaRecorrente[]
   assinatura: string
   responsavel: string
 }
@@ -45,6 +63,7 @@ export function ImpressaoRelatorioMensalEfetivo({
   obraNome,
   cons,
   colabOrdenado,
+  alertas,
   assinatura,
   responsavel,
 }: Props) {
@@ -210,6 +229,66 @@ export function ImpressaoRelatorioMensalEfetivo({
               </tbody>
             </table>
           </>
+        )}
+
+        {alertas.length > 0 && (
+          <>
+            <h2 className="mt-4 text-[13px] font-bold uppercase tracking-wide text-slate-900">
+              Alertas de faltas recorrentes
+            </h2>
+            <p className="mt-0.5 text-[9px] text-slate-600">{CRITERIOS_ALERTA}</p>
+            <table className="mt-1 w-full text-[11px] text-slate-900">
+              <caption className="sr-only">Alertas de faltas recorrentes no período</caption>
+              <thead>
+                <tr className="border-b border-slate-300 text-left text-[10px] uppercase tracking-wide text-slate-600">
+                  <th scope="col" className="py-1 pr-2 font-semibold">
+                    Colaborador
+                  </th>
+                  <th scope="col" className="py-1 pr-2 font-semibold">
+                    Função
+                  </th>
+                  <th scope="col" className="py-1 pr-2 font-semibold">
+                    Empresa
+                  </th>
+                  <th scope="col" className="py-1 pr-2 font-semibold">
+                    Obras
+                  </th>
+                  <th scope="col" className="py-1 pr-2 text-center font-semibold">
+                    Faltas
+                  </th>
+                  <th scope="col" className="py-1 pr-2 text-center font-semibold">
+                    Atest.
+                  </th>
+                  <th scope="col" className="py-1 pr-2 text-center font-semibold">
+                    Total
+                  </th>
+                  <th scope="col" className="py-1 font-semibold">
+                    Motivo
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {alertas.map((a) => (
+                  <tr key={a.chave} className="border-b border-slate-200">
+                    <th scope="row" className="py-1 pr-2 text-left font-medium">
+                      {a.nome}
+                    </th>
+                    <td className="py-1 pr-2">{a.funcao || '—'}</td>
+                    <td className="py-1 pr-2">{a.empresa || '—'}</td>
+                    <td className="py-1 pr-2">{a.obras.join(', ') || '—'}</td>
+                    <td className="py-1 pr-2 text-center">{a.faltas}</td>
+                    <td className="py-1 pr-2 text-center">{a.atestados}</td>
+                    <td className="py-1 pr-2 text-center font-semibold">{a.totalAusencias}</td>
+                    <td className="py-1 text-[9px]">{motivoAlerta(a)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+
+        {alertas.length === 0 && (
+          <p className="mt-4 text-[11px] text-slate-600">Nenhuma falta recorrente no período.</p>
         )}
 
         {g.lancamentos === 0 && (

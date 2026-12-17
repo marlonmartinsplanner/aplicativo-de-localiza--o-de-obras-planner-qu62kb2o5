@@ -32,6 +32,7 @@ import { listarColaboradoresSst, dataBR, hojeISO } from '@/services/seguranca'
 import type { ColaboradorSst } from '@/types/seguranca'
 import { CartaoEquip, Carregando, inputCls } from './uiSst'
 import { ImpressaoPresencasDia } from './ImpressaoPresencasDia'
+import { PainelAlertasFaltas } from './PainelAlertasFaltas'
 
 function nomeFuncao(c: ColaboradorSst): string {
   const f = typeof c.funcao === 'object' ? c.funcao : c.expand?.funcao
@@ -77,6 +78,7 @@ export default function ListaPresencasEfetivo() {
   const [colaboradores, setColaboradores] = useState<ColaboradorSst[]>([])
   const [registros, setRegistros] = useState<RegistroPresencas[]>([])
   const [carregando, setCarregando] = useState(true)
+  const [obrasAlerta, setObrasAlerta] = useState<{ id: string; nome: string }[]>([])
   const [salvando, setSalvando] = useState(false)
 
   const [obraId, setObraId] = useState('')
@@ -99,6 +101,7 @@ export default function ListaPresencasEfetivo() {
       setRegistros(regs)
       const obrasMap = obrasLista.map((o) => ({ id: o.id, nome: o.nome }))
       setObras(obrasMap)
+      setObrasAlerta(obrasMap)
       setObraId((atual) => atual || obrasMap[0]?.id || '')
     } catch (e) {
       toast({
@@ -609,6 +612,9 @@ export default function ListaPresencasEfetivo() {
           </table>
         </div>
       </CartaoEquip>
+
+      {/* Alertas de faltas recorrentes — só leitura, seletor próprio de mês/obra */}
+      <PainelAlertasFaltas registros={registros} obras={obrasAlerta} className="print:hidden" />
 
       {/* Assinatura a risco no ato da impressão (EFÊMERA — nada vai ao banco). */}
       <section aria-label="Assinatura da folha diária" className="print:hidden">

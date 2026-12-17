@@ -103,16 +103,16 @@ export function consolidarMes(
     .forEach((r) => {
       const itens = itensPresenca(r.presencas)
       if (itens.length === 0) return
-      const idObra = idObraDe(r)
+      const idObr = idObra(r)
       const nObra = nomeObraDe(r.obra, r.expand) || '—'
       geral.lancamentos++
-      const tObra = pegar(obrasMap, idObra, { nome: nObra, t: zero() }).t
+      const tObra = pegar(obrasMap, idObr, { nome: nObra, t: zero() }).t
       tObra.lancamentos++
 
       itens.forEach((i) => {
         somar(geral, 1, [i.estado])
         somar(tObra, 1, [i.estado])
-        const chave = i.colaborador || `nome:${i.nome?.trim().toLowerCase() || '?'}|obra:${idObra}`
+        const chave = i.colaborador || `nome:${i.nome?.trim().toLowerCase() || '?'}|obra:${idObr}`
         const c = colabMap.get(chave) || {
           nome: i.nome || '—',
           funcao: i.funcao || '',
@@ -126,7 +126,7 @@ export function consolidarMes(
         somar(c.t, 1, [i.estado])
         colabMap.set(chave, c)
       })
-      obrasMap.set(idObra, { nome: nObra, t: tObra })
+      obrasMap.set(idObr, { nome: nObra, t: tObra })
     })
 
   return {
@@ -165,4 +165,162 @@ function pegar<V>(m: Map<string, V>, k: string, padrao: V): V {
 /** Lista de registros de um mês (recarrega do banco já filtrado por prefixo de data). */
 export async function listarPresencasMes(mes: string): Promise<RegistroPresencas[]> {
   return listarPresencas(`data >= "${mes}-01 00:00:00" && data <= "${mes}-31 23:59:59"`)
+}
+
+// ---------- Alertas de faltas recorrentes (só leitura — nada é gravado) ----------
+// Critérios (defaults, exibidos na tela):
+//  - 3 ou mais ausências no mês (falta + atestado somados); OU
+//  - 2 ou mais ausências seguidas na sequência de dias lançados do
+//    colaborador — um dia lançado presente/saída/atraso entre elas quebra a
+//    sequência.
+
+export interface AlertaFaltaRecorrente {
+  chave: string
+  nome: string
+  funcao: string
+  empresa: string
+  /** Nomes das obras com lançamento de ausência no período. */
+  obras: string[]
+  faltas: number
+  atestados: number
+  /** Total de ausências no mês (faltas + atestados). */
+  totalAusencias: number
+  /** Maior sequência de ausências em dias lançados seguidos (>= 1). */
+  maiorSequencia: number
+  /** Datas (AAAA-MM-DD) da maior sequência, quando ela atinge 2 dias ou mais. */
+  datasSequencia: string[]
+  motivoMensal: boolean
+  motivoSequencia: boolean
+}
+
+export function alertasFaltasRecorrentes(
+  registros: RegistroPresencas[],
+  mes: string,
+  obraFiltro?: string,
+): AlertaFaltaRecorrente[] {
+  interface Ev {
+    data: string
+    ausencia: boolean
+  }
+  interface Acum {
+    nome: string
+    funcao: string
+    empresa: string
+    obras: Set<string>
+    faltas: number
+    atestados: number
+    /** Dias lançados em que o colaborador aparece, em ordem cronológica. */
+    eventos: Ev[]
+  }
+  const map = new Map<string, Acum>()
+  const noRecorte = (r: RegistroPresencas) => {
+    const data = r.data?.slice(0, 10) || ''
+    return data.startsWith(mes) && (!obraFiltro || idObra(r) === obraFiltro)
+  }
+
+  // 1º passe: ausências (falta/atestado) — criam os candidatos a alerta.
+  registros
+    .filter(noRecorte)
+    .slice()
+    .sort((a, b) => (a.data?.slice(0, 10) || '').localeCompare(b.data?.slice(0, 10) || ''))
+    .forEach((r) => {
+      const itens = itensPresenca(r.presencas)
+      if (itens.length === 0) return
+      const idObr = idObra(r)
+      const nObra = nomeObraDe(r.obra, r.expand) || '—'
+      const data = r.data?.slice(0, 10) || ''
+
+      itens.forEach((i) => {
+        if (i.estado !== 'falta' && i.estado !== 'atestado') return
+        const chave = i.colaborador || `nome:${i.nome?.trim().toLowerCase() || '?'}|obra:${idObr}`
+        const a =
+          map.get(chave) ||
+          ({
+            nome: i.nome || '—',
+            funcao: i.funcao || '',
+            empresa: i.empresa || '',
+            obras: new Set<string>(),
+            faltas: 0,
+            atestados: 0,
+            eventos: [] as Ev[],
+          } as Acum)
+        a.nome = i.nome || a.nome
+        a.funcao = i.funcao || a.funcao
+        a.empresa = i.empresa || a.empresa
+        a.obras.add(nObra)
+        if (i.estado === 'falta') a.faltas++
+        else a.atestados++
+        // Um evento por dia (mesmo colaborador em 2 registros do mesmo dia
+        // não conta como 2 dias lançados).
+        const ultimo = a.eventos[a.eventos.length - 1]
+        if (data && (!ultimo || ultimo.data !== data)) {
+          a.eventos.push({ data, ausencia: true })
+        }
+        map.set(chave, a)
+      })
+    })
+
+  // 2º passe: dias lançados SEM ausência (presente/saída/atraso) entram na
+  // linha do tempo para quebrar sequências de dias seguidos.
+  registros
+    .filter(noRecorte)
+    .slice()
+    .sort((a, b) => (a.data?.slice(0, 10) || '').localeCompare(b.data?.slice(0, 10) || ''))
+    .forEach((r) => {
+      const itens = itensPresenca(r.presencas)
+      const idObr = idObra(r)
+      const data = r.data?.slice(0, 10) || ''
+      itens.forEach((i) => {
+        if (i.estado === 'falta' || i.estado === 'atestado') return
+        const chave = i.colaborador || `nome:${i.nome?.trim().toLowerCase() || '?'}|obra:${idObr}`
+        const a = map.get(chave)
+        if (!a) return // sem ausência no mês: não é candidato a alerta
+        const ultimo = a.eventos[a.eventos.length - 1]
+        if (data && (!ultimo || ultimo.data !== data)) {
+          a.eventos.push({ data, ausencia: false })
+        }
+      })
+    })
+
+  const alertas: AlertaFaltaRecorrente[] = []
+  map.forEach((a, chave) => {
+    a.eventos.sort((x, y) => x.data.localeCompare(y.data))
+    let maior = 0
+    let melhor: Ev[] = []
+    let run: Ev[] = []
+    a.eventos.forEach((ev) => {
+      if (ev.ausencia) {
+        run.push(ev)
+        if (run.length > maior) {
+          maior = run.length
+          melhor = [...run]
+        }
+      } else {
+        run = []
+      }
+    })
+    const totalAusencias = a.faltas + a.atestados
+    if (totalAusencias < 3 && maior < 2) return
+    alertas.push({
+      chave,
+      nome: a.nome,
+      funcao: a.funcao,
+      empresa: a.empresa,
+      obras: Array.from(a.obras).sort((x, y) => x.localeCompare(y)),
+      faltas: a.faltas,
+      atestados: a.atestados,
+      totalAusencias,
+      maiorSequencia: maior,
+      datasSequencia: maior >= 2 ? melhor.map((e) => e.data) : [],
+      motivoMensal: totalAusencias >= 3,
+      motivoSequencia: maior >= 2,
+    })
+  })
+
+  return alertas.sort(
+    (x, y) =>
+      y.totalAusencias - x.totalAusencias ||
+      y.maiorSequencia - x.maiorSequencia ||
+      x.nome.localeCompare(y.nome),
+  )
 }

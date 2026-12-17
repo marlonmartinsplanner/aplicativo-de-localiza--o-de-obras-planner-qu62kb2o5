@@ -14,7 +14,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import type { Usuario } from '@/types'
 import { useAlcadas } from '@/contexts/AlcadasContext'
 import { podeGravar } from '@/lib/alcadas'
-import { hojeISO } from '@/services/seguranca'
+import { dataBR, hojeISO } from '@/services/seguranca'
 import {
   consolidarMes,
   listarPresencasMes,
@@ -25,6 +25,11 @@ import { baixarXlsxPlannerAbas } from '@/lib/exportarXlsxPlanner'
 import { AssinaturaRascunho } from '@/components/AssinaturaRascunho'
 import { CartaoEquip, Carregando, inputCls } from './uiSst'
 import { ImpressaoRelatorioMensalEfetivo } from './ImpressaoRelatorioMensalEfetivo'
+import { PainelAlertasFaltas, CRITERIOS_ALERTA } from './PainelAlertasFaltas'
+import {
+  alertasFaltasRecorrentes,
+  type AlertaFaltaRecorrente,
+} from '@/services/efetivoPresencasMes'
 
 const pct = (v: number | null) => (v === null ? '—' : `${v.toFixed(1).replace('.', ',')}%`)
 
@@ -48,7 +53,12 @@ function rotuloMes(mes: string): string {
   return `${nomes[m - 1]} de ${a}`
 }
 
-function exportarXlsx(cons: ConsolidacaoMes, mes: string, obraNome: string) {
+function exportarXlsx(
+  cons: ConsolidacaoMes,
+  mes: string,
+  obraNome: string,
+  alertas: AlertaFaltaRecorrente[],
+) {
   const subtitulo = `Período: ${rotuloMes(mes)} · Obra: ${obraNome} · Emitido em ${new Date().toLocaleString('pt-BR')}`
   const abas = [
     {
@@ -136,9 +146,45 @@ function exportarXlsx(cons: ConsolidacaoMes, mes: string, obraNome: string) {
         c.totais.taxaPct === null ? '—' : Math.round(c.totais.taxaPct * 10) / 10,
       ]),
     },
+    {
+      nomeAba: 'Alertas de faltas',
+      titulo: `Relatório mensal de efetivo — Alertas de faltas recorrentes (${rotuloMes(mes)})`,
+      subtitulo: subtitulo + ' · ' + CRITERIOS_ALERTA,
+      cabecalho: [
+        'Colaborador',
+        'Função',
+        'Empresa',
+        'Obras',
+        'Faltas',
+        'Atestados',
+        'Total de ausências',
+        'Motivo do alerta',
+      ],
+      linhas: alertas.map((a) => [
+        a.nome,
+        a.funcao || '—',
+        a.empresa || '—',
+        a.obras.join(', ') || '—',
+        a.faltas,
+        a.atestados,
+        a.totalAusencias,
+        motivoAlerta(a),
+      ]),
+    },
   ]
   baixarXlsxPlannerAbas(`relatorio-mensal-efetivo-${mes}.xlsx`, abas)
   toast({ title: 'Planilha exportada', description: `relatorio-mensal-efetivo-${mes}.xlsx` })
+}
+
+/** Descrição dos motivos do alerta para Excel e PDF. */
+function motivoAlerta(a: AlertaFaltaRecorrente): string {
+  const m: string[] = []
+  if (a.motivoMensal) m.push(`${a.totalAusencias} ausências no mês`)
+  if (a.motivoSequencia)
+    m.push(
+      `${a.maiorSequencia} ausências seguidas (${a.datasSequencia.map((d) => dataBR(d)).join(', ')})`,
+    )
+  return m.join(' · ')
 }
 
 type OrdemColab = 'faltas' | 'nome'
@@ -182,6 +228,11 @@ export default function RelatorioMensalEfetivo() {
 
   const cons = useMemo(
     () => consolidarMes(registros, mes, obraFiltro),
+    [registros, mes, obraFiltro],
+  )
+
+  const alertas = useMemo(
+    () => alertasFaltasRecorrentes(registros, mes, obraFiltro || undefined),
     [registros, mes, obraFiltro],
   )
 
@@ -242,7 +293,7 @@ export default function RelatorioMensalEfetivo() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => exportarXlsx(cons, mes, obraNome)}
+              onClick={() => exportarXlsx(cons, mes, obraNome, alertas)}
               disabled={semDados}
               className="border-blue-700 text-blue-700"
             >
@@ -398,6 +449,9 @@ export default function RelatorioMensalEfetivo() {
         </div>
       </CartaoEquip>
 
+      {/* Alertas de faltas recorrentes — mesmo recorte (mês + obra), só leitura */}
+      <PainelAlertasFaltas registros={registros} obras={obras} mes={mes} obraFiltro={obraFiltro} />
+
       {/* Por colaborador */}
       <CartaoEquip
         titulo="Totais por colaborador"
@@ -513,6 +567,7 @@ export default function RelatorioMensalEfetivo() {
         obraNome={obraNome}
         cons={cons}
         colabOrdenado={colabOrdenado}
+        alertas={alertas}
         assinatura={assinatura}
         responsavel={responsavel}
       />
