@@ -30,8 +30,8 @@ import useRealtime from '@/hooks/use-realtime'
 import {
   listarNotificacoesOS,
   marcarNotificacaoLida,
-  marcarTodasNotificacoesLidas,
   quandoBR,
+  zerarNaoLidasOS,
   type NotificacaoOS,
 } from '@/services/notificacoesOS'
 
@@ -98,12 +98,34 @@ export default function SinoNotificacoesOS() {
     navigate('/equipamentos?os=' + encodeURIComponent(n.os) + '&aba=manutencao')
   }
 
+  /** Zera TODAS as não lidas do usuário (inclusive as além das 30 listadas):
+   *  badge some na hora (estado otimista) e o servidor grava `lida = true` em
+   *  cada uma (Promise.allSettled — uma falha não derruba o restante). */
   const marcarTodas = async () => {
+    if (!notificacoes.some((n) => !n.lida)) return
+    // estado otimista: badge e lista zeram de imediato, enquanto grava
+    setNotificacoes((atual) => atual.map((x) => ({ ...x, lida: true })))
     try {
-      await marcarTodasNotificacoesLidas(notificacoes)
+      const { marcadas, falhas } = await zerarNaoLidasOS()
       await recarregar()
+      if (falhas > 0) {
+        toast({
+          description:
+            marcadas === 0
+              ? 'Não foi possível marcar as notificações como lidas.'
+              : `${falhas} notificaç${falhas === 1 ? 'ão' : 'ões'} não pôde ser marcada${falhas === 1 ? '' : 's'} como lida${falhas === 1 ? '' : 's'}.`,
+          variant: 'destructive',
+        })
+      } else {
+        toast({ description: 'Todas as notificações foram marcadas como lidas.' })
+      }
     } catch {
-      toast({ description: 'Não foi possível marcar como lidas.', variant: 'destructive' })
+      // a busca das não lidas falhou: restaura o estado real do servidor
+      await recarregar()
+      toast({
+        description: 'Não foi possível marcar as notificações como lidas.',
+        variant: 'destructive',
+      })
     }
   }
 

@@ -54,11 +54,27 @@ export async function marcarNotificacaoLida(id: string): Promise<void> {
   await pb.collection('equip_os_notificacoes').update(id, { lida: true })
 }
 
-/** Marca todas as notificações do usuário como lidas (uma a uma — a coleção
- *  não tem escrita em lote pela API; cada update é barrado se não for do dono). */
-export async function marcarTodasNotificacoesLidas(notificacoes: NotificacaoOS[]): Promise<void> {
-  const pendentes = notificacoes.filter((n) => !n.lida)
-  await Promise.all(pendentes.map((n) => marcarNotificacaoLida(n.id)))
+/** Marca TODAS as não lidas do usuário como lidas — inclusive as além das 30
+ *  do painel. Busca por paginação (o filtro `lida = false` já devolve só as do
+ *  usuário logado) e grava uma a uma: a coleção não tem escrita em lote pela
+ *  API e cada update é barrado se não for do dono (regra da coleção).
+ *  Promise.allSettled: uma falha não impede as demais.
+ *  Devolve quantas foram marcadas e quantas falharam. */
+export async function zerarNaoLidasOS(): Promise<{ marcadas: number; falhas: number }> {
+  const ids: string[] = []
+  let pagina = 1
+  for (;;) {
+    const res = await pb.collection('equip_os_notificacoes').getList<NotificacaoOS>(pagina, 200, {
+      filter: 'lida = false',
+      sort: '-created,-id',
+    })
+    ids.push(...res.items.map((n) => n.id))
+    if (res.items.length < 200 || pagina * 200 >= res.totalItems) break
+    pagina++
+  }
+  const resultados = await Promise.allSettled(ids.map((id) => marcarNotificacaoLida(id)))
+  const falhas = resultados.filter((r) => r.status === 'rejected').length
+  return { marcadas: ids.length - falhas, falhas }
 }
 
 /** Data/hora da notificação em pt-BR (dd/mm/aaaa às hh:mm). */
