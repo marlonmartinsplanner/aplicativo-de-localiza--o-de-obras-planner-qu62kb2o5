@@ -235,6 +235,22 @@ export async function atualizarColaboradorSst(
   return await pb.collection('sst_colaborador').update<ColaboradorSst>(id, dados)
 }
 
+/** Nº de registros que ainda referenciam o colaborador (EPI, termos, ASO, atestados, PT). */
+export async function contarVinculosColaborador(id: string): Promise<number> {
+  const refs = await Promise.all([
+    pb.collection('sst_epi_entrega').getList(1, 1, { filter: `colaborador="${id}"` }),
+    pb.collection('sst_epi_termo').getList(1, 1, { filter: `colaborador="${id}"` }),
+    pb.collection('sst_fase3_aso').getList(1, 1, { filter: `colaborador="${id}"` }),
+    pb.collection('sst_fase3_atestados').getList(1, 1, { filter: `colaborador="${id}"` }),
+    pb.collection('sst_pt_executante').getList(1, 1, { filter: `colaborador="${id}"` }),
+  ])
+  return refs.reduce((t, r) => t + r.totalItems, 0)
+}
+
+export async function excluirColaboradorSst(id: string): Promise<void> {
+  await pb.collection('sst_colaborador').delete(id)
+}
+
 // ------------------------------------------------------------- entregas EPI
 export async function listarEntregas(filtro?: string): Promise<EntregaEpi[]> {
   return await pb.collection('sst_epi_entrega').getFullList<EntregaEpi>({

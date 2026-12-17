@@ -43,6 +43,8 @@ import { CartaoEquip, Rotulo, inputCls, SeloAptidao, LinhaDados, Carregando } fr
 import { CabecalhoSst } from './CabecalhoSst'
 import { exportarColaboradoresXlsx } from './importacaoColaboradores'
 import { DialogImportacaoColaboradores } from './DialogImportacaoColaboradores'
+import { DialogEditarColaborador } from './DialogEditarColaborador'
+import { DialogExcluirColaborador } from './DialogExcluirColaborador'
 
 export default function AbaColaboradores() {
   const { perfil } = usePerfis()
@@ -71,6 +73,8 @@ export default function AbaColaboradores() {
   const [aberto, setAberto] = useState(false)
   const [abertoImport, setAbertoImport] = useState(false)
   const [ficha, setFicha] = useState<ColaboradorSst | null>(null)
+  const [editando, setEditando] = useState<ColaboradorSst | null>(null)
+  const [excluindo, setExcluindo] = useState<ColaboradorSst | null>(null)
 
   // formulário novo colaborador
   const [nome, setNome] = useState('')
@@ -187,6 +191,11 @@ export default function AbaColaboradores() {
   async function atualizarDoc(id: string, dados: Record<string, unknown>) {
     const { atualizarColaboradorSst } = await import('@/services/seguranca')
     await atualizarColaboradorSst(id, dados as never)
+  }
+
+  async function excluirColab(c: ColaboradorSst) {
+    if (!podeSalvar) return
+    setExcluindo(c)
   }
 
   async function assinarOs(c: ColaboradorSst) {
@@ -309,14 +318,36 @@ export default function AbaColaboradores() {
                   ))}
                 </ul>
               )}
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3 border-blue-700 text-blue-700 hover:bg-blue-50"
-                onClick={() => setFicha(c)}
-              >
-                Abrir prontuário
-              </Button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-blue-700 text-blue-700 hover:bg-blue-50"
+                  onClick={() => setFicha(c)}
+                >
+                  Abrir prontuário
+                </Button>
+                {podeSalvar && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-blue-700 text-blue-700 hover:bg-blue-50"
+                      onClick={() => setEditando(c)}
+                    >
+                      Editar
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-red-700 text-red-700 hover:bg-red-50"
+                      onClick={() => excluirColab(c)}
+                    >
+                      Excluir
+                    </Button>
+                  </>
+                )}
+              </div>
             </CartaoEquip>
           )
         })}
@@ -426,6 +457,32 @@ export default function AbaColaboradores() {
         empresas={empresas}
         obras={obras}
       />
+
+      {/* edição completa do colaborador — só com alçada de gravação */}
+      {podeSalvar && (
+        <DialogEditarColaborador
+          open={!!editando}
+          onOpenChange={(v) => !v && setEditando(null)}
+          colaborador={editando}
+          funcoes={funcoes}
+          empresas={empresas}
+          obras={obras}
+          onSalvo={() => void carregar()}
+        />
+      )}
+
+      {/* exclusão com confirmação e aviso de vínculos */}
+      {podeSalvar && (
+        <DialogExcluirColaborador
+          open={!!excluindo}
+          onOpenChange={(v) => !v && setExcluindo(null)}
+          colaborador={excluindo}
+          onExcluido={() => {
+            setFicha(null)
+            void carregar()
+          }}
+        />
+      )}
 
       {/* prontuário */}
       <Dialog open={!!ficha} onOpenChange={(v) => !v && setFicha(null)}>
