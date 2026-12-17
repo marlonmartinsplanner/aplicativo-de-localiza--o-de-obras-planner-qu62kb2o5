@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T21:01:49.256Z",
+  "generatedAt": "2026-12-17T21:16:28.975Z",
   "collections": [
     {
       "name": "users",
@@ -6124,7 +6124,7 @@
         {
           "name": "colaborador",
           "type": "relation",
-          "required": true,
+          "required": false,
           "system": false,
           "collectionRef": "sst_colaborador"
         },
@@ -6259,7 +6259,7 @@
         {
           "name": "colaborador",
           "type": "relation",
-          "required": true,
+          "required": false,
           "system": false,
           "collectionRef": "sst_colaborador"
         },
@@ -7445,7 +7445,7 @@
         {
           "name": "colaborador",
           "type": "relation",
-          "required": true,
+          "required": false,
           "system": false,
           "collectionRef": "sst_colaborador"
         },
@@ -7764,7 +7764,7 @@
         {
           "name": "colaborador",
           "type": "relation",
-          "required": true,
+          "required": false,
           "system": false,
           "collectionRef": "sst_colaborador"
         },
@@ -7862,7 +7862,7 @@
         {
           "name": "colaborador",
           "type": "relation",
-          "required": true,
+          "required": false,
           "system": false,
           "collectionRef": "sst_colaborador"
         },
