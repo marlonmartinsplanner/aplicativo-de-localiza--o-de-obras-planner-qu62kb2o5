@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
+import pb from '@/lib/pocketbase/client'
 import type { Usuario } from '@/types'
 import { useAlcadas } from '@/contexts/AlcadasContext'
 import { podeGravar, ehMaster } from '@/lib/alcadas'
@@ -52,7 +53,22 @@ export default function ListaPresencasEfetivo() {
   const podeEditarRegistro = (criadoPor?: string) => {
     if (!usuario || !podeSalvarAba) return false
     if (ehMaster(usuario.email)) return true
-    if (usuario.papel === 'Segurança' || usuario.papel === 'RH') return true
+    // users.papel é minúsculo no banco ('seguranca'/'rh') e o AuthContext não
+    // replica o campo — compara em minúsculas, com fallback ao record original.
+    const papelReal = (
+      usuario.papel ||
+      (pb.authStore.record as { papel?: string } | null)?.papel ||
+      ''
+    )
+      .toString()
+      .toLowerCase()
+    if (
+      papelReal === 'seguranca' ||
+      papelReal === 'rh' ||
+      papelReal === 'saúde' ||
+      papelReal === 'saude'
+    )
+      return true
     const eu = usuario.name || usuario.email || ''
     return !!criadoPor && (criadoPor === eu || criadoPor === usuario.email)
   }
@@ -218,6 +234,26 @@ export default function ListaPresencasEfetivo() {
     setAssinaturaRascunho('')
   }
 
+  const imprimir = () => {
+    toast({
+      title: 'Escolha "Salvar como PDF"',
+      description:
+        'No diálogo de impressão do navegador, selecione "Salvar como PDF" como destino para gerar o arquivo.',
+    })
+    // Padrão ComparativoMetasObras.imprimirComparativo: isola a folha no body
+    // (so-presencas-dia) e limpa no afterprint — sem isso sai a página inteira.
+    const body = document.body
+    body.classList.add('so-presencas-dia')
+    const limpar = () => {
+      body.classList.remove('so-presencas-dia')
+      window.removeEventListener('afterprint', limpar)
+    }
+    window.addEventListener('afterprint', limpar)
+    window.print()
+    // Chrome dispara afterprint; Safari/older não — fallback.
+    window.setTimeout(limpar, 1500)
+  }
+
   async function excluir(reg: RegistroPresencas) {
     try {
       await excluirPresencas(reg.id)
@@ -231,15 +267,6 @@ export default function ListaPresencasEfetivo() {
         variant: 'destructive',
       })
     }
-  }
-
-  const imprimir = () => {
-    toast({
-      title: 'Escolha "Salvar como PDF"',
-      description:
-        'No diálogo de impressão do navegador, selecione "Salvar como PDF" como destino para gerar o arquivo.',
-    })
-    window.print()
   }
 
   const obraNome = obras.find((o) => o.id === obraId)?.nome || ''
