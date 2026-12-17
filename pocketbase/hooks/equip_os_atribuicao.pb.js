@@ -311,12 +311,35 @@ onRecordAfterUpdateSuccess('equip_os', (e) => {
     notif.set('comentario', textoResumo)
     notif.set('tipo', 'atribuicao')
     notif.set('lida', false)
-    app.save(notif)
+    // preferência do responsável (mig 0054): sem linha = tudo ligado
+    var pSino = true
+    try {
+      var pr = app.findFirstRecordByFilter('notificacao_preferencias', 'usuario = {:u}', {
+        u: respId,
+      })
+      pSino = pr.get('os_atribuida_sino') !== false
+    } catch (_) {
+      pSino = true
+    }
+    if (pSino) app.save(notif)
   } catch (errN) {
     console.log('[os-atribuicao] falha ao gravar notificação in-app da OS ' + rec.id + ': ' + errN)
   }
 
   // ——— E-mail ao responsável (try/catch próprio) ———
+  var pEmail = true
+  try {
+    var prE = app.findFirstRecordByFilter('notificacao_preferencias', 'usuario = {:u}', {
+      u: respId,
+    })
+    pEmail = prE.get('os_atribuida_email') !== false
+  } catch (_) {
+    pEmail = true
+  }
+  if (!pEmail) {
+    e.next()
+    return
+  }
   if (!destEmail) {
     console.log('[os-atribuicao] responsável ' + respId + ' sem e-mail — e-mail não enviado')
     e.next()

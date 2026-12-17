@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T12:25:20.079Z",
+  "generatedAt": "2026-12-17T12:34:49.258Z",
   "collections": [
     {
       "name": "users",
@@ -8997,6 +8997,76 @@
         "CREATE INDEX idx_osnotif_destino_created ON equip_os_notificacoes (usuario_destino, created)",
         "CREATE INDEX idx_osnotif_lida ON equip_os_notificacoes (usuario_destino, lida)",
         "CREATE INDEX `idx_osnotif_tipo` ON `equip_os_notificacoes` (usuario_destino, tipo)"
+      ]
+    },
+    {
+      "name": "notificacao_preferencias",
+      "type": "base",
+      "apiRules": {
+        "list": "usuario = @request.auth.id",
+        "view": "usuario = @request.auth.id",
+        "create": "@request.auth.id != \"\" && @request.body.usuario = @request.auth.id",
+        "update": "usuario = @request.auth.id && @request.body.usuario = @request.auth.id",
+        "delete": "usuario = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "usuario",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "os_comentario_sino",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "os_comentario_email",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "os_concluida_sino",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "os_concluida_email",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "os_atribuida_sino",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "os_atribuida_email",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "plano_sino",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "plano_email",
+          "type": "bool",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_notificacao_preferencias_usuario ON notificacao_preferencias (usuario)"
       ]
     }
   ]
