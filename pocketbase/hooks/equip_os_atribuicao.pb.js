@@ -119,6 +119,16 @@ onRecordAfterCreateSuccess('equip_os', (e) => {
       .replace(/"/g, '&quot;')
   }
 
+  // Preferências do destinatário (mig 0054): sem linha = tudo ligado.
+  var prefPermite = function (uid, chave) {
+    try {
+      var p = app.findFirstRecordByFilter('notificacao_preferencias', 'usuario = {:u}', { u: uid })
+      return p.get(chave) !== false
+    } catch (_) {
+      return true
+    }
+  }
+
   // ——— Notificação in-app (coleção do sino, tipo = 'atribuicao') ———
   try {
     var colNotif = app.findCollectionByNameOrId('equip_os_notificacoes')
@@ -132,12 +142,16 @@ onRecordAfterCreateSuccess('equip_os', (e) => {
     notif.set('comentario', textoResumo)
     notif.set('tipo', 'atribuicao')
     notif.set('lida', false)
-    app.save(notif)
+    if (prefPermite(respId, 'os_atribuida_sino')) app.save(notif)
   } catch (errN) {
     console.log('[os-atribuicao] falha ao gravar notificação in-app da OS ' + rec.id + ': ' + errN)
   }
 
   // ——— E-mail ao responsável (try/catch próprio) ———
+  if (!prefPermite(respId, 'os_atribuida_email')) {
+    e.next()
+    return
+  }
   if (!destEmail) {
     console.log('[os-atribuicao] responsável ' + respId + ' sem e-mail — e-mail não enviado')
     e.next()

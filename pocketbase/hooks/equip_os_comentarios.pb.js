@@ -222,6 +222,18 @@ routerAdd('POST', '/backend/v1/planner/os-comentarios', (e) => {
     }
 
     // identificação da OS para a notificação/e-mail
+    // Preferências do responsável (mig 0054): sem linha = tudo ligado.
+    const prefPermite = (uid, chave) => {
+      try {
+        const p = e.app.findFirstRecordByFilter('notificacao_preferencias', 'usuario = {:u}', {
+          u: uid,
+        })
+        return p.get(chave) !== false
+      } catch (_) {
+        return true
+      }
+    }
+
     const osNumero = String(os.get('numero') || '').trim()
     const osTipo = String(os.get('tipo') || '').trim()
 
@@ -259,12 +271,13 @@ routerAdd('POST', '/backend/v1/planner/os-comentarios', (e) => {
       notif.set('comentario_id', String(reg.id))
       notif.set('comentario', texto)
       notif.set('lida', false)
-      e.app.save(notif)
+      if (prefPermite(respId, 'os_comentario_sino')) e.app.save(notif)
     } catch (errN) {
       console.log('[os-comentarios] falha ao gravar notificação in-app: ' + errN)
     }
 
     // ——— 2) E-mail para o responsável —————————————————————————————————
+    if (!prefPermite(respId, 'os_comentario_email')) return
     if (!respEmail) {
       console.log('[os-comentarios] responsável ' + respId + ' sem e-mail — e-mail não enviado')
       return

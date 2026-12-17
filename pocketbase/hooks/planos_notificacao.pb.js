@@ -143,6 +143,16 @@ onRecordAfterUpdateSuccess('equip_planos_manutencao', (e) => {
       .replace(/"/g, '&quot;')
   }
 
+  // Preferências do criador (mig 0054): sem linha = tudo ligado.
+  var prefPermite = function (uid, chave) {
+    try {
+      var p = app.findFirstRecordByFilter('notificacao_preferencias', 'usuario = {:u}', { u: uid })
+      return p.get(chave) !== false
+    } catch (_) {
+      return true
+    }
+  }
+
   // ——— 1) Notificação in-app (coleção do sino, tipo = 'plano') ———
   try {
     var colNotif = app.findCollectionByNameOrId('equip_os_notificacoes')
@@ -156,7 +166,7 @@ onRecordAfterUpdateSuccess('equip_planos_manutencao', (e) => {
     notif.set('comentario', textoResumo)
     notif.set('tipo', 'plano')
     notif.set('lida', false)
-    app.save(notif)
+    if (prefPermite(criadorId, 'plano_sino')) app.save(notif)
   } catch (errN) {
     console.log(
       '[planos-notif] falha ao gravar notificação in-app do plano ' + rec.id + ': ' + errN,
@@ -164,6 +174,10 @@ onRecordAfterUpdateSuccess('equip_planos_manutencao', (e) => {
   }
 
   // ——— 2) E-mail ao criador (try/catch próprio) ———
+  if (!prefPermite(criadorId, 'plano_email')) {
+    e.next()
+    return
+  }
   if (!destEmail) {
     console.log('[planos-notif] criador ' + criadorId + ' sem e-mail — e-mail não enviado')
     e.next()

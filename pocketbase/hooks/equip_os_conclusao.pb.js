@@ -152,6 +152,18 @@ onRecordAfterUpdateSuccess('equip_os', (e) => {
     }
   }
 
+  // Preferências do destinatário (mig 0054): sem linha = tudo ligado.
+  const prefPermite = function (uid, chave) {
+    try {
+      const p = app.findFirstRecordByFilter('notificacao_preferencias', 'usuario = {:u}', {
+        u: uid,
+      })
+      return p.get(chave) !== false
+    } catch (_) {
+      return true
+    }
+  }
+
   destinoIds.forEach(function (destId) {
     // dados do destinatário (nome, e-mail) — sem eles, só notificação in-app
     let destNome = destId
@@ -177,7 +189,7 @@ onRecordAfterUpdateSuccess('equip_os', (e) => {
       notif.set('comentario', textoResumo)
       notif.set('tipo', 'conclusao')
       notif.set('lida', false)
-      app.save(notif)
+      if (prefPermite(destId, 'os_concluida_sino')) app.save(notif)
     } catch (errN) {
       console.log('[os-conclusao] falha ao gravar notificação in-app da OS ' + rec.id + ': ' + errN)
     }
@@ -187,6 +199,7 @@ onRecordAfterUpdateSuccess('equip_os', (e) => {
       console.log('[os-conclusao] destinatário ' + destId + ' sem e-mail — e-mail não enviado')
       return
     }
+    if (!prefPermite(destId, 'os_concluida_email')) return
     enviarEmail(destEmail, destNome)
   })
 

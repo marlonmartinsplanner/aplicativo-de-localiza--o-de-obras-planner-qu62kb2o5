@@ -14,6 +14,7 @@ import {
   Package,
   ShieldCheck,
   UserCog,
+  Bell,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAlcadas } from '@/contexts/AlcadasContext'
 import { ROTA_PARA_ABA, podeAcessar } from '@/lib/alcadas'
 import SinoNotificacoesOS from '@/components/SinoNotificacoesOS'
+import DialogPreferenciasNotificacao from '@/components/DialogPreferenciasNotificacao'
 import { useToast } from '@/hooks/use-toast'
 import logoPlanner from '@/assets/construtora-planner-engenharia-60ea4.png'
 import arteHorizontalPlanner from '@/assets/imagemgerada1796348556913-d3dc6.png'
@@ -40,6 +42,7 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [enviandoFoto, setEnviandoFoto] = useState(false)
   const inputFotoRef = useRef<HTMLInputElement>(null)
+  const [prefAberta, setPrefAberta] = useState(false)
 
   const navItems = [
     { label: 'Mapa', path: '/mapa', icon: MapPin },
@@ -220,6 +223,18 @@ export function Navbar({ totalObras, atribuidasCount }: NavbarProps) {
               />
 
               <SinoNotificacoesOS />
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPrefAberta(true)}
+                className="text-slate-500 hover:text-planner-blue"
+                title="Preferências de notificação"
+                aria-label="Preferências de notificação"
+              >
+                <Bell className="w-4 h-4" />
+              </Button>
+              <DialogPreferenciasNotificacao aberto={prefAberta} onOpenChange={setPrefAberta} />
 
               <Button
                 variant="ghost"
