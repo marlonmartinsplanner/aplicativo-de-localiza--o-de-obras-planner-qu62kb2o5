@@ -28,11 +28,19 @@ import {
   type ItemPresenca,
   type RegistroPresencas,
 } from '@/services/efetivoPresencas'
-import { listarColaboradoresSst, dataBR, hojeISO } from '@/services/seguranca'
-import type { ColaboradorSst } from '@/types/seguranca'
+import {
+  listarColaboradoresSst,
+  listarFuncoes,
+  listarEmpresas,
+  dataBR,
+  hojeISO,
+} from '@/services/seguranca'
+import type { ColaboradorSst, EmpresaSst, FuncaoSst } from '@/types/seguranca'
 import { CartaoEquip, Carregando, inputCls } from './uiSst'
 import { ImpressaoPresencasDia } from './ImpressaoPresencasDia'
 import { PainelAlertasFaltas } from './PainelAlertasFaltas'
+import { DialogNovoColaboradorDia } from './DialogNovoColaboradorDia'
+import { exportarRelatorioDiaXlsx } from './relatorioDiaEfetivo'
 
 function nomeFuncao(c: ColaboradorSst): string {
   const f = typeof c.funcao === 'object' ? c.funcao : c.expand?.funcao
@@ -88,17 +96,24 @@ export default function ListaPresencasEfetivo() {
   const [editandoId, setEditandoId] = useState<string | null>(null) // lançamento aberto (histórico)
   const [editandoCriadoPor, setEditandoCriadoPor] = useState('')
   const [assinaturaRascunho, setAssinaturaRascunho] = useState('')
+  const [novoColabAberto, setNovoColabAberto] = useState(false)
+  const [funcoes, setFuncoes] = useState<FuncaoSst[]>([])
+  const [empresas, setEmpresas] = useState<EmpresaSst[]>([])
 
   const carregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const [cols, regs, obrasLista] = await Promise.all([
+      const [cols, regs, obrasLista, fns, emps] = await Promise.all([
         listarColaboradoresSst(),
         listarPresencas(),
         import('@/services/obras').then((m) => m.listarObras()),
+        listarFuncoes(),
+        listarEmpresas(),
       ])
       setColaboradores(cols)
       setRegistros(regs)
+      setFuncoes(fns)
+      setEmpresas(emps)
       const obrasMap = obrasLista.map((o) => ({ id: o.id, nome: o.nome }))
       setObras(obrasMap)
       setObrasAlerta(obrasMap)
@@ -306,8 +321,34 @@ export default function ListaPresencasEfetivo() {
               disabled={daObra.length === 0}
               className="border-slate-300"
             >
-              Imprimir folha do dia
+              Relatório do dia (PDF/Impressão)
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                exportarRelatorioDiaXlsx({
+                  obraNome,
+                  data,
+                  itens: itensRascunho,
+                  totais,
+                })
+              }
+              disabled={daObra.length === 0}
+              className="border-slate-300"
+            >
+              Relatório do dia (Excel)
+            </Button>
+            {podeSalvarAba && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setNovoColabAberto(true)}
+                className="border-blue-700 text-blue-700"
+              >
+                + Novo colaborador
+              </Button>
+            )}
             <Button
               size="sm"
               onClick={salvar}
@@ -635,6 +676,21 @@ export default function ListaPresencasEfetivo() {
         itens={itensRascunho}
         assinatura={assinaturaRascunho}
         responsavel={responsavel}
+      />
+
+      {/* Novo colaborador direto no lançamento do dia (gated por alçada). */}
+      <DialogNovoColaboradorDia
+        open={novoColabAberto}
+        onOpenChange={setNovoColabAberto}
+        obraId={obraId}
+        funcoes={funcoes}
+        empresas={empresas}
+        obras={obras}
+        onCriado={(c) => {
+          // entra direto no state — aparece na lista do dia na hora, sem
+          // recarregar nada (os estados/obs já marcados no rascunho ficam)
+          setColaboradores((old) => [...old, c])
+        }}
       />
     </div>
   )

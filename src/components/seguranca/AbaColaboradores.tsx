@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/dialog'
 import { toast } from '@/hooks/use-toast'
 import { usePerfis } from '@/hooks/usePerfis'
+import { useAlcadas } from '@/contexts/AlcadasContext'
+import { podeGravar } from '@/lib/alcadas'
 import { listarAtestados } from '@/services/seguranca3'
 import type { Atestado } from '@/types/seguranca3'
 import {
@@ -39,9 +41,15 @@ import type {
 } from '@/types/seguranca'
 import { CartaoEquip, Rotulo, inputCls, SeloAptidao, LinhaDados, Carregando } from './uiSst'
 import { CabecalhoSst } from './CabecalhoSst'
+import { exportarColaboradoresXlsx } from './importacaoColaboradores'
+import { DialogImportacaoColaboradores } from './DialogImportacaoColaboradores'
 
 export default function AbaColaboradores() {
   const { perfil } = usePerfis()
+  // Alçadas: importar (grava) só com alçada de gravação em Segurança.
+  // Exportar é leitura — fica sempre visível.
+  const { nivel } = useAlcadas()
+  const podeSalvar = podeGravar(nivel('Segurança'))
   // Perfil Saúde Ocupacional: papel 'Segurança' OU 'RH' (mesma regra do hook sst3.pb.js),
   // ou e-mail com marcação @saude / contendo "saúde" — igual à AbaSaude.
   const ehSaude = useMemo(() => {
@@ -61,6 +69,7 @@ export default function AbaColaboradores() {
   const [carregando, setCarregando] = useState(true)
   const [busca, setBusca] = useState('')
   const [aberto, setAberto] = useState(false)
+  const [abertoImport, setAbertoImport] = useState(false)
   const [ficha, setFicha] = useState<ColaboradorSst | null>(null)
 
   // formulário novo colaborador
@@ -129,7 +138,7 @@ export default function AbaColaboradores() {
       return
     }
     try {
-      await criarColaboradorSst({
+      const criado = await criarColaboradorSst({
         nome: nome.trim(),
         cpf: cpf.replace(/\D/g, ''),
         funcao: funcaoId,
@@ -142,13 +151,14 @@ export default function AbaColaboradores() {
         title: 'Colaborador cadastrado',
         description: 'Registre ASO, treinamento e assinatura da OS no prontuário.',
       })
+      // entra direto no state — sem recarregar a página inteira
+      setColaboradores((old) => [...old, criado])
       setAberto(false)
       setNome('')
       setCpf('')
       setFuncaoId('')
       setEmpresaId('')
       setObraId('')
-      void carregar()
     } catch (e) {
       toast({
         title: 'Erro ao salvar',
@@ -239,6 +249,22 @@ export default function AbaColaboradores() {
         <Button onClick={() => setAberto(true)} className="bg-blue-700 hover:bg-blue-800">
           + Novo colaborador
         </Button>
+        <Button
+          variant="outline"
+          className="border-blue-700 text-blue-700 hover:bg-blue-50"
+          onClick={() => exportarColaboradoresXlsx(listaFiltrada)}
+        >
+          Exportar
+        </Button>
+        {podeSalvar && (
+          <Button
+            variant="outline"
+            className="border-blue-700 text-blue-700 hover:bg-blue-50"
+            onClick={() => setAbertoImport(true)}
+          >
+            Importar
+          </Button>
+        )}
         <span className="ml-auto text-sm text-slate-600">
           {listaFiltrada.length} colaborador(es)
         </span>
@@ -390,6 +416,16 @@ export default function AbaColaboradores() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* importação por planilha */}
+      <DialogImportacaoColaboradores
+        open={abertoImport}
+        onOpenChange={setAbertoImport}
+        onImportados={carregar}
+        funcoes={funcoes}
+        empresas={empresas}
+        obras={obras}
+      />
 
       {/* prontuário */}
       <Dialog open={!!ficha} onOpenChange={(v) => !v && setFicha(null)}>

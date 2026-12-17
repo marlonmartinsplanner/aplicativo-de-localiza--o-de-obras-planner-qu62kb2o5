@@ -182,6 +182,74 @@ export function baixarModeloColaboradores(obras: { nome: string }[]) {
   XLSX.writeFile(wb, 'modelo-colaboradores-sst.xlsx')
 }
 
+/** Criação em lote — resolução nome→id contra as listas JÁ carregadas na aba
+ *  (funções, empresas, obras). Linha sem nome é problema reportado, não criada. */
+export interface ResultadoImportacaoColaboradores {
+  importados: number
+  problemas: { linha: number; motivo: string }[]
+}
+
+export async function importarColaboradores(
+  validos: ColaboradorValido[],
+  listas: {
+    funcoes: { id: string; nome: string }[]
+    empresas: { id: string; nome: string }[]
+    obras: { id: string; nome: string }[]
+  },
+  criar: (dados: Record<string, unknown>) => Promise<unknown>,
+): Promise<ResultadoImportacaoColaboradores> {
+  const idPorNome = (nome: string, lista: { id: string; nome: string }[]): string => {
+    if (!nome) return ''
+    const alvo = nome.trim().toLowerCase()
+    return lista.find((x) => x.nome.trim().toLowerCase() === alvo)?.id || ''
+  }
+
+  const problemas: ResultadoImportacaoColaboradores['problemas'] = []
+  let importados = 0
+
+  for (let i = 0; i < validos.length; i++) {
+    const v = validos[i]
+    const num = i + 2 // +2: cabeçalho + 1-based (mesma numeração do parser)
+    const funcaoId = idPorNome(v.funcao, listas.funcoes)
+    const empresaId = idPorNome(v.empresa, listas.empresas)
+    const obraId = idPorNome(v.obra, listas.obras)
+    if (!funcaoId) {
+      problemas.push({
+        linha: num,
+        motivo: `Função "${v.funcao || '—'}" não encontrada no cadastro`,
+      })
+      continue
+    }
+    if (!obraId) {
+      problemas.push({ linha: num, motivo: `Obra "${v.obra || '—'}" não encontrada no cadastro` })
+      continue
+    }
+    try {
+      await criar({
+        nome: v.nome,
+        cpf: v.cpf.replace(/\D/g, ''),
+        matricula: v.matricula,
+        funcao: funcaoId,
+        empresa: empresaId || undefined,
+        obra: obraId,
+        admissao: v.admissao || undefined,
+        situacao: v.situacao || 'Ativo',
+        aso_validade: v.asoValidade || undefined,
+        treinamento_validade: v.treinamentoValidade || undefined,
+        contato_emergencia: v.contatoEmergencia || undefined,
+        os_assinada: false,
+      })
+      importados++
+    } catch (e) {
+      problemas.push({
+        linha: num,
+        motivo: `${v.nome}: ${(e as Error).message || 'erro ao gravar'}`,
+      })
+    }
+  }
+  return { importados, problemas }
+}
+
 /** Exporta a lista ATUAL de colaboradores no padrão Planner (logo azul etc.).
  *  Aceita expand opcional — nomes de função/empresa/obra resolvidos fora. */
 export function exportarColaboradoresXlsx(colaboradores: ColaboradorSst[]): void {
